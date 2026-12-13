@@ -27,6 +27,7 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 | `tests/fixtures/` | JSON responses from a real server, for the tests. |
 | `library/borealis/` | Borealis, as a git submodule. |
 | `docs/channels-dvr-api.md` | The endpoints of the Channels DVR API. |
+| `docs/design/` | Design documents for changes that are not implemented yet. |
 
 ## Install on the Switch
 
