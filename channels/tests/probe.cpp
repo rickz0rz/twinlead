@@ -1,6 +1,10 @@
 // Reads a live server with the client and prints a summary.
 // Usage: channels_probe http://<server>:8089
 //        channels_probe --discover   (finds the servers on the local network)
+//        channels_probe --psip <file.ts>   (prints the PSIP guide of a recorded RF channel)
+//
+// To record an RF channel with an HDHomeRun, for example for 30 seconds:
+//   curl -m 30 -o rf.ts http://<hdhomerun>:5004/auto/ch<frequency in Hz>
 
 #include <chrono>
 #include <cstdio>
@@ -10,6 +14,65 @@
 
 #include "channels/client.hpp"
 #include "channels/discovery.hpp"
+#include "channels/psip.hpp"
+
+#include <fstream>
+#include <map>
+#include <vector>
+
+namespace {
+
+// Reads a recorded transport stream in pieces, as a live stream arrives, and prints the guide.
+int printPsip(const char* path)
+{
+    std::ifstream file(path, std::ios::binary);
+    if (!file) {
+        std::fprintf(stderr, "Cannot open %s\n", path);
+        return 1;
+    }
+    channels::psip::Parser parser;
+    std::vector<char> buffer(64 * 1024);
+    size_t bytes = 0;
+    long complete_at = -1;
+    while (file.read(buffer.data(), (std::streamsize)buffer.size()) || file.gcount() > 0) {
+        parser.feed(reinterpret_cast<const uint8_t*>(buffer.data()), (size_t)file.gcount());
+        bytes += (size_t)file.gcount();
+        if (complete_at < 0 && parser.progress().events_complete()) {
+            complete_at = (long)bytes;
+        }
+    }
+    auto progress = parser.progress();
+    std::printf("%zu packets, %zu bytes\n", parser.packets(), bytes);
+    std::printf("EIT sections %d of %d, texts %d of %d\n", progress.eit_sections_seen, progress.eit_sections_expected,
+                progress.texts_seen, progress.texts_expected);
+    if (complete_at >= 0) {
+        std::printf("All EIT sections after %.0f%% of the file\n", 100.0 * (double)complete_at / (double)bytes);
+    }
+
+    auto guide = parser.guide();
+    std::map<uint16_t, std::vector<const channels::psip::Event*>> by_source;
+    for (const auto& event : guide.events) {
+        by_source[event.source_id].push_back(&event);
+    }
+    for (const auto& channel : guide.channels) {
+        const auto& events = by_source[channel.source_id];
+        double hours = events.empty() ? 0
+                       : (double)(events.back()->start + events.back()->duration_seconds - events.front()->start) / 3600;
+        std::printf("\n%d.%d %s: %zu events, %.1f h\n", channel.major, channel.minor, channel.short_name.c_str(),
+                    events.size(), hours);
+        for (size_t i = 0; i < events.size() && i < 4; i++) {
+            const auto* event = events[i];
+            std::time_t start = (std::time_t)event->start;
+            char when[32];
+            std::strftime(when, sizeof(when), "%a %H:%M", std::localtime(&start));
+            std::printf("  %s %4d min  %s%s%.60s\n", when, event->duration_seconds / 60, event->title.c_str(),
+                        event->description.empty() ? "" : "  | ", event->description.c_str());
+        }
+    }
+    return 0;
+}
+
+}  // namespace
 
 template <typename F>
 auto timed(const char* name, F call)
@@ -24,8 +87,12 @@ auto timed(const char* name, F call)
 int main(int argc, char** argv)
 {
     if (argc < 2) {
-        std::fprintf(stderr, "Usage: channels_probe http://<server>:8089 | --discover\n");
+        std::fprintf(stderr, "Usage: channels_probe http://<server>:8089 | --discover | --psip <file.ts>\n");
         return 2;
+    }
+
+    if (std::strcmp(argv[1], "--psip") == 0 && argc >= 3) {
+        return printPsip(argv[2]);
     }
 
     if (std::strcmp(argv[1], "--discover") == 0) {

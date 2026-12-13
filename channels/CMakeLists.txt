@@ -19,6 +19,7 @@ add_library(channels STATIC
     src/discovery.cpp
     src/guide_filter.cpp
     src/parse.cpp
+    src/psip.cpp
 )
 target_compile_features(channels PUBLIC cxx_std_17)
 target_include_directories(channels PUBLIC include PRIVATE ${CHANNELS_JSON_INCLUDE})
@@ -34,7 +35,7 @@ if (CHANNELS_BUILD_TESTS)
     FetchContent_MakeAvailable(doctest)
 
     add_executable(channels_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
-        tests/parse_tests.cpp)
+        tests/parse_tests.cpp tests/psip_tests.cpp)
     target_link_libraries(channels_tests PRIVATE channels doctest::doctest_with_main)
     target_include_directories(channels_tests PRIVATE ${CHANNELS_JSON_INCLUDE})
     target_compile_definitions(channels_tests PRIVATE
