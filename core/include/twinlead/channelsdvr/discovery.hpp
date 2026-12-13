@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace channels {
+namespace twinlead::channelsdvr {
 
 struct DiscoveredServer {
     std::string name;     // The name that the server announces, for example "Living Room".
@@ -64,4 +64,4 @@ std::vector<DiscoveredServer> discover_servers(int timeout_ms = 3000);
 // Returns an empty string when the text has no host.
 std::string normalize_server_url(const std::string& text);
 
-}  // namespace channels
+}  // namespace twinlead::channelsdvr

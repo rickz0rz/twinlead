@@ -6,9 +6,9 @@
 #include <string>
 #include <vector>
 
-#include "channels/psip.hpp"
+#include "twinlead/hdhomerun/psip.hpp"
 
-using namespace channels::psip;
+using namespace twinlead::hdhomerun::psip;
 
 namespace {
 

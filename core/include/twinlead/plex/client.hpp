@@ -14,10 +14,10 @@
 #include <string>
 #include <vector>
 
-#include "channels/http.hpp"
-#include "channels/models.hpp"
+#include "twinlead/http.hpp"
+#include "twinlead/models.hpp"
 
-namespace channels::plex {
+namespace twinlead::plex {
 
 // The X-Plex-* values that identify the client to plex.tv and to the server.
 struct ClientInfo {
@@ -203,4 +203,4 @@ private:
     std::shared_ptr<HttpTransport> transport_;
 };
 
-}  // namespace channels::plex
+}  // namespace twinlead::plex

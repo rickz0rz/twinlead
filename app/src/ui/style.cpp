@@ -116,7 +116,7 @@ std::string clockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I
 
 std::string shortClockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I:%M"); }
 
-std::string seasonEpisode(const channels::Airing& airing)
+std::string seasonEpisode(const twinlead::Airing& airing)
 {
     if (airing.season_number && airing.episode_number) {
         return "Season " + std::to_string(*airing.season_number) + ", Episode " +
@@ -139,7 +139,7 @@ std::string longDate(const std::string& isoDate)
     return std::string(months[month - 1]) + " " + std::to_string(day) + ", " + std::to_string(year);
 }
 
-std::string displayTitle(const channels::Airing& airing)
+std::string displayTitle(const twinlead::Airing& airing)
 {
     if (!airing.title.empty()) {
         return airing.title;

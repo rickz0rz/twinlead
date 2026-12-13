@@ -10,9 +10,9 @@ using namespace brls::literals;
 namespace twinlead {
 namespace {
 
-std::string channelName(const channels::GuideChannelInfo& channel) { return channel.number + " " + channel.name; }
+std::string channelName(const twinlead::GuideChannelInfo& channel) { return channel.number + " " + channel.name; }
 
-bool contains(const channels::ChannelCollection& collection, const std::string& channelId)
+bool contains(const twinlead::ChannelCollection& collection, const std::string& channelId)
 {
     const auto& ids = collection.channel_ids;
     return std::find(ids.begin(), ids.end(), channelId) != ids.end();
@@ -20,8 +20,8 @@ bool contains(const channels::ChannelCollection& collection, const std::string& 
 
 }  // namespace
 
-ChannelView::ChannelView(const channels::GuideChannelInfo& channelValue,
-                         std::vector<channels::ChannelCollection> collectionsValue, ChannelCallbacks callbacksValue)
+ChannelView::ChannelView(const twinlead::GuideChannelInfo& channelValue,
+                         std::vector<twinlead::ChannelCollection> collectionsValue, ChannelCallbacks callbacksValue)
     : channel(channelValue)
     , collections(std::move(collectionsValue))
     , callbacks(std::move(callbacksValue))
@@ -110,7 +110,7 @@ void ChannelView::onFavoritePressed()
     }
     busy = true;
     updateState();
-    channels::GuideChannelInfo value = channel;
+    twinlead::GuideChannelInfo value = channel;
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, value]() {
         bool favorite = false;
@@ -172,7 +172,7 @@ void ChannelView::changeCollection(size_t index, bool include)
     std::string name = channelName(channel);
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, slug, collectionName, channelId, name, include]() {
-        channels::ChannelCollection result;
+        twinlead::ChannelCollection result;
         std::string error;
         try {
             result = client->set_collection_channel(slug, channelId, include);
@@ -201,8 +201,8 @@ void ChannelView::changeCollection(size_t index, bool include)
     });
 }
 
-ChannelActivity::ChannelActivity(channels::GuideChannelInfo channel,
-                                 std::vector<channels::ChannelCollection> collections, ChannelCallbacks callbacks)
+ChannelActivity::ChannelActivity(twinlead::GuideChannelInfo channel,
+                                 std::vector<twinlead::ChannelCollection> collections, ChannelCallbacks callbacks)
     : channel(std::move(channel))
     , collections(std::move(collections))
     , callbacks(std::move(callbacks))

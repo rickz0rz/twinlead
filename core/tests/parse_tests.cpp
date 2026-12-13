@@ -1,9 +1,10 @@
 #include <doctest/doctest.h>
 
-#include "channels/parse.hpp"
+#include "twinlead/channelsdvr/parse.hpp"
 #include "fixtures.hpp"
 
-using namespace channels;
+using namespace twinlead;
+using namespace twinlead::channelsdvr;
 
 TEST_CASE("server status reads snake_case fields")
 {

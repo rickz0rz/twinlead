@@ -11,13 +11,13 @@
 #include <unordered_map>
 #include <vector>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 
 namespace twinlead {
 
 struct GuideRow {
-    channels::GuideChannelInfo channel;
-    std::vector<channels::Airing> airings;  // In time order.
+    twinlead::GuideChannelInfo channel;
+    std::vector<twinlead::Airing> airings;  // In time order.
 };
 
 class GuideGrid : public brls::View {
@@ -29,7 +29,7 @@ public:
     // focus goes to the program on now in the first row.
     void setRows(std::vector<GuideRow> rows, int64_t start, int64_t loadedUntil, bool resetFocus = false);
     // Adds later airings to the rows, from a guide request that starts at the old end.
-    void addAirings(const std::vector<channels::GuideChannel>& more, int64_t loadedUntil);
+    void addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t loadedUntil);
     // The text above the channel column, for example the name of the channel filter. highlight
     // shows it in the color of the text, not in the secondary color.
     void setCornerText(const std::string& text, bool highlight);
@@ -38,19 +38,19 @@ public:
     void setEmptyText(const std::string& text);
     // The recording jobs of the server. An airing with a job gets a red mark. A skipped job
     // gets a red ring.
-    void setJobs(const std::vector<channels::RecordingJob>& jobs);
+    void setJobs(const std::vector<twinlead::RecordingJob>& jobs);
 
     const std::vector<GuideRow>& getRows() const { return rows; }
     size_t focusedRowIndex() const { return focusRow; }
     // The focused airing, or null when the channel cell has the focus.
-    const channels::Airing* focusedAiring() const;
+    const twinlead::Airing* focusedAiring() const;
     // The airing of the row that is on now, or null.
-    const channels::Airing* airingOnNow(size_t row) const;
+    const twinlead::Airing* airingOnNow(size_t row) const;
 
     std::function<void()> onFocusChange;
     std::function<void(size_t row)> onWatch;
     std::function<void(size_t row)> onChannel;
-    std::function<void(size_t row, const channels::Airing& airing)> onDetails;
+    std::function<void(size_t row, const twinlead::Airing& airing)> onDetails;
     // Called when the focus comes near the end of the loaded guide. The argument is that end.
     std::function<void(int64_t loadedUntil)> onNeedMore;
 
@@ -84,7 +84,7 @@ private:
 
 // Adds later airings to the rows, from a guide request that starts at the end of the airings
 // that the rows have. Channels that are not in the rows are ignored.
-void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<channels::GuideChannel>& more);
+void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::GuideChannel>& more);
 
 // Compares guide numbers such as "4.1" and "4.10" by their numeric parts.
 bool channelNumberLess(const std::string& a, const std::string& b);

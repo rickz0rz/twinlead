@@ -1,6 +1,6 @@
 # Design: HDHomeRun without a DVR server
 
-Status: proposal. The PSIP parser (`channels/include/channels/psip.hpp`) is implemented and tested. The rest is not implemented. It depends on the `Backend` interface in [server-backends.md](server-backends.md).
+Status: proposal. The PSIP parser (`core/include/twinlead/hdhomerun/psip.hpp`) is implemented and tested. The rest is not implemented. It depends on the `Backend` interface in [server-backends.md](server-backends.md).
 
 ## Goal
 
@@ -86,7 +86,7 @@ Conclusions:
 - The events: start time in UTC, duration, title, description and genre codes.
 - The progress: the EIT sections and the texts that have arrived. A scan can stop when the EIT sections are complete and the texts stop changing.
 
-To read a recording: `channels_probe --psip <file.ts>`.
+To read a recording: `twinlead_probe --psip <file.ts>`.
 
 ### 2. The guide service of SiliconDust
 

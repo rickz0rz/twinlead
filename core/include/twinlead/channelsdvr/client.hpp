@@ -10,10 +10,10 @@
 #include <string>
 #include <vector>
 
-#include "channels/http.hpp"
-#include "channels/models.hpp"
+#include "twinlead/http.hpp"
+#include "twinlead/models.hpp"
 
-namespace channels {
+namespace twinlead::channelsdvr {
 
 enum class StreamFormat {
     // The original MPEG transport stream, with no transcode. Recordings support HTTP range
@@ -22,22 +22,6 @@ enum class StreamFormat {
     // An HLS master playlist. The server transcodes to H.264 and AAC, except for the first
     // variant, which copies the video.
     Hls,
-};
-
-// The server sent a status code that is not a success code.
-class ApiError : public std::runtime_error {
-public:
-    ApiError(long status, std::string path, std::string body);
-
-    long status() const { return status_; }
-    const std::string& path() const { return path_; }
-    // The start of the response body, for diagnostics.
-    const std::string& body() const { return body_; }
-
-private:
-    long status_;
-    std::string path_;
-    std::string body_;
 };
 
 class Client {
@@ -116,8 +100,6 @@ public:
     // the server shows a "Watching" activity when a client reads it.
     std::string recording_stream_url(const std::string& file_id, StreamFormat format = StreamFormat::MpegTs) const;
 
-    // Encodes a path segment. Only the unreserved characters of RFC 3986 stay unchanged.
-    static std::string escape(const std::string& segment);
 
 private:
     std::string get(const std::string& path) const;
@@ -127,4 +109,4 @@ private:
     std::shared_ptr<HttpTransport> transport_;
 };
 
-}  // namespace channels
+}  // namespace twinlead::channelsdvr

@@ -33,7 +33,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S channels -B build-tests -DCHANNELS_BUILD_TESTS=ON
+          cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
           cmake --build build-tests -j"$(nproc)"
 
       - name: Test

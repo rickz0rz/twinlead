@@ -122,7 +122,7 @@ void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, int64_t un
     focusChanged();
 }
 
-void GuideGrid::addAirings(const std::vector<channels::GuideChannel>& more, int64_t until)
+void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t until)
 {
     addAiringsToRows(rows, more);
     loadedUntil = std::max(loadedUntil, until);
@@ -136,7 +136,7 @@ void GuideGrid::setCornerText(const std::string& text, bool highlight)
 
 void GuideGrid::setEmptyText(const std::string& text) { emptyText = text; }
 
-void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<channels::GuideChannel>& more)
+void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::GuideChannel>& more)
 {
     std::unordered_map<std::string, size_t> indexByNumber;
     for (size_t i = 0; i < rows.size(); i++) {
@@ -159,7 +159,7 @@ void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<channels::G
     }
 }
 
-const channels::Airing* GuideGrid::focusedAiring() const
+const twinlead::Airing* GuideGrid::focusedAiring() const
 {
     if (rows.empty() || focusColumn < 0) {
         return nullptr;
@@ -168,7 +168,7 @@ const channels::Airing* GuideGrid::focusedAiring() const
     return focusColumn < (int)airings.size() ? &airings[focusColumn] : nullptr;
 }
 
-const channels::Airing* GuideGrid::airingOnNow(size_t row) const
+const twinlead::Airing* GuideGrid::airingOnNow(size_t row) const
 {
     if (row >= rows.size()) {
         return nullptr;
@@ -283,7 +283,7 @@ void GuideGrid::focusChanged()
     }
 }
 
-void GuideGrid::setJobs(const std::vector<channels::RecordingJob>& jobs)
+void GuideGrid::setJobs(const std::vector<twinlead::RecordingJob>& jobs)
 {
     marks.clear();
     for (const auto& job : jobs) {

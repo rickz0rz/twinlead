@@ -12,7 +12,7 @@
 namespace twinlead {
 namespace {
 
-std::shared_ptr<channels::Client> g_client;
+std::shared_ptr<twinlead::channelsdvr::Client> g_client;
 AppConfig g_config;
 brls::VoidEvent g_server_changed;
 
@@ -155,13 +155,13 @@ AppConfig load_config(int argc, char* argv[])
     return result;
 }
 
-std::shared_ptr<channels::Client> client() { return g_client; }
-void set_client(std::shared_ptr<channels::Client> client) { g_client = std::move(client); }
+std::shared_ptr<twinlead::channelsdvr::Client> client() { return g_client; }
+void set_client(std::shared_ptr<twinlead::channelsdvr::Client> client) { g_client = std::move(client); }
 
 bool use_server(const std::string& url, const std::string& name)
 {
     brls::Logger::info("Use the server {}", url);
-    g_client = std::make_shared<channels::Client>(url);
+    g_client = std::make_shared<twinlead::channelsdvr::Client>(url);
     g_config.server_url = url;
     g_config.server_name = name;
     bool saved = save_server(g_config.config_path, url, name);

@@ -5,7 +5,7 @@
 #include <functional>
 #include <unordered_map>
 
-#include "channels/guide_filter.hpp"
+#include "twinlead/guide_filter.hpp"
 
 #include "activity/channel_activity.hpp"
 #include "activity/player_activity.hpp"
@@ -36,7 +36,7 @@ std::string shortSummary(const std::string& text)
     return text.substr(0, cut == std::string::npos ? kMaxSummary : cut) + "...";
 }
 
-std::vector<GuideRow> makeRows(std::vector<channels::GuideChannel> guide)
+std::vector<GuideRow> makeRows(std::vector<twinlead::GuideChannel> guide)
 {
     std::vector<GuideRow> rows;
     rows.reserve(guide.size());
@@ -45,7 +45,7 @@ std::vector<GuideRow> makeRows(std::vector<channels::GuideChannel> guide)
             continue;
         }
         std::sort(entry.airings.begin(), entry.airings.end(),
-                  [](const channels::Airing& a, const channels::Airing& b) { return a.time < b.time; });
+                  [](const twinlead::Airing& a, const twinlead::Airing& b) { return a.time < b.time; });
         rows.push_back({std::move(entry.channel), std::move(entry.airings)});
     }
     std::stable_sort(rows.begin(), rows.end(), [](const GuideRow& a, const GuideRow& b) {
@@ -132,7 +132,7 @@ GuideView::GuideView()
     grid->onFocusChange = [this]() { updateHeader(); };
     grid->onWatch = [this](size_t row) { watch(row); };
     grid->onChannel = [this](size_t row) { showChannel(row); };
-    grid->onDetails = [this](size_t row, const channels::Airing& airing) { showDetails(row, airing); };
+    grid->onDetails = [this](size_t row, const twinlead::Airing& airing) { showDetails(row, airing); };
     grid->onNeedMore = [this](int64_t from) { loadMore(from); };
 
     this->registerAction("main/filter/title"_i18n, brls::BUTTON_Y, [this](brls::View*) {
@@ -211,9 +211,9 @@ namespace {
 
 constexpr const char* kCollectionPrefix = "collection:";
 
-std::string filterLabel(channels::GuideFilter filter)
+std::string filterLabel(twinlead::GuideFilter filter)
 {
-    return brls::getStr("main/filter/" + channels::filter_id(filter));
+    return brls::getStr("main/filter/" + twinlead::filter_id(filter));
 }
 
 }  // namespace
@@ -229,7 +229,7 @@ std::string GuideView::filterName() const
             }
         }
     }
-    return filterLabel(channels::filter_from_id(id).value_or(channels::GuideFilter::All));
+    return filterLabel(twinlead::filter_from_id(id).value_or(twinlead::GuideFilter::All));
 }
 
 void GuideView::showFilters()
@@ -237,9 +237,9 @@ void GuideView::showFilters()
     const std::string& current = twinlead::config().guide_filter;
     std::vector<std::string> items;
     std::vector<std::string> ids;
-    for (channels::GuideFilter filter : channels::kGuideFilters) {
+    for (twinlead::GuideFilter filter : twinlead::kGuideFilters) {
         items.push_back(filterLabel(filter));
-        ids.push_back(channels::filter_id(filter));
+        ids.push_back(twinlead::filter_id(filter));
     }
     for (const auto& collection : collections) {
         items.push_back(collection.name);
@@ -270,14 +270,14 @@ void GuideView::applyFilter(bool resetFocus)
     }
     const std::string& id = twinlead::config().guide_filter;
     std::vector<GuideRow> rows;
-    const channels::ChannelCollection* collection = nullptr;
+    const twinlead::ChannelCollection* collection = nullptr;
     if (id.rfind(kCollectionPrefix, 0) == 0) {
         std::string slug = id.substr(std::string(kCollectionPrefix).size());
         for (const auto& c : collections) {
             if (c.slug == slug) collection = &c;
         }
     }
-    channels::GuideFilter filter = channels::filter_from_id(id).value_or(channels::GuideFilter::All);
+    twinlead::GuideFilter filter = twinlead::filter_from_id(id).value_or(twinlead::GuideFilter::All);
 
     if (collection) {
         // A collection has its own channel order.
@@ -292,22 +292,22 @@ void GuideView::applyFilter(bool resetFocus)
     } else {
         int64_t t = (int64_t)std::time(nullptr);
         for (const auto& row : allRows) {
-            const channels::Airing* onNow = nullptr;
+            const twinlead::Airing* onNow = nullptr;
             for (const auto& airing : row.airings) {
                 if (airing.is_on_at(t)) {
                     onNow = &airing;
                     break;
                 }
             }
-            if (channels::filter_shows(filter, row.channel, onNow)) rows.push_back(row);
+            if (twinlead::filter_shows(filter, row.channel, onNow)) rows.push_back(row);
         }
     }
 
-    bool filtered = collection || filter != channels::GuideFilter::All;
+    bool filtered = collection || filter != twinlead::GuideFilter::All;
     grid->setCornerText(filterName(), filtered);
     if (rows.empty()) {
-        std::string text = filter == channels::GuideFilter::Favorites && !collection ? "main/filter/no_favorites"_i18n
-                           : channels::is_category(filter) && !collection
+        std::string text = filter == twinlead::GuideFilter::Favorites && !collection ? "main/filter/no_favorites"_i18n
+                           : twinlead::is_category(filter) && !collection
                                ? brls::getStr("main/filter/no_category", filterName())
                                : brls::getStr("main/filter/empty", filterName());
         grid->setEmptyText(text + "\n" + "main/filter/change_hint"_i18n);
@@ -351,7 +351,7 @@ void GuideView::showChannel(size_t row)
             }
         }
     };
-    callbacks.onFavoriteChanged = [this](const channels::GuideChannelInfo& channel, bool favorite) {
+    callbacks.onFavoriteChanged = [this](const twinlead::GuideChannelInfo& channel, bool favorite) {
         for (auto& item : this->allRows) {
             if (item.channel.device_id == channel.device_id && item.channel.number == channel.number) {
                 item.channel.favorite = favorite;
@@ -360,7 +360,7 @@ void GuideView::showChannel(size_t row)
         // On the Favorite Channels filter, a channel that is not a favorite goes away.
         this->applyFilter(false);
     };
-    callbacks.onCollectionChanged = [this](const channels::ChannelCollection& changed) {
+    callbacks.onCollectionChanged = [this](const twinlead::ChannelCollection& changed) {
         for (auto& collection : this->collections) {
             if (collection.slug == changed.slug) collection = changed;
         }
@@ -392,7 +392,7 @@ void GuideView::load()
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, start]() {
         std::vector<GuideRow> rows;
-        std::vector<channels::ChannelCollection> collections;
+        std::vector<twinlead::ChannelCollection> collections;
         std::string error;
         try {
             rows = makeRows(client->guide(start, kChunkSeconds));
@@ -441,7 +441,7 @@ void GuideView::loadMore(int64_t from)
     loadingMore = true;
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, from]() {
-        std::vector<channels::GuideChannel> more;
+        std::vector<twinlead::GuideChannel> more;
         try {
             more = client->guide(from, kChunkSeconds);
         } catch (const std::exception& e) {
@@ -467,7 +467,7 @@ void GuideView::loadJobs()
     }
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client]() {
-        std::vector<channels::RecordingJob> result;
+        std::vector<twinlead::RecordingJob> result;
         std::string error;
         try {
             result = client->recording_jobs();
@@ -489,7 +489,7 @@ void GuideView::loadJobs()
     });
 }
 
-const channels::RecordingJob* GuideView::jobFor(const channels::Airing& airing) const
+const twinlead::RecordingJob* GuideView::jobFor(const twinlead::Airing& airing) const
 {
     for (const auto& job : jobs) {
         if (job.records(airing)) {
@@ -513,7 +513,7 @@ void GuideView::updateHeader()
     }
     size_t row = grid->focusedRowIndex();
     const auto& channel = rows[row].channel;
-    const channels::Airing* airing = grid->focusedAiring();
+    const twinlead::Airing* airing = grid->focusedAiring();
     if (airing == nullptr) {
         airing = grid->airingOnNow(row);
     }
@@ -566,15 +566,15 @@ void GuideView::watch(size_t row)
     brls::Application::pushActivity(new PlayerActivity(makeLiveQueue(rows, row)), brls::TransitionAnimation::NONE);
 }
 
-void GuideView::showDetails(size_t row, const channels::Airing& airing)
+void GuideView::showDetails(size_t row, const twinlead::Airing& airing)
 {
     const auto& rows = grid->getRows();
     if (row >= rows.size()) {
         return;
     }
     auto onWatch = [this, row]() { this->watch(row); };
-    const channels::RecordingJob* job = jobFor(airing);
-    std::optional<channels::RecordingJob> current = job ? std::optional<channels::RecordingJob>(*job) : std::nullopt;
+    const twinlead::RecordingJob* job = jobFor(airing);
+    std::optional<twinlead::RecordingJob> current = job ? std::optional<twinlead::RecordingJob>(*job) : std::nullopt;
     auto onJobsChanged = [this]() { this->loadJobs(); };
     style::pushScreen(new ProgramActivity(rows[row].channel, airing, current, onWatch, onJobsChanged));
 }

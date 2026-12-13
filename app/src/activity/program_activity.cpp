@@ -21,8 +21,8 @@ std::string join(const std::vector<std::string>& items, const std::string& separ
 
 }  // namespace
 
-ProgramView::ProgramView(const channels::GuideChannelInfo& channel, const channels::Airing& airingValue,
-                         std::optional<channels::RecordingJob> jobValue, std::function<void()> onWatchCallback,
+ProgramView::ProgramView(const twinlead::GuideChannelInfo& channel, const twinlead::Airing& airingValue,
+                         std::optional<twinlead::RecordingJob> jobValue, std::function<void()> onWatchCallback,
                          std::function<void()> onJobsChangedCallback)
     : airing(airingValue)
     , job(std::move(jobValue))
@@ -157,7 +157,7 @@ void ProgramView::loadPass()
     std::string seriesId = airing.series_id;
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, seriesId]() {
-        std::optional<channels::RecordingRule> found;
+        std::optional<twinlead::RecordingRule> found;
         std::string error;
         try {
             for (auto& rule : client->recording_rules()) {
@@ -194,7 +194,7 @@ void ProgramView::onPassPressed()
             changePass(
                 [client, id]() {
                     client->delete_rule(id);
-                    return std::optional<channels::RecordingRule>();
+                    return std::optional<twinlead::RecordingRule>();
                 },
                 "main/program/pass_removed"_i18n);
         };
@@ -205,26 +205,26 @@ void ProgramView::onPassPressed()
         return;
     }
     std::vector<std::string> items = {"main/program/pass_new_option"_i18n, "main/program/pass_all_option"_i18n};
-    channels::Airing value = airing;
+    twinlead::Airing value = airing;
     auto* dropdown = new brls::Dropdown("main/program/add_pass"_i18n, items, [this, client, value](int selected) {
         if (selected < 0) return;
         bool newOnly = selected == 0;
-        changePass([client, value, newOnly]() { return std::optional<channels::RecordingRule>(
+        changePass([client, value, newOnly]() { return std::optional<twinlead::RecordingRule>(
                                                     client->create_series_pass(value, newOnly)); },
                    "main/program/pass_added"_i18n);
     });
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
-void ProgramView::changePass(std::function<std::optional<channels::RecordingRule>()> change, std::string doneText)
+void ProgramView::changePass(std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText)
 {
     busy = true;
     updateRecordState();
-    channels::Airing value = airing;
+    twinlead::Airing value = airing;
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, change, doneText, value]() {
-        std::optional<channels::RecordingRule> result;
-        std::optional<channels::RecordingJob> newJob;
+        std::optional<twinlead::RecordingRule> result;
+        std::optional<twinlead::RecordingJob> newJob;
         std::string error;
         try {
             result = change();
@@ -265,15 +265,15 @@ void ProgramView::onRecordPressed()
         return;
     }
     if (!job) {
-        channels::Airing value = airing;
-        changeJob([client, value]() { return std::optional<channels::RecordingJob>(client->schedule_recording(value)); },
+        twinlead::Airing value = airing;
+        changeJob([client, value]() { return std::optional<twinlead::RecordingJob>(client->schedule_recording(value)); },
                   "main/program/scheduled"_i18n);
         return;
     }
     std::string id = job->id;
     if (!job->rule_id.empty()) {
         bool skip = !job->skipped;
-        changeJob([client, id, skip]() { return std::optional<channels::RecordingJob>(client->set_job_skipped(id, skip)); },
+        changeJob([client, id, skip]() { return std::optional<twinlead::RecordingJob>(client->set_job_skipped(id, skip)); },
                   skip ? "main/program/skipped"_i18n : "main/program/scheduled"_i18n);
         return;
     }
@@ -281,7 +281,7 @@ void ProgramView::onRecordPressed()
         changeJob(
             [client, id]() {
                 client->cancel_recording(id);
-                return std::optional<channels::RecordingJob>();
+                return std::optional<twinlead::RecordingJob>();
             },
             "main/program/cancelled"_i18n);
     };
@@ -296,13 +296,13 @@ void ProgramView::onRecordPressed()
     dialog->open();
 }
 
-void ProgramView::changeJob(std::function<std::optional<channels::RecordingJob>()> change, std::string doneText)
+void ProgramView::changeJob(std::function<std::optional<twinlead::RecordingJob>()> change, std::string doneText)
 {
     busy = true;
     updateRecordState();
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, change, doneText]() {
-        std::optional<channels::RecordingJob> result;
+        std::optional<twinlead::RecordingJob> result;
         std::string error;
         try {
             result = change();
@@ -333,8 +333,8 @@ void ProgramView::changeJob(std::function<std::optional<channels::RecordingJob>(
     });
 }
 
-ProgramActivity::ProgramActivity(channels::GuideChannelInfo channel, channels::Airing airing,
-                                 std::optional<channels::RecordingJob> job, std::function<void()> onWatch,
+ProgramActivity::ProgramActivity(twinlead::GuideChannelInfo channel, twinlead::Airing airing,
+                                 std::optional<twinlead::RecordingJob> job, std::function<void()> onWatch,
                                  std::function<void()> onJobsChanged)
     : channel(std::move(channel))
     , airing(std::move(airing))

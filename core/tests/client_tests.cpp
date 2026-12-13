@@ -1,12 +1,13 @@
 #include <doctest/doctest.h>
 
-#include "channels/client.hpp"
-#include "channels/parse.hpp"
+#include "twinlead/channelsdvr/client.hpp"
+#include "twinlead/channelsdvr/parse.hpp"
 #include "fixtures.hpp"
 
 #include <nlohmann/json.hpp>
 
-using namespace channels;
+using namespace twinlead;
+using namespace twinlead::channelsdvr;
 
 namespace {
 
@@ -67,9 +68,9 @@ TEST_CASE_FIXTURE(Fixture, "stream URLs send no request")
 
 TEST_CASE("escape keeps unreserved characters and encodes the others")
 {
-    CHECK(Client::escape("4.1") == "4.1");
-    CHECK(Client::escape("a b/c") == "a%20b%2Fc");
-    CHECK_THROWS_AS(Client::escape(""), std::invalid_argument);
+    CHECK(escape_segment("4.1") == "4.1");
+    CHECK(escape_segment("a b/c") == "a%20b%2Fc");
+    CHECK_THROWS_AS(escape_segment(""), std::invalid_argument);
 }
 
 TEST_CASE_FIXTURE(Fixture, "requests that change a recording use the paths of the web UI")
@@ -90,7 +91,7 @@ TEST_CASE_FIXTURE(Fixture, "requests that change a recording use the paths of th
 TEST_CASE_FIXTURE(Fixture, "schedule_recording sends the airing from the guide of the server")
 {
     auto guide = client.guide(1796436000, 3600);
-    channels::Airing airing;
+    twinlead::Airing airing;
     for (const auto& channel : guide) {
         if (channel.channel.number == "2.4") airing = channel.airings.at(0);
     }
@@ -114,7 +115,7 @@ TEST_CASE_FIXTURE(Fixture, "schedule_recording sends the airing from the guide o
 
 TEST_CASE_FIXTURE(Fixture, "schedule_recording fails when the guide does not have the airing")
 {
-    channels::Airing airing;
+    twinlead::Airing airing;
     airing.channel = "99.9";
     airing.time = 1796436000;
     CHECK_THROWS_AS(client.schedule_recording(airing), std::runtime_error);
@@ -135,7 +136,7 @@ TEST_CASE_FIXTURE(Fixture, "a job records the airing at its start time on each o
 {
     auto jobs = client.recording_jobs();
     REQUIRE(jobs.size() == 1);
-    channels::Airing airing;
+    twinlead::Airing airing;
     airing.time = 1796526000;
     airing.channel = "16.1";
     CHECK(jobs[0].records(airing));
@@ -203,7 +204,7 @@ TEST_CASE_FIXTURE(Fixture, "recording rules read the series and the new-only fil
 
 TEST_CASE_FIXTURE(Fixture, "a series pass sends the body of the web UI")
 {
-    channels::Airing airing;
+    twinlead::Airing airing;
     airing.title = "Example Show";
     airing.series_id = "10002";
     airing.image = "https://example.com/p.jpg";

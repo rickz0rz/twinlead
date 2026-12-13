@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 #include "player/mpv_player.hpp"
 #include "ui/image_cache.hpp"
 
@@ -22,7 +22,7 @@ struct PlayItem {
     std::string channelLabel;  // For example "2.1  WAAA". Empty for a recording.
     std::string logo;
     // For live TV: the guide of the channel. The overlay shows the airing that is on now.
-    std::vector<channels::Airing> airings;
+    std::vector<twinlead::Airing> airings;
     // For a recording: the image and the summary for the overlay, and the commercial breaks as
     // start and end times in seconds.
     std::string image;
@@ -71,7 +71,7 @@ private:
     void openOptions();
     void openAudioTracks();
     // The airing of the current live item that is on now, or null.
-    const channels::Airing* currentAiring() const;
+    const twinlead::Airing* currentAiring() const;
 
     PlayQueue queue;
     brls::Time osdHideTime = 0;

@@ -1,4 +1,4 @@
-#include "channels/discovery.hpp"
+#include "twinlead/channelsdvr/discovery.hpp"
 
 #include <algorithm>
 #include <arpa/inet.h>
@@ -21,7 +21,7 @@
 #include <net/if.h>
 #endif
 
-namespace channels {
+namespace twinlead::channelsdvr {
 namespace {
 
 constexpr uint16_t kTypeA = 1;
@@ -365,4 +365,4 @@ std::string normalize_server_url(const std::string& text)
     return url;
 }
 
-}  // namespace channels
+}  // namespace twinlead::channelsdvr

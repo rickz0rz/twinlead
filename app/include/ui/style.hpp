@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 
 namespace twinlead::style {
 
@@ -73,11 +73,11 @@ std::string clockTime(int64_t unixSeconds);
 // "8:30". Local time, without AM or PM.
 std::string shortClockTime(int64_t unixSeconds);
 // "Season 5, Episode 1", "Episode 4" or "".
-std::string seasonEpisode(const channels::Airing& airing);
+std::string seasonEpisode(const twinlead::Airing& airing);
 // "May 13, 2024" from "2024-05-13". Returns the text unchanged when it has another format.
 std::string longDate(const std::string& isoDate);
 // The title, or the event title for sports when the title is empty.
-std::string displayTitle(const channels::Airing& airing);
+std::string displayTitle(const twinlead::Airing& airing);
 
 // Selects the form of a text for a count. For a count of 1, the key is "<key>_one".
 // For other counts, the key is unchanged. Give the result to brls::getStr with the count.

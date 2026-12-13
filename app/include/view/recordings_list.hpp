@@ -9,16 +9,16 @@
 #include <functional>
 #include <vector>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 
 namespace twinlead {
 
 struct RecordedShow {
-    channels::Show show;
-    std::vector<channels::Episode> episodes;  // The newest first.
+    twinlead::Show show;
+    std::vector<twinlead::Episode> episodes;  // The newest first.
     // The "Upcoming" entry has jobs and no episodes. The earliest job first.
     bool upcoming = false;
-    std::vector<channels::RecordingJob> jobs;
+    std::vector<twinlead::RecordingJob> jobs;
 
     size_t itemCount() const { return upcoming ? jobs.size() : episodes.size(); }
     const std::string& itemId(size_t i) const { return upcoming ? jobs[i].id : episodes[i].id; }
@@ -34,15 +34,15 @@ public:
 
     size_t focusedShowIndex() const { return showIndex; }
     // The focused episode, or null when the show column has the focus.
-    const channels::Episode* focusedEpisode() const;
+    const twinlead::Episode* focusedEpisode() const;
     // The focused job of the "Upcoming" entry, or null.
-    const channels::RecordingJob* focusedJob() const;
+    const twinlead::RecordingJob* focusedJob() const;
 
     std::function<void()> onFocusChange;
     // Called to play an episode. fromStart is false to continue at the saved position.
     std::function<void(size_t show, size_t episode, bool fromStart)> onPlay;
     // Called when A is pressed on a job of the "Upcoming" entry.
-    std::function<void(const channels::RecordingJob& job)> onJob;
+    std::function<void(const twinlead::RecordingJob& job)> onJob;
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
@@ -53,8 +53,8 @@ private:
     void focusChanged();
     int visibleRows();
     void drawShow(NVGcontext* vg, size_t index, float x, float y, float width);
-    void drawEpisode(NVGcontext* vg, const channels::Episode& episode, bool focused, float x, float y, float width);
-    void drawJob(NVGcontext* vg, const channels::RecordingJob& job, bool focused, float x, float y, float width);
+    void drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y, float width);
+    void drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, bool focused, float x, float y, float width);
 
     std::vector<RecordedShow> shows;
     size_t showIndex = 0;
@@ -65,10 +65,10 @@ private:
 };
 
 // The fraction of the episode that was watched, from 0 to 1. 0 when there is no saved position.
-double watchedFraction(const channels::Episode& episode);
+double watchedFraction(const twinlead::Episode& episode);
 // "S2 E5", "E5" or "".
-std::string shortSeasonEpisode(const channels::Episode& episode);
+std::string shortSeasonEpisode(const twinlead::Episode& episode);
 // "Dec 4" from the recording time.
-std::string recordedDate(const channels::Episode& episode);
+std::string recordedDate(const twinlead::Episode& episode);
 
 }  // namespace twinlead

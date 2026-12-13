@@ -90,10 +90,10 @@ void ServerView::search()
 
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN]() {
-        std::vector<channels::DiscoveredServer> servers;
+        std::vector<twinlead::channelsdvr::DiscoveredServer> servers;
         std::string error;
         try {
-            servers = channels::discover_servers(kSearchMilliseconds);
+            servers = twinlead::channelsdvr::discover_servers(kSearchMilliseconds);
         } catch (const std::exception& e) {
             error = e.what();
         }
@@ -112,7 +112,7 @@ void ServerView::search()
     });
 }
 
-void ServerView::showServers(const std::vector<channels::DiscoveredServer>& servers)
+void ServerView::showServers(const std::vector<twinlead::channelsdvr::DiscoveredServer>& servers)
 {
     // The focus can be on a server cell only when the search started from Y. Move it first.
     brls::View* focus = brls::Application::getCurrentFocus();
@@ -153,7 +153,7 @@ void ServerView::enterAddress()
     std::string initial = twinlead::config().server_url;
     brls::Application::getImeManager()->openForText(
         [this](std::string text) {
-            std::string url = channels::normalize_server_url(text);
+            std::string url = twinlead::channelsdvr::normalize_server_url(text);
             if (url.empty()) {
                 return;
             }
@@ -174,7 +174,7 @@ void ServerView::connect(const std::string& url, const std::string& name)
     brls::async([ASYNC_TOKEN, url, name]() {
         std::string error;
         try {
-            channels::Client client(url);
+            twinlead::channelsdvr::Client client(url);
             auto status = client.server_status();
             brls::Logger::info("Server {} answers: {} {}", url, status.name, status.version);
         } catch (const std::exception& e) {

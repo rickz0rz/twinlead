@@ -17,7 +17,7 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 | Folder | Contents |
 |---|---|
 | `app/` | The app: views, activities, the player and the configuration. |
-| `channels/` | A C++ client for the HTTP API of Channels DVR. It does not use Borealis. |
+| `core/` | The core library: the HTTP layer, the models, and the clients for Channels DVR and Plex and the ATSC guide parser. It does not use Borealis. |
 | `resources/` | XML layouts and text for the app. The build adds the Borealis resources that the app needs. |
 | `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
@@ -342,22 +342,22 @@ Ryujinx can run the app, but it has two limits for the player:
 - Its NVDEC emulation cannot decode MPEG-2. Set `"hwdec": "no"` in the configuration to use software decoding.
 - Version 1.4.0 stops with an error in its socket code when FFmpeg reads an HTTP stream. To test the player, copy a stream to the SD card and set `play_url` to its path, for example `/config/twinlead/test.ts`.
 
-## Test the client library
+## Test the core library
 
 ```sh
-cmake -S channels -B build-tests -DCHANNELS_BUILD_TESTS=ON
+cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
 cmake --build build-tests -j
 ctest --test-dir build-tests
 ```
 
-The build also makes `channels_probe`. It reads a live server and prints the time of each request:
+The build also makes `twinlead_probe`. It reads a live server and prints the time of each request:
 
 ```sh
-./build-tests/channels_probe http://<server>:8089
+./build-tests/twinlead_probe http://<server>:8089
 ```
 
 To list the servers that the Bonjour search finds:
 
 ```sh
-./build-tests/channels_probe --discover
+./build-tests/twinlead_probe --discover
 ```

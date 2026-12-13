@@ -3,9 +3,10 @@
 #include <string>
 #include <vector>
 
-#include "channels/discovery.hpp"
+#include "twinlead/channelsdvr/discovery.hpp"
 
-using namespace channels;
+using namespace twinlead;
+using namespace twinlead::channelsdvr;
 
 namespace {
 

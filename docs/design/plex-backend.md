@@ -1,6 +1,6 @@
 # Plex backend
 
-Status: step 1 is done. The client is in `channels/include/channels/plex.hpp`. The app does not use it yet.
+Status: step 1 is done. The client is in `core/include/twinlead/plex/client.hpp`. The app does not use it yet.
 
 This document describes how Twinlead can show the live TV guide of a Plex Media Server and play its channels. It records the requests and the results of tests on two Plex servers with HDHomeRun tuners. Refer to [server-backends.md](server-backends.md) for the general backend design.
 
@@ -98,7 +98,7 @@ The stream URL has the token in its query, because the player opens it. The app 
 1. **Library client.** Done:
    - `plex::Account` for the sign-in and the server list.
    - `plex::Client` for the DVRs, the channels, the guide, tune, the stream URL, the timeline and stop.
-   - Tests with made-up data, and a `--plex` option in `channels_probe`.
+   - Tests with made-up data, and a `--plex` option in `twinlead_probe`.
 2. **App connection.** Add a Plex choice to the server setup, with the PIN screen and the server list. Show the guide from `plex::Client`. Play a channel with tune, the stream URL, the timeline and stop.
 3. **Recordings.** List the recordings of the DVR library. Schedule recordings and series with `/media/subscriptions`. Mark items as watched with `/:/scrobble`.
 4. **Captions.** Make sure that the copied stream keeps the ATSC captions (A/53) for the caption option of the player.

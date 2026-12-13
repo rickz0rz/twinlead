@@ -2,9 +2,9 @@
 
 #include <mutex>
 
-#include "channels/http.hpp"
+#include "twinlead/http.hpp"
 
-namespace channels {
+namespace twinlead {
 namespace {
 
 size_t write_body(char* data, size_t size, size_t count, void* user)
@@ -100,4 +100,4 @@ HttpResponse CurlTransport::send_with_headers(const std::string& method, const s
     return response;
 }
 
-}  // namespace channels
+}  // namespace twinlead

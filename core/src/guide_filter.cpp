@@ -1,10 +1,10 @@
-#include "channels/guide_filter.hpp"
+#include "twinlead/guide_filter.hpp"
 
 #include <algorithm>
 #include <cctype>
 #include <vector>
 
-namespace channels {
+namespace twinlead {
 
 namespace {
 
@@ -104,4 +104,4 @@ std::optional<GuideFilter> filter_from_id(const std::string& id)
     return std::nullopt;
 }
 
-}  // namespace channels
+}  // namespace twinlead

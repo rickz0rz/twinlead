@@ -23,7 +23,7 @@ private:
     void updateHeader();
     void play(size_t show, size_t episode, bool fromStart);
     // Opens the program details of a job, with the buttons to cancel or skip it.
-    void showJob(const channels::RecordingJob& job);
+    void showJob(const twinlead::RecordingJob& job);
     // The Options menu (+): for an episode, watch state and Delete. For a show, "Delete watched
     // episodes".
     void showOptions();
@@ -38,7 +38,7 @@ private:
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     // The channels by number: the names for the program details of a job, and the logos for
     // the player.
-    std::unordered_map<std::string, channels::Channel> channelsByNumber;
+    std::unordered_map<std::string, twinlead::Channel> channelsByNumber;
 
     BRLS_BIND(RemoteImage, image, "recordings/image");
     BRLS_BIND(brls::Label, title, "recordings/title");

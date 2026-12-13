@@ -1,8 +1,8 @@
 // Reads a live server with the client and prints a summary.
-// Usage: channels_probe http://<server>:8089
-//        channels_probe --discover   (finds the servers on the local network)
-//        channels_probe --psip <file.ts>   (prints the PSIP guide of a recorded RF channel)
-//        channels_probe --plex http://<server>:32400   (prints the DVRs, channels and guide of Plex)
+// Usage: twinlead_probe http://<server>:8089
+//        twinlead_probe --discover   (finds the servers on the local network)
+//        twinlead_probe --psip <file.ts>   (prints the PSIP guide of a recorded RF channel)
+//        twinlead_probe --plex http://<server>:32400   (prints the DVRs, channels and guide of Plex)
 //
 // The Plex option reads the token from the PLEX_TOKEN environment variable and the client
 // identifier from PLEX_CLIENT_ID. It never prints the token.
@@ -17,10 +17,10 @@
 
 #include <cstring>
 
-#include "channels/client.hpp"
-#include "channels/discovery.hpp"
-#include "channels/plex.hpp"
-#include "channels/psip.hpp"
+#include "twinlead/channelsdvr/client.hpp"
+#include "twinlead/channelsdvr/discovery.hpp"
+#include "twinlead/plex/client.hpp"
+#include "twinlead/hdhomerun/psip.hpp"
 
 #include <fstream>
 #include <map>
@@ -36,7 +36,7 @@ int printPsip(const char* path)
         std::fprintf(stderr, "Cannot open %s\n", path);
         return 1;
     }
-    channels::psip::Parser parser;
+    twinlead::hdhomerun::psip::Parser parser;
     std::vector<char> buffer(64 * 1024);
     size_t bytes = 0;
     long complete_at = -1;
@@ -56,7 +56,7 @@ int printPsip(const char* path)
     }
 
     auto guide = parser.guide();
-    std::map<uint16_t, std::vector<const channels::psip::Event*>> by_source;
+    std::map<uint16_t, std::vector<const twinlead::hdhomerun::psip::Event*>> by_source;
     for (const auto& event : guide.events) {
         by_source[event.source_id].push_back(&event);
     }
@@ -99,10 +99,10 @@ int printPlex(const char* url)
         std::fprintf(stderr, "Set PLEX_TOKEN to the token of the server.\n");
         return 1;
     }
-    channels::plex::ClientInfo info;
-    info.identifier = identifier && *identifier ? identifier : channels::plex::new_identifier();
+    twinlead::plex::ClientInfo info;
+    info.identifier = identifier && *identifier ? identifier : twinlead::plex::new_identifier();
     info.version = "probe";
-    channels::plex::Client client(url, token, info);
+    twinlead::plex::Client client(url, token, info);
 
     std::printf("Server: %s\n", client.friendly_name().c_str());
     auto dvrs = client.dvrs();
@@ -149,7 +149,7 @@ int printPlex(const char* url)
 int main(int argc, char** argv)
 {
     if (argc < 2) {
-        std::fprintf(stderr, "Usage: channels_probe http://<server>:8089 | --discover | --psip <file.ts> | --plex http://<server>:32400\n");
+        std::fprintf(stderr, "Usage: twinlead_probe http://<server>:8089 | --discover | --psip <file.ts> | --plex http://<server>:32400\n");
         return 2;
     }
 
@@ -166,7 +166,7 @@ int main(int argc, char** argv)
     }
 
     if (std::strcmp(argv[1], "--discover") == 0) {
-        auto servers = timed("discover", [] { return channels::discover_servers(); });
+        auto servers = timed("discover", [] { return twinlead::channelsdvr::discover_servers(); });
         for (const auto& server : servers) {
             std::printf("  %s  %s  %s  %s\n", server.name.c_str(), server.url().c_str(), server.host.c_str(),
                         server.version.c_str());
@@ -175,7 +175,7 @@ int main(int argc, char** argv)
     }
 
     try {
-        channels::Client client(argv[1]);
+        twinlead::channelsdvr::Client client(argv[1]);
         auto status = timed("status", [&] { return client.server_status(); });
         std::printf("  %s %s\n", status.name.c_str(), status.version.c_str());
 

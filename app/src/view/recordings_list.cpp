@@ -29,7 +29,7 @@ void fillRow(NVGcontext* vg, float x, float y, float width, NVGcolor color)
 
 }  // namespace
 
-double watchedFraction(const channels::Episode& episode)
+double watchedFraction(const twinlead::Episode& episode)
 {
     if (episode.watched || episode.playback_time <= 0 || episode.duration <= 0) {
         return 0;
@@ -37,7 +37,7 @@ double watchedFraction(const channels::Episode& episode)
     return std::clamp(episode.playback_time / episode.duration, 0.0, 1.0);
 }
 
-std::string shortSeasonEpisode(const channels::Episode& episode)
+std::string shortSeasonEpisode(const twinlead::Episode& episode)
 {
     std::string text;
     if (episode.season_number) {
@@ -49,7 +49,7 @@ std::string shortSeasonEpisode(const channels::Episode& episode)
     return text;
 }
 
-std::string recordedDate(const channels::Episode& episode)
+std::string recordedDate(const twinlead::Episode& episode)
 {
     std::time_t time = (std::time_t)(episode.created_at_ms / 1000);
     std::tm local{};
@@ -151,7 +151,7 @@ void RecordingsList::setShows(std::vector<RecordedShow> newShows)
     focusChanged();
 }
 
-const channels::Episode* RecordingsList::focusedEpisode() const
+const twinlead::Episode* RecordingsList::focusedEpisode() const
 {
     if (!episodeColumn || showIndex >= shows.size()) {
         return nullptr;
@@ -160,7 +160,7 @@ const channels::Episode* RecordingsList::focusedEpisode() const
     return episodeIndex < episodes.size() ? &episodes[episodeIndex] : nullptr;
 }
 
-const channels::RecordingJob* RecordingsList::focusedJob() const
+const twinlead::RecordingJob* RecordingsList::focusedJob() const
 {
     if (!episodeColumn || showIndex >= shows.size()) {
         return nullptr;
@@ -300,7 +300,7 @@ void RecordingsList::drawShow(NVGcontext* vg, size_t index, float x, float y, fl
     style::drawFittedText(vg, textX, y + kRowHeight / 2, x + width - textX - countWidth - 24, entry.show.name);
 }
 
-void RecordingsList::drawEpisode(NVGcontext* vg, const channels::Episode& episode, bool focused, float x, float y,
+void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y,
                                  float width)
 {
     fillRow(vg, x, y, width, focused ? style::programFocused() : style::programNow());
@@ -350,11 +350,11 @@ void RecordingsList::drawEpisode(NVGcontext* vg, const channels::Episode& episod
     }
 }
 
-void RecordingsList::drawJob(NVGcontext* vg, const channels::RecordingJob& job, bool focused, float x, float y,
+void RecordingsList::drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, bool focused, float x, float y,
                              float width)
 {
     fillRow(vg, x, y, width, focused ? style::programFocused() : style::programNow());
-    const channels::Airing& airing = *job.airing;
+    const twinlead::Airing& airing = *job.airing;
 
     // A red dot for a job that records. A red ring for a skipped job.
     nvgBeginPath(vg);

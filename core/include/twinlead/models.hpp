@@ -13,7 +13,7 @@
 #include <utility>
 #include <vector>
 
-namespace channels {
+namespace twinlead {
 
 // GET /status
 struct ServerStatus {
@@ -202,4 +202,4 @@ struct ChannelCollection {
     std::vector<std::string> channel_ids;  // GuideChannelInfo::id values, in the order of the collection.
 };
 
-}  // namespace channels
+}  // namespace twinlead

@@ -8,9 +8,9 @@
 #include <optional>
 #include <string>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 
-namespace channels {
+namespace twinlead {
 
 enum class GuideFilter { All, HD, SD, Favorites, Movies, Sports, News, Kids, Drama };
 
@@ -35,4 +35,4 @@ bool filter_shows(GuideFilter filter, const GuideChannelInfo& channel, const Air
 std::string filter_id(GuideFilter filter);
 std::optional<GuideFilter> filter_from_id(const std::string& id);
 
-}  // namespace channels
+}  // namespace twinlead

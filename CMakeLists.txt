@@ -32,12 +32,12 @@ set(PROJECT_AUTHOR "rickz0rz")
 # The icon of the Switch menu, a 256x256 JPEG made from branding/twinlead-icon-1024.png.
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
 
-# Borealis and the Channels DVR client.
+# Borealis and the core library.
 add_subdirectory(${BOREALIS_LIBRARY} borealis)
-add_subdirectory(channels)
+add_subdirectory(core)
 if (PLATFORM_SWITCH)
     # The server search uses libnx on the Switch. Borealis sets __SWITCH__ only for its own targets.
-    target_compile_definitions(channels PRIVATE __SWITCH__)
+    target_compile_definitions(twinlead_core PRIVATE __SWITCH__)
 endif ()
 
 # Yoga builds with -fno-rtti. Its objects then define their own copies of the typeinfo of
@@ -117,7 +117,7 @@ program_target(${PROJECT_NAME} "${APP_SRC}")
 set_target_properties(${PROJECT_NAME} PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON)
 target_include_directories(${PROJECT_NAME} PRIVATE app/include ${APP_PLATFORM_INCLUDE} ${MPV_INCLUDE})
 target_compile_options(${PROJECT_NAME} PRIVATE ${APP_PLATFORM_OPTION})
-target_link_libraries(${PROJECT_NAME} PRIVATE borealis channels ${MPV_LINK} ${CMAKE_THREAD_LIBS_INIT} ${APP_PLATFORM_LIB})
+target_link_libraries(${PROJECT_NAME} PRIVATE borealis twinlead_core ${MPV_LINK} ${CMAKE_THREAD_LIBS_INIT} ${APP_PLATFORM_LIB})
 target_link_options(${PROJECT_NAME} PRIVATE ${APP_PLATFORM_LINK_OPTION})
 if (PLATFORM_SWITCH)
     # See app/src/platform/switch_getaddrinfo.cpp.

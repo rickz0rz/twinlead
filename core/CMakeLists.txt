@@ -1,32 +1,36 @@
-# The client library for Channels DVR, Plex and HDHomeRun guide data. It does not use Borealis, so it can build and test alone:
-#   cmake -S channels -B build-tests -DCHANNELS_BUILD_TESTS=ON
+# The core library of Twinlead: the shared HTTP layer and models, and the clients for Channels DVR,
+# Plex and the ATSC guide data of HDHomeRun tuners. It does not use Borealis, so it can build and
+# test alone:
+#   cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
 #   cmake --build build-tests && ctest --test-dir build-tests
 
 cmake_minimum_required(VERSION 3.18)
-project(channels CXX)
+project(twinlead_core CXX)
 
-option(CHANNELS_BUILD_TESTS "Build the tests of the channels library" OFF)
+option(TWINLEAD_BUILD_TESTS "Build the tests of the core library" OFF)
 
 # The library uses the copy of nlohmann/json that Borealis has.
-set(CHANNELS_JSON_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../library/borealis/library/include/borealis/extern"
+set(TWINLEAD_JSON_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../library/borealis/library/include/borealis/extern"
     CACHE PATH "The folder that contains nlohmann/json.hpp")
 
 find_package(CURL REQUIRED)
 
-add_library(channels STATIC
-    src/client.cpp
+add_library(twinlead_core STATIC
     src/curl_transport.cpp
-    src/discovery.cpp
     src/guide_filter.cpp
-    src/parse.cpp
-    src/plex.cpp
-    src/psip.cpp
+    src/http.cpp
+    src/models.cpp
+    src/channelsdvr/client.cpp
+    src/channelsdvr/discovery.cpp
+    src/channelsdvr/parse.cpp
+    src/hdhomerun/psip.cpp
+    src/plex/client.cpp
 )
-target_compile_features(channels PUBLIC cxx_std_17)
-target_include_directories(channels PUBLIC include PRIVATE ${CHANNELS_JSON_INCLUDE})
-target_link_libraries(channels PUBLIC CURL::libcurl)
+target_compile_features(twinlead_core PUBLIC cxx_std_17)
+target_include_directories(twinlead_core PUBLIC include PRIVATE ${TWINLEAD_JSON_INCLUDE})
+target_link_libraries(twinlead_core PUBLIC CURL::libcurl)
 
-if (CHANNELS_BUILD_TESTS)
+if (TWINLEAD_BUILD_TESTS)
     include(FetchContent)
     FetchContent_Declare(doctest
         URL https://github.com/doctest/doctest/archive/refs/tags/v2.4.11.tar.gz
@@ -35,16 +39,16 @@ if (CHANNELS_BUILD_TESTS)
     set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
     FetchContent_MakeAvailable(doctest)
 
-    add_executable(channels_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
+    add_executable(twinlead_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
         tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp)
-    target_link_libraries(channels_tests PRIVATE channels doctest::doctest_with_main)
-    target_include_directories(channels_tests PRIVATE ${CHANNELS_JSON_INCLUDE})
-    target_compile_definitions(channels_tests PRIVATE
-        CHANNELS_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures")
+    target_link_libraries(twinlead_tests PRIVATE twinlead_core doctest::doctest_with_main)
+    target_include_directories(twinlead_tests PRIVATE ${TWINLEAD_JSON_INCLUDE})
+    target_compile_definitions(twinlead_tests PRIVATE
+        TWINLEAD_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures")
 
-    add_executable(channels_probe tests/probe.cpp)
-    target_link_libraries(channels_probe PRIVATE channels)
+    add_executable(twinlead_probe tests/probe.cpp)
+    target_link_libraries(twinlead_probe PRIVATE twinlead_core)
 
     enable_testing()
-    add_test(NAME channels_tests COMMAND channels_tests)
+    add_test(NAME twinlead_tests COMMAND twinlead_tests)
 endif ()

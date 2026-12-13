@@ -1,20 +1,9 @@
-#include "channels/parse.hpp"
+#include "twinlead/channelsdvr/parse.hpp"
 
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
-namespace channels {
-
-std::vector<std::pair<double, double>> Episode::commercial_breaks() const
-{
-    std::vector<std::pair<double, double>> breaks;
-    for (size_t i = 0; i + 1 < commercials.size(); i += 2) {
-        breaks.emplace_back(commercials[i], commercials[i + 1]);
-    }
-    return breaks;
-}
-
-namespace parse {
+namespace twinlead::channelsdvr::parse {
 namespace {
 
 using nlohmann::json;
@@ -387,5 +376,4 @@ std::string new_job_request(std::string_view guide_json, const Airing& airing)
     return "";
 }
 
-}  // namespace parse
-}  // namespace channels
+}  // namespace twinlead::channelsdvr::parse

@@ -5,10 +5,10 @@
 
 #include <map>
 
-#include "channels/client.hpp"
-#include "channels/plex.hpp"
+#include "twinlead/channelsdvr/client.hpp"
+#include "twinlead/plex/client.hpp"
 
-using namespace channels;
+using namespace twinlead;
 
 namespace {
 

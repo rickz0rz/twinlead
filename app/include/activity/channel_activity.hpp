@@ -7,7 +7,7 @@
 #include <functional>
 #include <vector>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 #include "ui/image_cache.hpp"
 
 namespace twinlead {
@@ -15,14 +15,14 @@ namespace twinlead {
 struct ChannelCallbacks {
     std::function<void()> onWatch;
     // Called after the server changed the favorite value of the channel.
-    std::function<void(const channels::GuideChannelInfo& channel, bool favorite)> onFavoriteChanged;
+    std::function<void(const twinlead::GuideChannelInfo& channel, bool favorite)> onFavoriteChanged;
     // Called after the server changed a collection. The argument is the changed collection.
-    std::function<void(const channels::ChannelCollection& collection)> onCollectionChanged;
+    std::function<void(const twinlead::ChannelCollection& collection)> onCollectionChanged;
 };
 
 class ChannelView : public brls::Box {
 public:
-    ChannelView(const channels::GuideChannelInfo& channel, std::vector<channels::ChannelCollection> collections,
+    ChannelView(const twinlead::GuideChannelInfo& channel, std::vector<twinlead::ChannelCollection> collections,
                 ChannelCallbacks callbacks);
 
 private:
@@ -32,8 +32,8 @@ private:
     void onCollectionsPressed();
     void changeCollection(size_t index, bool include);
 
-    channels::GuideChannelInfo channel;
-    std::vector<channels::ChannelCollection> collections;
+    twinlead::GuideChannelInfo channel;
+    std::vector<twinlead::ChannelCollection> collections;
     ChannelCallbacks callbacks;
     bool busy = false;
 
@@ -48,13 +48,13 @@ private:
 
 class ChannelActivity : public brls::Activity {
 public:
-    ChannelActivity(channels::GuideChannelInfo channel, std::vector<channels::ChannelCollection> collections,
+    ChannelActivity(twinlead::GuideChannelInfo channel, std::vector<twinlead::ChannelCollection> collections,
                     ChannelCallbacks callbacks);
     brls::View* createContentView() override;
 
 private:
-    channels::GuideChannelInfo channel;
-    std::vector<channels::ChannelCollection> collections;
+    twinlead::GuideChannelInfo channel;
+    std::vector<twinlead::ChannelCollection> collections;
     ChannelCallbacks callbacks;
 };
 

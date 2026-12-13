@@ -1,4 +1,4 @@
-#include "channels/plex.hpp"
+#include "twinlead/plex/client.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -9,9 +9,7 @@
 
 #include <nlohmann/json.hpp>
 
-#include "channels/client.hpp"
-
-namespace channels::plex {
+namespace twinlead::plex {
 namespace {
 
 using nlohmann::json;
@@ -540,8 +538,8 @@ LiveSession Client::tune(const Dvr& dvr, const std::string& channel_key, const s
     if (playback_session.empty()) {
         throw std::invalid_argument("tune needs a playback session identifier");
     }
-    auto path = "/livetv/dvrs/" + channels::Client::escape(dvr.key) + "/channels/" +
-                channels::Client::escape(channel_key) + "/tune";
+    auto path = "/livetv/dvrs/" + escape_segment(dvr.key) + "/channels/" +
+                escape_segment(channel_key) + "/tune";
     auto document = parse_body(request("POST", path, playback_session), path);
     const auto& root = container(document);
 
@@ -611,4 +609,4 @@ void Client::stop(const LiveSession& session) const
     }
 }
 
-}  // namespace channels::plex
+}  // namespace twinlead::plex

@@ -23,7 +23,7 @@
 #include "activity/main_activity.hpp"
 #include "activity/player_activity.hpp"
 #include "app_config.hpp"
-#include "channels/http.hpp"
+#include "twinlead/http.hpp"
 #include "log_timing.hpp"
 #include "platform/profile.hpp"
 #include "ui/image_cache.hpp"
@@ -164,7 +164,7 @@ int main(int argc, char* argv[])
     // can use the log file at the same time and crash in fflush.
     brls::Logger::setThreadSafeLogging(true);
     twinlead::platform::findResources();
-    channels::CurlTransport::default_user_agent = "twinlead/" APP_VERSION;
+    twinlead::CurlTransport::default_user_agent = "twinlead/" APP_VERSION;
 
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "-d") == 0) {
@@ -182,7 +182,7 @@ int main(int argc, char* argv[])
     }
     if (!config.server_url.empty()) {
         brls::Logger::info("Server: {}", config.server_url);
-        twinlead::set_client(std::make_shared<channels::Client>(config.server_url));
+        twinlead::set_client(std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
     } else {
         brls::Logger::warning("No server URL. Searched: {}", config.config_path);
     }

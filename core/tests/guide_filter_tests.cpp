@@ -1,10 +1,11 @@
 #include <doctest/doctest.h>
 
-#include "channels/guide_filter.hpp"
-#include "channels/parse.hpp"
+#include "twinlead/guide_filter.hpp"
+#include "twinlead/channelsdvr/parse.hpp"
 #include "fixtures.hpp"
 
-using namespace channels;
+using namespace twinlead;
+using namespace twinlead::channelsdvr;
 
 namespace {
 

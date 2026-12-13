@@ -27,7 +27,7 @@ std::string shortSummary(const std::string& text)
     return text.substr(0, cut == std::string::npos ? kMaxSummary : cut) + "...";
 }
 
-std::vector<RecordedShow> makeShows(std::vector<channels::Show> shows, std::vector<channels::Episode> episodes)
+std::vector<RecordedShow> makeShows(std::vector<twinlead::Show> shows, std::vector<twinlead::Episode> episodes)
 {
     std::unordered_map<std::string, size_t> byId;
     std::vector<RecordedShow> result;
@@ -47,7 +47,7 @@ std::vector<RecordedShow> makeShows(std::vector<channels::Show> shows, std::vect
     result.erase(std::remove_if(result.begin(), result.end(), [](const RecordedShow& s) { return s.episodes.empty(); }),
                  result.end());
     for (auto& show : result) {
-        std::sort(show.episodes.begin(), show.episodes.end(), [](const channels::Episode& a, const channels::Episode& b) {
+        std::sort(show.episodes.begin(), show.episodes.end(), [](const twinlead::Episode& a, const twinlead::Episode& b) {
             return a.created_at_ms > b.created_at_ms;
         });
     }
@@ -60,18 +60,18 @@ std::vector<RecordedShow> makeShows(std::vector<channels::Show> shows, std::vect
 
 // The "Upcoming" entry: the jobs of airings that have not ended, the earliest first. Empty when
 // there are none.
-std::vector<RecordedShow> makeUpcoming(std::vector<channels::RecordingJob> jobs)
+std::vector<RecordedShow> makeUpcoming(std::vector<twinlead::RecordingJob> jobs)
 {
     int64_t now = (int64_t)std::time(nullptr);
     jobs.erase(std::remove_if(jobs.begin(), jobs.end(),
-                              [now](const channels::RecordingJob& job) {
+                              [now](const twinlead::RecordingJob& job) {
                                   return !job.airing || job.airing->ends_at() <= now;
                               }),
                jobs.end());
     if (jobs.empty()) {
         return {};
     }
-    std::sort(jobs.begin(), jobs.end(), [](const channels::RecordingJob& a, const channels::RecordingJob& b) {
+    std::sort(jobs.begin(), jobs.end(), [](const twinlead::RecordingJob& a, const twinlead::RecordingJob& b) {
         return a.airing->time < b.airing->time;
     });
     RecordedShow entry;
@@ -79,14 +79,14 @@ std::vector<RecordedShow> makeUpcoming(std::vector<channels::RecordingJob> jobs)
     entry.show.id = "upcoming";
     entry.show.name = "main/recordings/upcoming"_i18n;
     entry.show.number_unwatched =
-        (int)std::count_if(jobs.begin(), jobs.end(), [](const channels::RecordingJob& job) { return !job.skipped; });
+        (int)std::count_if(jobs.begin(), jobs.end(), [](const twinlead::RecordingJob& job) { return !job.skipped; });
     entry.jobs = std::move(jobs);
     std::vector<RecordedShow> result;
     result.push_back(std::move(entry));
     return result;
 }
 
-PlayItem makeItem(const channels::Client& client, const channels::Episode& episode, const std::string& logo)
+PlayItem makeItem(const twinlead::channelsdvr::Client& client, const twinlead::Episode& episode, const std::string& logo)
 {
     PlayItem item;
     item.logo = logo;
@@ -120,7 +120,7 @@ RecordingsView::RecordingsView()
 
     list->onFocusChange = [this]() { updateHeader(); };
     list->onPlay = [this](size_t show, size_t episode, bool fromStart) { play(show, episode, fromStart); };
-    list->onJob = [this](const channels::RecordingJob& job) { showJob(job); };
+    list->onJob = [this](const twinlead::RecordingJob& job) { showJob(job); };
 
     this->registerAction("main/guide/refresh"_i18n, brls::BUTTON_Y, [this](brls::View*) {
         this->load();
@@ -155,7 +155,7 @@ void RecordingsView::load()
     bool needNames = channelsByNumber.empty();
     brls::async([ASYNC_TOKEN, client, needNames]() {
         std::vector<RecordedShow> shows;
-        std::unordered_map<std::string, channels::Channel> names;
+        std::unordered_map<std::string, twinlead::Channel> names;
         std::string error;
         try {
             shows = makeShows(client->shows(), client->episodes());
@@ -210,11 +210,11 @@ void RecordingsView::updateHeader()
         return;
     }
     const auto& entry = shows[list->focusedShowIndex()];
-    const channels::Episode* episode = list->focusedEpisode();
+    const twinlead::Episode* episode = list->focusedEpisode();
     chips->clearViews();
 
     if (entry.upcoming) {
-        const channels::RecordingJob* job = list->focusedJob();
+        const twinlead::RecordingJob* job = list->focusedJob();
         if (!job) {
             image->setUrl("");
             title->setText(entry.show.name);
@@ -222,7 +222,7 @@ void RecordingsView::updateHeader()
             summary->setText("main/recordings/upcoming_hint"_i18n);
             return;
         }
-        const channels::Airing& airing = *job->airing;
+        const twinlead::Airing& airing = *job->airing;
         image->setUrl(ImageCache::sized(airing.image, 480, 270));
         title->setText(style::displayTitle(airing));
         std::string line = airing.episode_title;
@@ -304,12 +304,12 @@ void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
     brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);
 }
 
-void RecordingsView::showJob(const channels::RecordingJob& job)
+void RecordingsView::showJob(const twinlead::RecordingJob& job)
 {
     if (!job.airing) {
         return;
     }
-    channels::GuideChannelInfo channel;
+    twinlead::GuideChannelInfo channel;
     channel.number = job.airing->channel;
     auto known = channelsByNumber.find(channel.number);
     if (known != channelsByNumber.end()) {
@@ -348,7 +348,7 @@ void RecordingsView::showOptions()
         // Change a job in its program details.
         return;
     }
-    const channels::Episode* episode = list->focusedEpisode();
+    const twinlead::Episode* episode = list->focusedEpisode();
 
     if (!episode) {
         // The show column has the focus: actions for the whole show.

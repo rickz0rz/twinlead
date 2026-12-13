@@ -8,7 +8,7 @@
 #include <pthread.h>
 #include <vector>
 
-#include "channels/http.hpp"
+#include "twinlead/http.hpp"
 #include "ui/disk_cache.hpp"
 
 // stb_image_write writes the PNG files of the disk cache. The Borealis submodule has a copy in
@@ -263,7 +263,7 @@ void* ImageCache::workerEntry(void* self)
 
 void ImageCache::worker()
 {
-    channels::CurlTransport transport;
+    twinlead::CurlTransport transport;
     // An image is small. A slow download must not hold a network session for long.
     transport.connect_timeout_seconds = 5;
     transport.timeout_seconds = 15;

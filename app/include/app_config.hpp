@@ -7,7 +7,7 @@
 #include <memory>
 #include <string>
 
-#include "channels/client.hpp"
+#include "twinlead/channelsdvr/client.hpp"
 
 namespace twinlead {
 
@@ -34,7 +34,7 @@ struct AppConfig {
     std::string audio_channels;
     // The theme: "purple" (the default), "dark", "light" or "system".
     std::string theme;
-    // The channel filter of the guide: a channels::filter_id value such as "hd", or
+    // The channel filter of the guide: a twinlead::filter_id value such as "hd", or
     // "collection:<slug>" for a channel collection. Empty means all channels.
     std::string guide_filter;
     // The style of the captions: "outline" (the default, text with a black outline) or
@@ -51,8 +51,8 @@ struct AppConfig {
 AppConfig load_config(int argc, char* argv[]);
 
 // The client for the configured server, or null when no server is configured.
-std::shared_ptr<channels::Client> client();
-void set_client(std::shared_ptr<channels::Client> client);
+std::shared_ptr<twinlead::channelsdvr::Client> client();
+void set_client(std::shared_ptr<twinlead::channelsdvr::Client> client);
 
 // Uses a new server: makes its client, writes it to the configuration file and sends
 // server_changed(). Returns false when the app cannot write the file. The app then still uses the

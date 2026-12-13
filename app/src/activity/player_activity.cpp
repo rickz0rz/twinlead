@@ -233,7 +233,7 @@ void PlayerView::close()
     brls::sync([]() { brls::Application::popActivity(brls::TransitionAnimation::NONE); });
 }
 
-const channels::Airing* PlayerView::currentAiring() const
+const twinlead::Airing* PlayerView::currentAiring() const
 {
     const auto& item = queue.items[queue.index];
     int64_t t = now();
@@ -248,7 +248,7 @@ const channels::Airing* PlayerView::currentAiring() const
 void PlayerView::updateInfo()
 {
     const auto& item = queue.items[queue.index];
-    const channels::Airing* airing = currentAiring();
+    const twinlead::Airing* airing = currentAiring();
     shownAiringTime = airing ? airing->time : 0;
     logo->setUrl(ImageCache::sized(item.logo, 300, 200));
     logoPlate->setVisibility(item.logo.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
@@ -292,7 +292,7 @@ void PlayerView::updateTimes()
     auto& player = MpvPlayer::instance();
     const auto& item = queue.items[queue.index];
     if (item.live) {
-        const channels::Airing* airing = currentAiring();
+        const twinlead::Airing* airing = currentAiring();
         if (airing) {
             position->setText(style::clockTime(airing->time));
             duration->setText(style::clockTime(airing->ends_at()));
@@ -415,7 +415,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     saveProgress(false);
 
     // A live channel goes to its next program while it plays.
-    const channels::Airing* airing = currentAiring();
+    const twinlead::Airing* airing = currentAiring();
     if ((airing ? airing->time : 0) != shownAiringTime) {
         updateInfo();
     }
@@ -531,7 +531,7 @@ void PlayerView::drawProgress(NVGcontext* vg)
 
     double fraction = -1;
     if (item.live) {
-        const channels::Airing* airing = currentAiring();
+        const twinlead::Airing* airing = currentAiring();
         if (airing && airing->duration > 0) {
             fraction = (double)(now() - airing->time) / airing->duration;
         }

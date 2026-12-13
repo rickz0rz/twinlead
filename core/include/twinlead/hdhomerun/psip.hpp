@@ -20,7 +20,7 @@
 #include <string>
 #include <vector>
 
-namespace channels::psip {
+namespace twinlead::hdhomerun::psip {
 
 struct VirtualChannel {
     int major = 0;
@@ -131,4 +131,4 @@ uint32_t crc32_mpeg(const uint8_t* data, size_t size);
 // the function does not decode.
 std::string decode_multiple_string(const uint8_t* data, size_t size, bool* compressed = nullptr);
 
-}  // namespace channels::psip
+}  // namespace twinlead::hdhomerun::psip

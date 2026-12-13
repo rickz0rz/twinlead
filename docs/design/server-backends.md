@@ -10,8 +10,8 @@ The first step changes no behavior. It puts Channels DVR behind an interface. Ea
 
 ## Current state
 
-- The library in `channels/` is a client for the HTTP API of Channels DVR. It does not use Borealis.
-- `channels::Client` has about 25 methods. The app calls them from 7 files: `main.cpp`, `app_config.cpp`, the guide view, the recordings view and the activities for the channel, the program and the player.
+- The core library is in `core/`. It does not use Borealis. Before this design, it was in `channels/` and had only the Channels DVR client.
+- `twinlead::channelsdvr::Client` has about 25 methods. The app calls them from 7 files: `main.cpp`, `app_config.cpp`, the guide view, the recordings view and the activities for the channel, the program and the player.
 - The model types (`Channel`, `Airing`, `Episode`, `RecordingJob` and others) come from the JSON of Channels DVR. Some fields exist only in Channels DVR, for example the commercial markers and the channel collections.
 - The guide filters (HD, SD, favorites, movies, sports, news, kids, drama) use fields of the airing, such as the genres and the categories.
 
@@ -19,11 +19,11 @@ The first step changes no behavior. It puts Channels DVR behind an interface. Ea
 
 ### The library
 
-The `channels/` folder becomes the library for all server types. Its name stays `channels`, because it is a library about TV channels.
+The `core/` folder is the library for all server types. The shared parts use the namespace `twinlead`. Each server type has its own namespace, for example `twinlead::channelsdvr` and `twinlead::plex`.
 
-- `channels/include/channels/models.hpp` keeps the model types. Fields that only one server type has become optional, or move to a capability.
-- A new `channels/include/channels/backend.hpp` declares the abstract class `Backend`.
-- Each server type has its own folder: `channels/src/channelsdvr/`, `channels/src/jellyfin/`, `channels/src/plex/`.
+- `core/include/twinlead/models.hpp` keeps the model types. Fields that only one server type has become optional, or move to a capability.
+- A new `core/include/twinlead/backend.hpp` declares the abstract class `Backend`.
+- Each server type has its own folders, for example `core/include/twinlead/plex/` and `core/src/plex/`. The folders for Channels DVR, Plex and HDHomeRun exist. Jellyfin gets `jellyfin/`.
 - Each server type has its own tests and its own JSON fixtures in `tests/fixtures/<type>/`.
 
 ### The Backend class

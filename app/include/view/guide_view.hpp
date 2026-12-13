@@ -35,19 +35,19 @@ private:
     // Gets the recording jobs on a background thread, then shows their marks.
     void loadJobs();
     // The job that records the airing, or null.
-    const channels::RecordingJob* jobFor(const channels::Airing& airing) const;
+    const twinlead::RecordingJob* jobFor(const twinlead::Airing& airing) const;
     void showMessage(const std::string& text);
     void updateHeader();
     void watch(size_t row);
-    void showDetails(size_t row, const channels::Airing& airing);
+    void showDetails(size_t row, const twinlead::Airing& airing);
 
     bool loadingMore = false;
     // All channels of the guide. The grid shows the channels of the filter.
     std::vector<GuideRow> allRows;
-    std::vector<channels::ChannelCollection> collections;
+    std::vector<twinlead::ChannelCollection> collections;
     int64_t guideStart = 0;
     int64_t loadedUntil = 0;
-    std::vector<channels::RecordingJob> jobs;
+    std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
 
     BRLS_BIND(RemoteImage, image, "guide/image");

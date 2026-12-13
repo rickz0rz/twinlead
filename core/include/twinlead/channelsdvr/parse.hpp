@@ -8,9 +8,9 @@
 #include <string_view>
 #include <vector>
 
-#include "channels/models.hpp"
+#include "twinlead/models.hpp"
 
-namespace channels::parse {
+namespace twinlead::channelsdvr::parse {
 
 ServerStatus server_status(std::string_view json);
 DvrStatus dvr_status(std::string_view json);
@@ -40,4 +40,4 @@ std::string new_pass_request(const Airing& airing, bool new_only);
 // Returns an empty string when guide_json does not have the airing.
 std::string new_job_request(std::string_view guide_json, const Airing& airing);
 
-}  // namespace channels::parse
+}  // namespace twinlead::channelsdvr::parse

@@ -8,7 +8,7 @@
 #include <borealis.hpp>
 #include <vector>
 
-#include "channels/discovery.hpp"
+#include "twinlead/channelsdvr/discovery.hpp"
 
 namespace twinlead {
 
@@ -20,7 +20,7 @@ public:
 private:
     // Searches the network on a background thread, then shows the servers.
     void search();
-    void showServers(const std::vector<channels::DiscoveredServer>& servers);
+    void showServers(const std::vector<twinlead::channelsdvr::DiscoveredServer>& servers);
     void enterAddress();
     // Asks the server for its status. When it answers, uses it and closes the screen.
     void connect(const std::string& url, const std::string& name);

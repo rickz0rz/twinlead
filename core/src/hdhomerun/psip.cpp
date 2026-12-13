@@ -1,9 +1,9 @@
-#include "channels/psip.hpp"
+#include "twinlead/hdhomerun/psip.hpp"
 
 #include <algorithm>
 #include <tuple>
 
-namespace channels::psip {
+namespace twinlead::hdhomerun::psip {
 namespace {
 
 constexpr size_t kPacketSize = 188;
@@ -442,4 +442,4 @@ Progress Parser::progress() const
     return result;
 }
 
-}  // namespace channels::psip
+}  // namespace twinlead::hdhomerun::psip

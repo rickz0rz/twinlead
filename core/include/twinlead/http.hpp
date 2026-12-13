@@ -9,7 +9,7 @@
 #include <string>
 #include <vector>
 
-namespace channels {
+namespace twinlead {
 
 struct HttpResponse {
     long status = 0;
@@ -67,4 +67,24 @@ public:
     static std::string default_user_agent;
 };
 
-}  // namespace channels
+// The server sent a status code that is not a success code.
+class ApiError : public std::runtime_error {
+public:
+    ApiError(long status, std::string path, std::string body);
+
+    long status() const { return status_; }
+    const std::string& path() const { return path_; }
+    // The start of the response body, for diagnostics.
+    const std::string& body() const { return body_; }
+
+private:
+    long status_;
+    std::string path_;
+    std::string body_;
+};
+
+// Encodes a path segment. Only the unreserved characters of RFC 3986 stay unchanged. Throws
+// std::invalid_argument for an empty segment.
+std::string escape_segment(const std::string& segment);
+
+}  // namespace twinlead
