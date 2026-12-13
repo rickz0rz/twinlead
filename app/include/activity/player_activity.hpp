@@ -4,9 +4,11 @@
 
 #include <borealis.hpp>
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
 
+#include "twinlead/backend.hpp"
 #include "twinlead/models.hpp"
 #include "player/mpv_player.hpp"
 #include "ui/image_cache.hpp"
@@ -16,6 +18,8 @@ namespace twinlead {
 struct PlayItem {
     std::string title;     // For example "2.1 WAAA".
     std::string subtitle;  // For example the program that is on now.
+    // The stream. For a live channel of the guide, the URL is empty and the player opens the
+    // channel with the backend.
     std::string url;
     bool live = false;
     double startSeconds = 0;  // The resume position of a recording.
@@ -31,6 +35,8 @@ struct PlayItem {
     // For a recording: the file on the server. The player saves the watch position to it.
     // Empty for live TV and for a URL from "-p".
     std::string fileId;
+    // For live TV from the guide: the channel that the player opens.
+    twinlead::GuideChannelInfo channel;
 };
 
 // The items that the player can change between. For live TV, these are the channels, and the
@@ -68,6 +74,13 @@ private:
     // as watched. then runs on the main thread after the request, also when there is no request.
     void saveProgress(bool force, std::function<void()> then = nullptr);
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
+    // Opens a live channel of the guide with the backend, on a background thread, then plays it.
+    void openChannel(size_t index);
+    // Stops the live stream of the backend, if there is one. The request goes on a background
+    // thread, so the tuner becomes free while the next channel opens.
+    void stopLiveStream();
+    // Tells the server each 10 seconds that the live stream still plays, when the backend needs it.
+    void reportLiveStream();
     void openOptions();
     void openAudioTracks();
     // The airing of the current live item that is on now, or null.
@@ -90,6 +103,16 @@ private:
     bool ended = false;  // The current recording played to its end.
     std::vector<std::string> technicalInfo;
     int64_t shownAiringTime = -1;
+    // The live stream of the backend that plays now. Null for a recording and for a URL.
+    std::shared_ptr<twinlead::LiveStream> liveStream;
+    // Changes for each item that plays. A channel that opens after the user changed the item
+    // again is stopped and not played.
+    int playCount = 0;
+    bool opening = false;     // The backend opens the channel now.
+    std::string openError;    // Why the backend could not open the channel.
+    brls::Time nextReportTime = 0;
+    // False after the view is deleted. The callbacks of the background threads read it.
+    std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     brls::Event<PlayerEvent>::Subscription playerSubscription;
 
     BRLS_BIND(brls::Box, osdTop, "player/osd_top");

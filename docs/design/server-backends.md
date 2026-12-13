@@ -1,6 +1,6 @@
 # Design: more than one kind of server
 
-Status: proposal. Nothing in this document is implemented.
+Status: partly implemented. `Backend` exists with the guide and live TV, for Channels DVR and Plex. The other features use the Channels DVR client directly.
 
 ## Goal
 
@@ -97,7 +97,8 @@ Many messages name "Channels DVR Server", for example "Couldn't reach Channels D
 
 ## Steps
 
-1. **Interface only.** Add `Backend`, and move `channels::Client` behind it as `ChannelsDvrBackend`. The app uses `Backend` everywhere. The tests for Channels DVR do not change. The app must work the same as before. One beta release.
+1. **Interface only.** Partly done. `core/include/twinlead/backend.hpp` has `Backend` with `guide()`, `channel_collections()` and `open_channel()`. `open_channel()` gives a `LiveStream` with a URL, the header lines, `report()` and `stop()`. `channels_dvr()` gives the Channels DVR client for the other features, and null for the other server types. The app uses `backend()` for the guide and the player, and `client()` for the Channels DVR features. To do: move the other features into `Backend`.
+   The first proposal was: Add `Backend`, and move `channels::Client` behind it as `ChannelsDvrBackend`. The app uses `Backend` everywhere. The tests for Channels DVR do not change. The app must work the same as before. One beta release.
 2. **Capabilities in the UI.** The views read the capabilities, and hide what the server does not have. Test with a fake backend that has no capabilities.
 3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. Test with Jellyfin in Docker on a computer that has a tuner, or with an M3U tuner and an XMLTV guide.
 4. **Emby.** Small changes to the Jellyfin backend, if the APIs are still almost the same.

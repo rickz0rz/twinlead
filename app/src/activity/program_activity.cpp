@@ -133,7 +133,9 @@ void ProgramView::updateRecordState()
     }
     record->setText(label);
     // A program that has ended cannot be recorded or changed.
-    record->setVisibility(ended ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    // Only a Channels DVR server can record in the app now.
+    bool canRecord = twinlead::client() != nullptr;
+    record->setVisibility(ended || !canRecord ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 
     if (pass) {
         std::string passState = pass->new_only ? "main/program/pass_new"_i18n : "main/program/pass_all"_i18n;
@@ -145,7 +147,8 @@ void ProgramView::updateRecordState()
                         : pass          ? "main/program/remove_pass"_i18n
                                         : "main/program/add_pass"_i18n);
     // A pass needs the series of the program.
-    passButton->setVisibility(airing.series_id.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    passButton->setVisibility(airing.series_id.empty() || !canRecord ? brls::Visibility::GONE
+                                                                      : brls::Visibility::VISIBLE);
 }
 
 void ProgramView::loadPass()

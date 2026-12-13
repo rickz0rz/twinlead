@@ -44,6 +44,7 @@ brls::View* AboutActivity::createContentView()
     addLabel(box, brls::getStr("main/about/version", APP_VERSION), 20, style::secondaryText(), 8);
 
     addLabel(box, "main/about/unofficial"_i18n, 20, style::text(), 32);
+    addLabel(box, "main/about/unofficial_plex"_i18n, 20, style::text(), 12);
 
     addLabel(box, "main/about/project"_i18n, 20, style::secondaryText(), 32);
     addLabel(box, kProjectUrl, 24, style::text(), 6);

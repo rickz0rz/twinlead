@@ -2,6 +2,7 @@
 
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "view/plex_view.hpp"
 
 using namespace brls::literals;
 
@@ -46,6 +47,8 @@ ServerView::ServerView(bool firstRun) : firstRun(firstRun)
     enterCell = addCell("main/server/enter"_i18n, "", [this]() { enterAddress(); });
     content->addView(enterCell);
     content->addView(addCell("main/server/search"_i18n, "", [this]() { search(); }));
+    content->addView(addCell("main/server/plex"_i18n, "main/server/plex_detail"_i18n,
+                             []() { style::pushScreen(new PlexSignInActivity()); }));
     scroll->setContentView(content);
     this->addView(scroll);
 

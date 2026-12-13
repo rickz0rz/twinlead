@@ -2,9 +2,11 @@
 
 # Twinlead
 
-Twinlead is an unofficial client for Channels DVR. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
+Twinlead is an unofficial client for Channels DVR. It can also show the live TV of a Plex Media Server. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
 
 Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Report problems with Twinlead in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.
+
+Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.
 
 The name comes from twin-lead cable, the flat two-wire cable that connected TV antennas to TV sets.
 
@@ -163,6 +165,8 @@ The fonts of Borealis are the fonts of the Switch, and they belong to Nintendo. 
 
 At the first start, the app shows the server screen. The screen lists the Channels DVR servers that it finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
+For a Plex Media Server with Live TV, select "Sign in to Plex". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
+
 The app saves the server only when the server answers. To change the server later, press + in the guide and select "Change Server".
 
 On macOS, the search needs the Local Network permission. macOS asks for it the first time the app searches. If the app starts from a terminal, macOS asks for the permission of the terminal app. Ryujinx can also search, but only when it starts from Finder or with `open`.
@@ -185,7 +189,9 @@ The app saves the server in a JSON file:
 }
 ```
 
-The app writes `server_url`, `server_name`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
+For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the Twinlead device.
+
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `plex_client_id`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
 The theme is `purple` (the default), `dark`, `light` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 

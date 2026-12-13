@@ -111,12 +111,12 @@ PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index)
 {
     PlayQueue queue;
     queue.index = index;
-    auto client = twinlead::client();
     for (const auto& row : rows) {
         PlayItem item;
         item.title = row.channel.number + "  " + row.channel.name;
         item.channelLabel = item.title;
-        item.url = client ? client->channel_stream_url(row.channel.number) : "";
+        // The player opens the channel with the backend.
+        item.channel = row.channel;
         item.live = true;
         item.logo = row.channel.image;
         item.airings = row.airings;
@@ -377,7 +377,7 @@ void GuideView::showMessage(const std::string& text)
 
 void GuideView::load()
 {
-    auto client = twinlead::client();
+    auto client = twinlead::backend();
     if (!client) {
         showMessage("main/guide/no_server"_i18n);
         return;
@@ -434,7 +434,7 @@ void GuideView::load()
 
 void GuideView::loadMore(int64_t from)
 {
-    auto client = twinlead::client();
+    auto client = twinlead::backend();
     if (!client || loadingMore) {
         return;
     }
@@ -560,7 +560,7 @@ void GuideView::updateHeader()
 void GuideView::watch(size_t row)
 {
     const auto& rows = grid->getRows();
-    if (row >= rows.size() || !twinlead::client()) {
+    if (row >= rows.size() || !twinlead::backend()) {
         return;
     }
     brls::Application::pushActivity(new PlayerActivity(makeLiveQueue(rows, row)), brls::TransitionAnimation::NONE);

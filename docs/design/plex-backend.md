@@ -1,6 +1,6 @@
 # Plex backend
 
-Status: step 1 is done. The client is in `core/include/twinlead/plex/client.hpp`. The app does not use it yet.
+Status: steps 1 and 2 are done. The client is in `core/include/twinlead/plex/client.hpp`. The app uses it through `twinlead::plex::Backend` (`core/include/twinlead/plex/backend.hpp`).
 
 This document describes how Twinlead can show the live TV guide of a Plex Media Server and play its channels. It records the requests and the results of tests on two Plex servers with HDHomeRun tuners. Refer to [server-backends.md](server-backends.md) for the general backend design.
 
@@ -87,7 +87,7 @@ Important details from the tests:
 - A separate `decision` request before the stream is not necessary.
 - When no client reads a session, the server ends it after some minutes.
 
-The stream URL has the token in its query, because the player opens it. The app must not write this URL to the log. mpv can send the token as a header instead (`http-header-fields`). This is a possible change for step 2.
+`plex::Client::live_stream_url()` gives a URL with the token in its query. Do not write this URL to the log. The app uses `plex::Client::live_stream()` instead. It gives the URL without the token and an `X-Plex-Token` header line. mpv sends the header with the `http-header-fields` option, also for the playlists and the segments of the HLS stream. The app log shows the URL, but not the token.
 
 ## Server problems
 
@@ -99,7 +99,13 @@ The stream URL has the token in its query, because the player opens it. The app 
    - `plex::Account` for the sign-in and the server list.
    - `plex::Client` for the DVRs, the channels, the guide, tune, the stream URL, the timeline and stop.
    - Tests with made-up data, and a `--plex` option in `twinlead_probe`.
-2. **App connection.** Add a Plex choice to the server setup, with the PIN screen and the server list. Show the guide from `plex::Client`. Play a channel with tune, the stream URL, the timeline and stop.
+2. **App connection.** Done:
+   - The server screen has the item "Sign in to Plex". The sign-in screen shows the PIN code and checks it each 2 seconds. When the code expires, the screen gets a new code.
+   - After the sign-in, the screen lists the servers of the account. The app tries the addresses of the selected server in this order: local, then remote, then the relay. A local `plex.direct` address is followed by the plain `http` address, because some routers do not resolve `plex.direct` names to local addresses. The app uses the first address that answers `GET /livetv/dvrs`.
+   - The guide shows each channel of the lineups of all DVRs of the server. The backend keeps the DVRs and their channels for 30 minutes.
+   - The player tunes the channel on a background thread, then plays the stream. It sends the timeline each 10 seconds. When the player changes the channel or closes, it sends the timeline with `state=stopped`, then stops the session.
+   - The recordings, the recording buttons and the favorites are not shown for a Plex server.
+   - Test on 2026-12-13 with the macOS build and the remote address of the test server: the guide had 352 channels after 1.6 seconds. The first frame came 2 seconds after the tune. A channel change freed the first tuner in less than 1 second. After the player closed, all tuners were free.
 3. **Recordings.** List the recordings of the DVR library. Schedule recordings and series with `/media/subscriptions`. Mark items as watched with `/:/scrobble`.
 4. **Captions.** Make sure that the copied stream keeps the ATSC captions (A/53) for the caption option of the player.
 

@@ -20,10 +20,12 @@ add_library(twinlead_core STATIC
     src/guide_filter.cpp
     src/http.cpp
     src/models.cpp
+    src/channelsdvr/backend.cpp
     src/channelsdvr/client.cpp
     src/channelsdvr/discovery.cpp
     src/channelsdvr/parse.cpp
     src/hdhomerun/psip.cpp
+    src/plex/backend.cpp
     src/plex/client.cpp
 )
 target_compile_features(twinlead_core PUBLIC cxx_std_17)

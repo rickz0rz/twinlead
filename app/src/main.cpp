@@ -181,14 +181,14 @@ int main(int argc, char* argv[])
         set_log_file(config.log_file.c_str());
     }
     if (!config.server_url.empty()) {
-        brls::Logger::info("Server: {}", config.server_url);
-        twinlead::set_client(std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
+        brls::Logger::info("Server: {} ({})", config.server_url, config.server_type.empty() ? "channels" : config.server_type);
     } else {
         brls::Logger::warning("No server URL. Searched: {}", config.config_path);
     }
     twinlead::MpvPlayer::setOptions({config.hwdec, config.deinterlace, config.mpv_log_level, config.audio_channels,
                                             config.caption_style == "background"});
     twinlead::set_config(std::move(config));
+    twinlead::start_backend();
 
     twinlead::platform::applyBeforeInit();
     if (!brls::Application::init()) {
@@ -217,7 +217,7 @@ int main(int argc, char* argv[])
     brls::Application::registerXMLView("RecordingsList", twinlead::RecordingsList::create);
 
     brls::Application::pushActivity(new MainActivity());
-    if (!twinlead::client()) {
+    if (!twinlead::backend()) {
         // No server is chosen: show the server screen first.
         brls::Application::pushActivity(new twinlead::ServerActivity(true), brls::TransitionAnimation::NONE);
     }

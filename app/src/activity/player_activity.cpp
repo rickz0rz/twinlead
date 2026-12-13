@@ -24,6 +24,8 @@ constexpr size_t kMaxSummary = 220;
 constexpr brls::Time kSaveIntervalUs = 10 * 1000 * 1000;
 // A recording counts as watched when less than this time remains.
 constexpr double kWatchedRemainingSeconds = 120;
+// The interval between two reports of a live stream to the server.
+constexpr brls::Time kReportIntervalUs = 10 * 1000 * 1000;
 
 std::string formatTime(double seconds)
 {
@@ -186,6 +188,8 @@ PlayerView::~PlayerView()
     // the server has the position.
     saveProgress(true, queue.onClose);
     MpvPlayer::instance().stop();
+    *alive = false;
+    stopLiveStream();
     ImageCache::instance().setPaused(false);
     brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
 }
@@ -201,7 +205,16 @@ void PlayerView::play(size_t index)
     }
     queue.index = index;
     const auto& item = queue.items[index];
-    MpvPlayer::instance().load(item.url, item.startSeconds);
+    stopLiveStream();
+    playCount++;
+    opening = false;
+    openError.clear();
+    if (item.url.empty() && item.live) {
+        MpvPlayer::instance().stop();
+        openChannel(index);
+    } else {
+        MpvPlayer::instance().load(item.url, item.startSeconds);
+    }
     shownAiringTime = -1;
     lastPosition = -1;
     savedPosition = item.startSeconds;
@@ -211,6 +224,93 @@ void PlayerView::play(size_t index)
     watchedSent = false;
     updateInfo();
     showOsd();
+}
+
+void PlayerView::openChannel(size_t index)
+{
+    auto backend = twinlead::backend();
+    if (!backend) {
+        openError = "main/guide/no_server"_i18n;
+        return;
+    }
+    opening = true;
+    twinlead::GuideChannelInfo channel = queue.items[index].channel;
+    int count = playCount;
+    auto viewAlive = alive;
+    brls::async([this, backend, channel, count, viewAlive]() {
+        std::shared_ptr<twinlead::LiveStream> stream;
+        std::string error;
+        try {
+            stream = backend->open_channel(channel);
+        } catch (const std::exception& e) {
+            error = e.what();
+        }
+        brls::sync([this, stream, error, count, viewAlive, channel]() {
+            if (!*viewAlive || count != this->playCount) {
+                // The player closed or plays another item now. Free the tuner.
+                if (stream) {
+                    brls::async([stream]() {
+                        try {
+                            stream->stop();
+                        } catch (const std::exception& e) {
+                            brls::Logger::warning("Cannot stop a live stream: {}", e.what());
+                        }
+                    });
+                }
+                return;
+            }
+            this->opening = false;
+            if (!stream) {
+                brls::Logger::error("Cannot open channel {}: {}", channel.number, error);
+                this->openError = error;
+                this->showOsd();
+                return;
+            }
+            this->liveStream = stream;
+            this->nextReportTime = 0;
+            MpvPlayer::instance().load(stream->request().url, 0, stream->request().headers);
+        });
+    });
+}
+
+void PlayerView::stopLiveStream()
+{
+    if (!liveStream) {
+        return;
+    }
+    auto stream = std::move(liveStream);
+    liveStream = nullptr;
+    brls::async([stream]() {
+        try {
+            stream->stop();
+            brls::Logger::info("Stopped the live stream");
+        } catch (const std::exception& e) {
+            brls::Logger::warning("Cannot stop the live stream: {}", e.what());
+        }
+    });
+}
+
+void PlayerView::reportLiveStream()
+{
+    auto& player = MpvPlayer::instance();
+    if (!liveStream || !liveStream->needs_reports() || player.loading()) {
+        return;
+    }
+    brls::Time now = brls::getCPUTimeUsec();
+    if (now < nextReportTime) {
+        return;
+    }
+    nextReportTime = now + kReportIntervalUs;
+    auto stream = liveStream;
+    bool paused = player.paused();
+    int64_t positionMs = (int64_t)(std::max(player.position(), 0.0) * 1000);
+    brls::async([stream, paused, positionMs]() {
+        try {
+            stream->report(paused, positionMs);
+        } catch (const std::exception& e) {
+            brls::Logger::warning("Cannot report the live stream: {}", e.what());
+        }
+    });
 }
 
 void PlayerView::changeItem(int delta)
@@ -413,6 +513,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     skipCommercials();
     saveProgress(false);
+    reportLiveStream();
 
     // A live channel goes to its next program while it plays.
     const twinlead::Airing* airing = currentAiring();
@@ -422,7 +523,11 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     // The status shows at all times when there is something to report.
     std::string statusText;
-    if (!player.lastError().empty()) {
+    if (!openError.empty()) {
+        statusText = "main/player/open_error"_i18n + "\n" + openError;
+    } else if (opening) {
+        statusText = "main/player/tuning"_i18n;
+    } else if (!player.lastError().empty()) {
         statusText = "main/player/error"_i18n + "\n" + player.lastError();
     } else if (player.buffering()) {
         statusText = "main/player/buffering"_i18n;
@@ -438,7 +543,8 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     if (!stack.empty() && stack.back() != this->getParentActivity()) {
         showOsd();
     }
-    bool osdVisible = brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty();
+    bool osdVisible = brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty() ||
+                      !openError.empty();
     osdShown = osdVisible;
     auto osdVisibility = osdVisible ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE;
     osdTop->setVisibility(osdVisibility);

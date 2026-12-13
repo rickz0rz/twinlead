@@ -9,10 +9,14 @@
 #include <nlohmann/json.hpp>
 #include <sys/stat.h>
 
+#include "platform/profile.hpp"
+#include "twinlead/channelsdvr/backend.hpp"
+#include "twinlead/plex/backend.hpp"
+
 namespace twinlead {
 namespace {
 
-std::shared_ptr<twinlead::channelsdvr::Client> g_client;
+std::shared_ptr<twinlead::Backend> g_backend;
 AppConfig g_config;
 brls::VoidEvent g_server_changed;
 
@@ -40,7 +44,10 @@ void read_config_file(AppConfig& result)
     }
     try {
         auto json = nlohmann::json::parse(file);
+        result.server_type = json.value("server_type", "");
         result.server_url = json.value("server_url", "");
+        result.server_token = json.value("server_token", "");
+        result.plex_client_id = json.value("plex_client_id", "");
         result.server_name = json.value("server_name", "");
         result.log_file = json.value("log_file", "");
         result.play_url = json.value("play_url", "");
@@ -115,16 +122,49 @@ bool save_values(const std::string& path, const std::function<void(nlohmann::jso
     return std::rename(temporary.c_str(), path.c_str()) == 0;
 }
 
-bool save_server(const std::string& path, const std::string& url, const std::string& name)
+bool save_server(const AppConfig& config)
 {
-    return save_values(path, [&](nlohmann::json& json) {
-        json["server_url"] = url;
-        if (name.empty()) {
-            json.erase("server_name");
-        } else {
-            json["server_name"] = name;
-        }
+    return save_values(config.config_path, [&](nlohmann::json& json) {
+        json["server_url"] = config.server_url;
+        auto set_or_erase = [&json](const char* key, const std::string& value) {
+            if (value.empty()) {
+                json.erase(key);
+            } else {
+                json[key] = value;
+            }
+        };
+        set_or_erase("server_name", config.server_name);
+        set_or_erase("server_type", config.server_type);
+        set_or_erase("server_token", config.server_token);
     });
+}
+
+std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
+{
+    if (config.server_url.empty()) {
+        return nullptr;
+    }
+    if (config.server_type == "plex") {
+        auto client = std::make_shared<twinlead::plex::Client>(config.server_url, config.server_token,
+                                                               plex_client_info());
+        return std::make_shared<twinlead::plex::Backend>(client);
+    }
+    return std::make_shared<twinlead::channelsdvr::Backend>(
+        std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
+}
+
+// Uses the server of g_config and writes it to the configuration file.
+bool change_server()
+{
+    brls::Logger::info("Use the {} server {}", g_config.server_type.empty() ? "channels" : g_config.server_type,
+                       g_config.server_url);
+    g_backend = make_backend(g_config);
+    bool saved = save_server(g_config);
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    g_server_changed.fire();
+    return saved;
 }
 
 }  // namespace
@@ -140,6 +180,8 @@ AppConfig load_config(int argc, char* argv[])
     if (const char* env = std::getenv("TWINLEAD_SERVER"); env && *env) {
         result.server_url = env;
         result.server_name.clear();
+        result.server_type.clear();
+        result.server_token.clear();
     }
 #endif
 
@@ -147,6 +189,8 @@ AppConfig load_config(int argc, char* argv[])
         if (std::strcmp(argv[i], "-s") == 0) {
             result.server_url = argv[i + 1];
             result.server_name.clear();
+            result.server_type.clear();
+            result.server_token.clear();
         } else if (std::strcmp(argv[i], "-p") == 0) {
             result.play_url = argv[i + 1];
         }
@@ -155,21 +199,52 @@ AppConfig load_config(int argc, char* argv[])
     return result;
 }
 
-std::shared_ptr<twinlead::channelsdvr::Client> client() { return g_client; }
-void set_client(std::shared_ptr<twinlead::channelsdvr::Client> client) { g_client = std::move(client); }
+std::shared_ptr<twinlead::Backend> backend() { return g_backend; }
+
+void start_backend() { g_backend = make_backend(g_config); }
+
+std::shared_ptr<twinlead::channelsdvr::Client> client() { return g_backend ? g_backend->channels_dvr() : nullptr; }
+
+twinlead::plex::ClientInfo plex_client_info()
+{
+    if (g_config.plex_client_id.empty()) {
+        g_config.plex_client_id = twinlead::plex::new_identifier();
+        std::string id = g_config.plex_client_id;
+        if (!save_values(g_config.config_path, [&id](nlohmann::json& json) { json["plex_client_id"] = id; })) {
+            brls::Logger::error("Cannot write {}", g_config.config_path);
+        }
+    }
+    twinlead::plex::ClientInfo info;
+    info.identifier = g_config.plex_client_id;
+    info.version = APP_VERSION;
+#if defined(__SWITCH__)
+    info.platform = "Nintendo Switch";
+#elif defined(__APPLE__)
+    info.platform = "macOS";
+#else
+    info.platform = "Linux";
+#endif
+    // The name of the device in the device list of the Plex account.
+    info.device_name = platform::profile() == platform::Profile::SteamDeck ? "Steam Deck" : info.platform;
+    return info;
+}
 
 bool use_server(const std::string& url, const std::string& name)
 {
-    brls::Logger::info("Use the server {}", url);
-    g_client = std::make_shared<twinlead::channelsdvr::Client>(url);
+    g_config.server_type.clear();
     g_config.server_url = url;
     g_config.server_name = name;
-    bool saved = save_server(g_config.config_path, url, name);
-    if (!saved) {
-        brls::Logger::error("Cannot write {}", g_config.config_path);
-    }
-    g_server_changed.fire();
-    return saved;
+    g_config.server_token.clear();
+    return change_server();
+}
+
+bool use_plex_server(const std::string& url, const std::string& name, const std::string& token)
+{
+    g_config.server_type = "plex";
+    g_config.server_url = url;
+    g_config.server_name = name;
+    g_config.server_token = token;
+    return change_server();
 }
 
 brls::VoidEvent* server_changed() { return &g_server_changed; }

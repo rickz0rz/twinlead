@@ -184,6 +184,10 @@ public:
     // video, and AAC, AC-3, E-AC-3 and MP3 audio. This method sends no request.
     std::string live_stream_url(const LiveSession& session) const;
 
+    // The same stream as live_stream_url(), but the token is in a header line and not in the
+    // URL. The player can write this URL to the log.
+    StreamRequest live_stream(const LiveSession& session) const;
+
     // Tells the server the state of the playback. Send it each 10 seconds while the player
     // plays, and when the state changes.
     void timeline(const LiveSession& session, PlayState state, int64_t time_ms) const;
@@ -195,7 +199,7 @@ private:
     std::vector<std::string> headers(const std::string& playback_session = "") const;
     std::string request(const std::string& method, const std::string& path_and_query,
                         const std::string& playback_session = "") const;
-    std::string client_query(const std::string& playback_session) const;
+    std::string client_query(const std::string& playback_session, bool with_token = true) const;
 
     std::string base_url_;
     std::string token_;

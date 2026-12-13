@@ -313,9 +313,23 @@ void MpvPlayer::command(std::initializer_list<const char*> args)
     check(mpv_command_async(mpv, 0, cmd.data()), cmd[0]);
 }
 
-void MpvPlayer::load(const std::string& url, double startSeconds)
+void MpvPlayer::load(const std::string& url, double startSeconds, const std::vector<std::string>& headers)
 {
     brls::Logger::info("mpv: load {} at {:.0f} s", url, startSeconds);
+    if (mpv) {
+        // The option applies to the files that load after it, so set it before each load. An
+        // empty list removes the headers of the stream before.
+        std::vector<mpv_node> values(headers.size());
+        for (size_t i = 0; i < headers.size(); i++) {
+            values[i].format = MPV_FORMAT_STRING;
+            values[i].u.string = const_cast<char*>(headers[i].c_str());
+        }
+        mpv_node_list list{(int)values.size(), values.data(), nullptr};
+        mpv_node node;
+        node.format = MPV_FORMAT_NODE_ARRAY;
+        node.u.list = &list;
+        check(mpv_set_property(mpv, "http-header-fields", MPV_FORMAT_NODE, &node), "set http-header-fields");
+    }
     loading_ = true;
     loadStartUs_ = brls::getCPUTimeUsec();
     waitingFirstFrame_ = true;

@@ -68,7 +68,9 @@ ChannelView::ChannelView(const twinlead::GuideChannelInfo& channelValue,
         return true;
     });
     // A favorite needs the source of the channel.
-    favorite->setVisibility(channel.device_id.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+    // Only a Channels DVR server has favorites in the app now.
+    favorite->setVisibility(channel.device_id.empty() || !twinlead::client() ? brls::Visibility::GONE
+                                                                              : brls::Visibility::VISIBLE);
     // Collections are made in the web UI of the server. Without one, the button has no use.
     collectionsButton->setVisibility(collections.empty() || channel.id.empty() ? brls::Visibility::GONE
                                                                                : brls::Visibility::VISIBLE);

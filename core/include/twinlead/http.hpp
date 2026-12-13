@@ -16,6 +16,13 @@ struct HttpResponse {
     std::string body;
 };
 
+// What the player needs to open a stream: the URL and more HTTP header lines. A header line keeps
+// a token out of the URL, because the player writes the URL to the log.
+struct StreamRequest {
+    std::string url;
+    std::vector<std::string> headers;  // For example "X-Plex-Token: <token>".
+};
+
 class HttpTransport {
 public:
     virtual ~HttpTransport() = default;

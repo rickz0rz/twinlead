@@ -6,6 +6,8 @@
 #include <map>
 
 #include "twinlead/channelsdvr/client.hpp"
+#include "twinlead/channelsdvr/backend.hpp"
+#include "twinlead/plex/backend.hpp"
 #include "twinlead/plex/client.hpp"
 
 using namespace twinlead;
@@ -273,6 +275,20 @@ TEST_CASE_FIXTURE(Fixture, "the stream URL uses the session, the profile and the
     CHECK(transport->sent.empty());
 }
 
+TEST_CASE_FIXTURE(Fixture, "the stream request has the token in a header and not in the URL")
+{
+    plex::LiveSession session;
+    session.id = "session-1";
+    session.playback_session = "play-1";
+    auto stream = client.live_stream(session);
+    CHECK(stream.url.rfind("http://192.0.2.10:32400/video/:/transcode/universal/start.m3u8?", 0) == 0);
+    CHECK(stream.url.find("X-Plex-Session-Identifier=play-1") != std::string::npos);
+    CHECK(stream.url.find("secret-token") == std::string::npos);
+    CHECK(stream.url.find("X-Plex-Token") == std::string::npos);
+    REQUIRE(stream.headers.size() == 1);
+    CHECK(stream.headers[0] == "X-Plex-Token: secret-token");
+}
+
 TEST_CASE_FIXTURE(Fixture, "timeline and stop send the session requests")
 {
     plex::LiveSession session;
@@ -365,4 +381,103 @@ TEST_CASE("new identifiers have the UUID format and are different")
     CHECK(a[8] == '-');
     CHECK(a[14] == '4');
     CHECK(a != b);
+}
+
+TEST_CASE("the Plex backend shows each channel of the lineup with its airings")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, kGrid};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    CHECK(backend.server_type() == "plex");
+    CHECK(backend.channels_dvr() == nullptr);
+    CHECK(backend.channel_collections().empty());
+
+    auto guide = backend.guide(1767225600, 3 * 60 * 60);
+    REQUIRE(guide.size() == 3);
+    CHECK(guide[0].channel.id == "lineup1-chanA");
+    CHECK(guide[0].channel.name == "Network A");
+    CHECK(guide[0].channel.device_id == "7");
+    CHECK_FALSE(guide[0].channel.hidden);
+    CHECK(guide[0].airings.size() == 2);
+    // The mapping of channel B is not enabled.
+    CHECK(guide[1].channel.hidden);
+    CHECK(guide[1].airings.empty());
+    // No tuner device has channel C, but the guide has an airing for it.
+    CHECK(guide[2].channel.hidden);
+    CHECK(guide[2].airings.size() == 1);
+
+    // A second guide request uses the lineup that the backend keeps.
+    size_t before = transport->sent.size();
+    backend.guide(1767225600 + 3 * 60 * 60, 3 * 60 * 60);
+    REQUIRE(transport->sent.size() == before + 1);
+    CHECK(transport->sent.back().url.find("/grid?") != std::string::npos);
+}
+
+TEST_CASE("the Plex backend tunes a channel, reports the playback and stops the session")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["POST /livetv/dvrs/7/channels/lineup1-chanA/tune"] = {200, kTune};
+    transport->routes["POST /:/timeline"] = {200, ""};
+    transport->routes["GET /video/:/transcode/universal/stop"] = {200, ""};
+    transport->routes["DELETE /media/grabbers/operations/lineup1-chanA-test-client"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    GuideChannelInfo channel;
+    channel.id = "lineup1-chanA";
+    channel.device_id = "7";
+    auto stream = backend.open_channel(channel);
+    REQUIRE(stream);
+    CHECK(stream->needs_reports());
+    CHECK(stream->request().url.find("path=%2Flivetv%2Fsessions%2Fsession-1") != std::string::npos);
+    CHECK(stream->request().url.find("secret-token") == std::string::npos);
+
+    // The tune request and the stream use the same playback session.
+    const auto& tune = transport->sent.back();
+    std::string session;
+    for (const auto& header : tune.headers) {
+        if (header.rfind("X-Plex-Session-Identifier: ", 0) == 0) {
+            session = header.substr(27);
+        }
+    }
+    REQUIRE(session.size() == 36);
+    CHECK(stream->request().url.find("&session=" + session) != std::string::npos);
+
+    stream->report(false, 10000);
+    CHECK(transport->sent.back().url.find("/:/timeline?ratingKey=9001") != std::string::npos);
+    CHECK(transport->sent.back().url.find("state=playing&time=10000") != std::string::npos);
+    stream->report(true, 20000);
+    CHECK(transport->sent.back().url.find("state=paused") != std::string::npos);
+
+    size_t before = transport->sent.size();
+    stream->stop();
+    REQUIRE(transport->sent.size() == before + 3);
+    CHECK(transport->sent[before].url.find("state=stopped") != std::string::npos);
+    CHECK(transport->sent.back().method == "DELETE");
+
+    channel.device_id = "99";
+    CHECK_THROWS_AS(backend.open_channel(channel), plex::TuneError);
+}
+
+TEST_CASE("the Channels DVR backend gives the stream URL of the channel number")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    auto client = std::make_shared<channelsdvr::Client>("http://192.0.2.10:8089", transport);
+    channelsdvr::Backend backend(client);
+    CHECK(backend.server_type() == "channels");
+    CHECK(backend.channels_dvr() == client);
+
+    GuideChannelInfo channel;
+    channel.number = "4.1";
+    auto stream = backend.open_channel(channel);
+    CHECK(stream->request().url == client->channel_stream_url("4.1"));
+    CHECK(stream->request().headers.empty());
+    CHECK_FALSE(stream->needs_reports());
+    CHECK(transport->sent.empty());
 }

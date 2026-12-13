@@ -7,13 +7,22 @@
 #include <memory>
 #include <string>
 
+#include "twinlead/backend.hpp"
 #include "twinlead/channelsdvr/client.hpp"
+#include "twinlead/plex/client.hpp"
 
 namespace twinlead {
 
 struct AppConfig {
+    // The type of the server: "channels" (the default) or "plex".
+    std::string server_type;
     // The server root, for example "http://192.0.2.10:8089". Empty when no server is chosen.
     std::string server_url;
+    // The access token of a Plex server. The file on the SD card is not encrypted.
+    std::string server_token;
+    // The X-Plex-Client-Identifier of this installation. The app makes it at the first Plex
+    // sign-in.
+    std::string plex_client_id;
     // The name of the server, for example "Living Room". Empty for an address that was typed.
     std::string server_name;
     // The configuration file that the app read, or the file that it looked for.
@@ -50,14 +59,26 @@ struct AppConfig {
 // ~/.config/twinlead/config.json on the desktop.
 AppConfig load_config(int argc, char* argv[]);
 
-// The client for the configured server, or null when no server is configured.
-std::shared_ptr<twinlead::channelsdvr::Client> client();
-void set_client(std::shared_ptr<twinlead::channelsdvr::Client> client);
+// The backend for the configured server, or null when no server is configured.
+std::shared_ptr<twinlead::Backend> backend();
+// Makes the backend of the server of the configuration. Call it after set_config().
+void start_backend();
 
-// Uses a new server: makes its client, writes it to the configuration file and sends
-// server_changed(). Returns false when the app cannot write the file. The app then still uses the
-// server until it stops.
+// The Channels DVR client of the backend. It is null when no server is configured, and for a
+// server that is not a Channels DVR server. The recordings, the recording schedule, favorites
+// and channel collections use it.
+std::shared_ptr<twinlead::channelsdvr::Client> client();
+
+// The X-Plex-* values of this installation. The first call makes the client identifier and writes
+// it to the configuration file.
+twinlead::plex::ClientInfo plex_client_info();
+
+// Uses a new Channels DVR server: makes its backend, writes it to the configuration file and
+// sends server_changed(). Returns false when the app cannot write the file. The app then still
+// uses the server until it stops.
 bool use_server(const std::string& url, const std::string& name);
+// The same for a Plex server. token is the access token of the server.
+bool use_plex_server(const std::string& url, const std::string& name, const std::string& token);
 
 // Sent after use_server() changes the server.
 brls::VoidEvent* server_changed();

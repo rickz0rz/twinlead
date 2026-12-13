@@ -51,7 +51,9 @@ public:
     // Set the options before the first call to instance().
     static void setOptions(PlayerOptions options);
 
-    void load(const std::string& url, double startSeconds = 0);
+    // Opens a stream. headers are more HTTP header lines for the requests of this stream, for
+    // example a token. The log shows the URL but not the headers.
+    void load(const std::string& url, double startSeconds = 0, const std::vector<std::string>& headers = {});
     void stop();
     void setPaused(bool paused);
     void togglePause() { setPaused(!paused_); }

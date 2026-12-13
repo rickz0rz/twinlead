@@ -409,7 +409,7 @@ std::string Client::request(const std::string& method, const std::string& path_a
     return std::move(response.body);
 }
 
-std::string Client::client_query(const std::string& playback_session) const
+std::string Client::client_query(const std::string& playback_session, bool with_token) const
 {
     std::string query = "X-Plex-Client-Identifier=" + encode(client_.identifier) +
                         "&X-Plex-Product=" + encode(client_.product) + "&X-Plex-Session-Identifier=" +
@@ -418,7 +418,7 @@ std::string Client::client_query(const std::string& playback_session) const
     if (!client_.platform.empty()) {
         query += "&X-Plex-Platform=" + encode(client_.platform);
     }
-    return query + "&X-Plex-Token=" + encode(token_);
+    return with_token ? query + "&X-Plex-Token=" + encode(token_) : query;
 }
 
 std::string Client::friendly_name() const
@@ -574,13 +574,29 @@ LiveSession Client::tune(const Dvr& dvr, const std::string& channel_key, const s
     return session;
 }
 
-std::string Client::live_stream_url(const LiveSession& session) const
+namespace {
+
+std::string live_path(const LiveSession& session)
 {
-    return base_url_ + "/video/:/transcode/universal/start.m3u8?hasMDE=1&path=" +
-           encode("/livetv/sessions/" + session.id) +
+    return "/video/:/transcode/universal/start.m3u8?hasMDE=1&path=" + encode("/livetv/sessions/" + session.id) +
            "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
            "&location=lan&session=" +
-           encode(session.playback_session) + "&" + client_query(session.playback_session);
+           encode(session.playback_session);
+}
+
+}  // namespace
+
+std::string Client::live_stream_url(const LiveSession& session) const
+{
+    return base_url_ + live_path(session) + "&" + client_query(session.playback_session);
+}
+
+StreamRequest Client::live_stream(const LiveSession& session) const
+{
+    StreamRequest stream;
+    stream.url = base_url_ + live_path(session) + "&" + client_query(session.playback_session, false);
+    stream.headers.push_back("X-Plex-Token: " + token_);
+    return stream;
 }
 
 void Client::timeline(const LiveSession& session, PlayState state, int64_t time_ms) const

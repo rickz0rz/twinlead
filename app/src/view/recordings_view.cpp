@@ -144,7 +144,8 @@ void RecordingsView::load()
 {
     auto client = twinlead::client();
     if (!client) {
-        showMessage("main/guide/no_server"_i18n);
+        // A Plex server has no recordings in the app yet.
+        showMessage(twinlead::backend() ? "main/recordings/not_supported"_i18n : "main/guide/no_server"_i18n);
         return;
     }
     if (list->getShows().empty()) {

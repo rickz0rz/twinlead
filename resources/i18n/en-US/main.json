@@ -33,7 +33,9 @@
     },
     "skip_commercials": "Commercial Skip",
     "skipped": "Skipped Commercial",
-    "skip_commercial": "Skip Commercial"
+    "skip_commercial": "Skip Commercial",
+    "tuning": "Tuning...",
+    "open_error": "Couldn't open the channel."
   },
   "guide": {
     "loading": "Loading guide...",
@@ -145,7 +147,8 @@
     "upcoming": "Upcoming",
     "upcoming_count": "{} scheduled",
     "upcoming_hint": "Select a recording to see its details, cancel it, or skip an airing from a Series Pass.",
-    "details": "Details"
+    "details": "Details",
+    "not_supported": "Twinlead can't show the recordings of this server yet."
   },
   "server": {
     "title": "Channels DVR Server",
@@ -160,16 +163,19 @@
     "connecting": "Connecting to {}...",
     "error": "Couldn't reach Channels DVR Server at {}.",
     "save_error": "Couldn't save the server settings to {}",
-    "exit": "Exit"
+    "exit": "Exit",
+    "plex": "Sign in to Plex",
+    "plex_detail": "Live TV from a Plex Media Server"
   },
   "about": {
     "version": "Version {}",
-    "tagline": "An unofficial client for Channels DVR",
+    "tagline": "An unofficial client for Channels DVR and Plex",
     "unofficial": "Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with Twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
     "project": "Source code and issues",
     "server": "Server",
     "no_server": "Not connected to a server.",
-    "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json."
+    "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json.",
+    "unofficial_plex": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
   },
   "theme": {
     "title": "Theme",
@@ -177,5 +183,23 @@
     "dark": "Dark",
     "light": "Light",
     "system": "Match System"
+  },
+  "plex": {
+    "title": "Sign in to Plex",
+    "intro": "On your phone or computer, go to plex.tv/link and enter this code:",
+    "getting_code": "Getting a code...",
+    "waiting": "Waiting for the code. Press Y for a new code.",
+    "code_error": "Couldn't get a sign-in code from plex.tv.",
+    "new_code": "New Code",
+    "loading_servers": "Signed in. Looking for your servers...",
+    "servers": "Pick a Plex Media Server",
+    "no_servers": "Your Plex account has no servers.",
+    "servers_error": "Couldn't get your servers from plex.tv.",
+    "owned": "Your server",
+    "shared": "Shared with you",
+    "connecting": "Connecting to {}...",
+    "connect_error": "Couldn't reach {}.",
+    "no_dvr": "{} has no Live TV & DVR tuner.",
+    "notice": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
   }
 }
