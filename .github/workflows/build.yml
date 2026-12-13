@@ -53,8 +53,6 @@ jobs:
           # switch-libmpv needs switch-libjpeg-turbo, but does not install it.
           dkp-pacman -Syu --noconfirm --needed switch-curl switch-glfw switch-libmpv switch-libjpeg-turbo \
             switch-ffmpeg dkp-toolchain-vars
-          # The icon script needs ImageMagick, curl, and rsvg-convert for the SVG logo.
-          apt-get update && apt-get install -y --no-install-recommends imagemagick librsvg2-bin curl
 
       # The patched FFmpeg takes some minutes to build. The cache keeps it until the script or a
       # patch changes.
@@ -70,20 +68,20 @@ jobs:
       - name: Build
         run: |
           cmake -B build_switch -DPLATFORM_SWITCH=ON
-          cmake --build build_switch -j"$(nproc)" --target channels-switch.nro
+          cmake --build build_switch -j"$(nproc)" --target twinlead.nro
 
       - name: Package
         run: |
           # The zip has the folders of the SD card, so users can extract it at the root of the card.
-          mkdir -p dist/sd/switch/channels-switch
-          cp build_switch/channels-switch.nro dist/
-          cp build_switch/channels-switch.nro dist/sd/switch/channels-switch/
-          (cd dist/sd && zip -r ../channels-switch.zip switch)
+          mkdir -p dist/sd/switch/twinlead
+          cp build_switch/twinlead.nro dist/
+          cp build_switch/twinlead.nro dist/sd/switch/twinlead/
+          (cd dist/sd && zip -r ../twinlead.zip switch)
           rm -rf dist/sd
 
       - uses: actions/upload-artifact@v7
         with:
-          name: channels-switch
+          name: twinlead
           path: dist/
           if-no-files-found: error
 
@@ -98,7 +96,7 @@ jobs:
       # The build runs in the container of packaging/linux/Dockerfile (Ubuntu 22.04), so the
       # AppImage also runs on Linux systems with an older glibc.
       - name: Make the build container
-        run: docker build -t channels-switch-linux packaging/linux
+        run: docker build -t twinlead-linux packaging/linux
 
       # FFmpeg, libplacebo and libmpv take some minutes to build. The cache keeps them until the
       # script, a patch or the container changes.
@@ -109,15 +107,15 @@ jobs:
           key: linux-deps-x86_64-${{ hashFiles('scripts/build-desktop-deps.sh', 'patches/ffmpeg/*.patch', 'packaging/linux/Dockerfile') }}
 
       - name: Build the Linux libraries
-        run: docker run --rm -v "$PWD":/src -w /src channels-switch-linux scripts/build-desktop-deps.sh
+        run: docker run --rm -v "$PWD":/src -w /src twinlead-linux scripts/build-desktop-deps.sh
 
       - name: Build the AppImage
-        run: docker run --rm -v "$PWD":/src -w /src channels-switch-linux packaging/linux/make-appimage.sh
+        run: docker run --rm -v "$PWD":/src -w /src twinlead-linux packaging/linux/make-appimage.sh
 
       - uses: actions/upload-artifact@v7
         with:
-          name: channels-switch-linux
-          path: build_linux/channels-switch-x86_64.AppImage
+          name: twinlead-linux
+          path: build_linux/twinlead-x86_64.AppImage
           if-no-files-found: error
 
   release:
@@ -141,12 +139,12 @@ jobs:
 
       - uses: actions/download-artifact@v8
         with:
-          name: channels-switch
+          name: twinlead
           path: dist/
 
       - uses: actions/download-artifact@v8
         with:
-          name: channels-switch-linux
+          name: twinlead-linux
           path: dist/
 
       - name: Make the release
@@ -156,6 +154,6 @@ jobs:
           # A tag with a suffix makes a pre-release. GitHub does not mark it as the latest release.
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/channels-switch.nro dist/channels-switch.zip \
-            dist/channels-switch-x86_64.AppImage \
+          gh release create "$GITHUB_REF_NAME" dist/twinlead.nro dist/twinlead.zip \
+            dist/twinlead-x86_64.AppImage \
             --title "$GITHUB_REF_NAME" --generate-notes "${prerelease[@]}"

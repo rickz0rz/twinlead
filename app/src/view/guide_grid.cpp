@@ -10,7 +10,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 constexpr float kRulerHeight = 40;
@@ -462,4 +462,4 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
     nvgRestore(vg);
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

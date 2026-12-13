@@ -10,7 +10,7 @@
 
 #include "channels/discovery.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 class ServerView : public brls::Box {
 public:
@@ -43,4 +43,4 @@ private:
     bool firstRun;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

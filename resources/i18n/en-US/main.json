@@ -164,7 +164,8 @@
   },
   "about": {
     "version": "Version {}",
-    "unofficial": "This is an unofficial client. It is not affiliated with Fancy Bits, LLC, the developer of Channels and Channels DVR. Channels and the Channels logo belong to Fancy Bits, LLC.",
+    "tagline": "An unofficial client for Channels DVR",
+    "unofficial": "Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with Twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
     "project": "Source code and issues",
     "server": "Server",
     "no_server": "Not connected to a server.",

@@ -39,7 +39,7 @@
             height="auto"
             marginTop="10"
             fontSize="20"
-            textColor="@theme/channels-switch/secondary_text"
+            textColor="@theme/twinlead/secondary_text"
             text="" />
 
         <brls:Label
@@ -56,7 +56,7 @@
             height="auto"
             marginTop="16"
             fontSize="17"
-            textColor="@theme/channels-switch/secondary_text"
+            textColor="@theme/twinlead/secondary_text"
             text="" />
 
         <brls:Label
@@ -65,7 +65,7 @@
             height="auto"
             marginTop="16"
             fontSize="20"
-            textColor="@theme/channels-switch/recording"
+            textColor="@theme/twinlead/recording"
             text="" />
 
         <brls:Box

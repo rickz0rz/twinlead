@@ -19,7 +19,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 constexpr int64_t kStepSeconds = 30 * 60;
@@ -87,7 +87,7 @@ void showThemes()
     size_t current = 0;
     for (size_t i = 0; i < kThemes.size(); i++) {
         items.push_back(style::themeLabel(kThemes[i]));
-        if (style::themeName(kThemes[i]) == style::themeName(style::themeFromName(channels_switch::config().theme))) {
+        if (style::themeName(kThemes[i]) == style::themeName(style::themeFromName(twinlead::config().theme))) {
             current = i;
         }
     }
@@ -96,8 +96,8 @@ void showThemes()
         [](int selected) {
             if (selected < 0 || selected >= (int)kThemes.size()) return;
             auto choice = kThemes[selected];
-            if (style::themeName(choice) == channels_switch::config().theme) return;
-            channels_switch::save_theme(style::themeName(choice));
+            if (style::themeName(choice) == twinlead::config().theme) return;
+            twinlead::save_theme(style::themeName(choice));
             brls::Logger::info("Theme: {}", style::themeName(choice));
             brls::sync([choice]() { rebuildWithTheme(choice); });
         },
@@ -111,7 +111,7 @@ PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index)
 {
     PlayQueue queue;
     queue.index = index;
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     for (const auto& row : rows) {
         PlayItem item;
         item.title = row.channel.number + "  " + row.channel.name;
@@ -158,7 +158,7 @@ GuideView::GuideView()
     });
 
     // A new server has other channels: load the guide again.
-    serverChanged = channels_switch::server_changed()->subscribe([this]() {
+    serverChanged = twinlead::server_changed()->subscribe([this]() {
         allRows.clear();
         collections.clear();
         grid->setRows({}, 0, 0);
@@ -168,11 +168,11 @@ GuideView::GuideView()
     load();
 }
 
-GuideView::~GuideView() { channels_switch::server_changed()->unsubscribe(serverChanged); }
+GuideView::~GuideView() { twinlead::server_changed()->unsubscribe(serverChanged); }
 
 void GuideView::showOptions()
 {
-    const auto& config = channels_switch::config();
+    const auto& config = twinlead::config();
     std::string server = "main/guide/change_server"_i18n;
     if (!config.server_url.empty()) {
         server += ": " + (config.server_name.empty() ? config.server_url : config.server_name);
@@ -220,7 +220,7 @@ std::string filterLabel(channels::GuideFilter filter)
 
 std::string GuideView::filterName() const
 {
-    const std::string& id = channels_switch::config().guide_filter;
+    const std::string& id = twinlead::config().guide_filter;
     if (id.rfind(kCollectionPrefix, 0) == 0) {
         std::string slug = id.substr(std::string(kCollectionPrefix).size());
         for (const auto& collection : collections) {
@@ -234,7 +234,7 @@ std::string GuideView::filterName() const
 
 void GuideView::showFilters()
 {
-    const std::string& current = channels_switch::config().guide_filter;
+    const std::string& current = twinlead::config().guide_filter;
     std::vector<std::string> items;
     std::vector<std::string> ids;
     for (channels::GuideFilter filter : channels::kGuideFilters) {
@@ -268,7 +268,7 @@ void GuideView::applyFilter(bool resetFocus)
     if (allRows.empty()) {
         return;
     }
-    const std::string& id = channels_switch::config().guide_filter;
+    const std::string& id = twinlead::config().guide_filter;
     std::vector<GuideRow> rows;
     const channels::ChannelCollection* collection = nullptr;
     if (id.rfind(kCollectionPrefix, 0) == 0) {
@@ -377,7 +377,7 @@ void GuideView::showMessage(const std::string& text)
 
 void GuideView::load()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         showMessage("main/guide/no_server"_i18n);
         return;
@@ -434,7 +434,7 @@ void GuideView::load()
 
 void GuideView::loadMore(int64_t from)
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client || loadingMore) {
         return;
     }
@@ -461,7 +461,7 @@ void GuideView::loadMore(int64_t from)
 
 void GuideView::loadJobs()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         return;
     }
@@ -560,7 +560,7 @@ void GuideView::updateHeader()
 void GuideView::watch(size_t row)
 {
     const auto& rows = grid->getRows();
-    if (row >= rows.size() || !channels_switch::client()) {
+    if (row >= rows.size() || !twinlead::client()) {
         return;
     }
     brls::Application::pushActivity(new PlayerActivity(makeLiveQueue(rows, row)), brls::TransitionAnimation::NONE);
@@ -579,4 +579,4 @@ void GuideView::showDetails(size_t row, const channels::Airing& airing)
     style::pushScreen(new ProgramActivity(rows[row].channel, airing, current, onWatch, onJobsChanged));
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

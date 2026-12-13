@@ -10,7 +10,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 constexpr brls::Time kOsdShowTimeUs = 5 * 1000 * 1000;
@@ -175,7 +175,7 @@ PlayerView::PlayerView(PlayQueue queue)
         }
     });
 
-    brls::Application::getPlatform()->disableScreenDimming(true, "Playing video", "channels-switch");
+    brls::Application::getPlatform()->disableScreenDimming(true, "Playing video", "twinlead");
     play(this->queue.index);
 }
 
@@ -187,7 +187,7 @@ PlayerView::~PlayerView()
     saveProgress(true, queue.onClose);
     MpvPlayer::instance().stop();
     ImageCache::instance().setPaused(false);
-    brls::Application::getPlatform()->disableScreenDimming(false, "", "channels-switch");
+    brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
 }
 
 void PlayerView::play(size_t index)
@@ -355,7 +355,7 @@ void PlayerView::openOptions()
         case 1: {
             bool background = !MpvPlayer::instance().captionBackground();
             MpvPlayer::instance().setCaptionBackground(background);
-            channels_switch::save_caption_style(background ? "background" : "outline");
+            twinlead::save_caption_style(background ? "background" : "outline");
             break;
         }
         case 2:
@@ -634,7 +634,7 @@ void PlayerView::saveProgress(bool force, std::function<void()> then)
         }
     };
     const auto& item = queue.items[queue.index];
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     auto& player = MpvPlayer::instance();
     double position = player.position();
     double length = player.duration();
@@ -679,4 +679,4 @@ void PlayerView::saveProgress(bool force, std::function<void()> then)
     });
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

@@ -1,8 +1,12 @@
-# Channels DVR for Nintendo Switch
+<img src="branding/twinlead-logo-color-on-light.svg" alt="Twinlead" width="320">
 
-A Channels DVR client for the Nintendo Switch. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
+# Twinlead
 
-This is an unofficial client. It is not affiliated with Fancy Bits, LLC, the developer of Channels and Channels DVR. Channels and the Channels logo belong to Fancy Bits, LLC.
+Twinlead is an unofficial client for Channels DVR. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
+
+Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Report problems with Twinlead in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.
+
+The name comes from twin-lead cable, the flat two-wire cable that connected TV antennas to TV sets.
 
 ## Status
 
@@ -18,16 +22,19 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 | `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
 | `packaging/linux/` | The build container, the AppImage script and the desktop entry of the Linux build. |
-| `scripts/` | Scripts for the build: the icon, the fonts and the patched FFmpeg. |
+| `scripts/` | Scripts for the build: the fonts and the patched FFmpeg. |
+| `branding/` | The Twinlead logo and icon, as SVG files. The icons and the logos in `resources/` are made from them. |
 | `tests/fixtures/` | JSON responses from a real server, for the tests. |
 | `library/borealis/` | Borealis, as a git submodule. |
 | `docs/channels-dvr-api.md` | The endpoints of the Channels DVR API. |
 
 ## Install on the Switch
 
-1. Download `channels-switch.zip` from the latest release on the [releases page](https://github.com/rickz0rz/channels-switch/releases).
-2. Extract the zip at the root of the SD card. The NRO goes to `/switch/channels-switch/channels-switch.nro`.
+1. Download `twinlead.zip` from the latest release on the [releases page](https://github.com/rickz0rz/twinlead/releases).
+2. Extract the zip at the root of the SD card. The NRO goes to `/switch/twinlead/twinlead.nro`.
 3. Start the app from the homebrew menu.
+
+Before version 0.3.0, the app had the name "channels-switch". If you have the old version, delete the `/switch/channels-switch` folder. At its first start, Twinlead moves the settings from `/config/channels-switch/config.json` to `/config/twinlead/config.json`.
 
 Start the homebrew menu from a game (hold R while the game starts), not from the album. In applet mode, the app has less memory and fewer network connections.
 
@@ -64,7 +71,7 @@ Then build:
 ```sh
 cmake -B build -DPLATFORM_DESKTOP=ON
 cmake --build build -j
-cd build && ./channels-switch
+cd build && ./twinlead
 ```
 
 Run the app from the build folder. It reads its resources from `./resources`.
@@ -99,9 +106,9 @@ cmake -B build_switch -DPLATFORM_SWITCH=ON
 cmake --build build_switch -j
 ```
 
-The result is `build_switch/channels-switch.nro`. Copy it to `sdmc:/switch/channels-switch/` on the SD card.
+The result is `build_switch/twinlead.nro`. Copy it to `sdmc:/switch/twinlead/` on the SD card.
 
-The icon of the Switch menu is a 256x256 JPEG. The build makes it with `scripts/make-icon.sh`: the script downloads the Channels DVR logo and puts it on a blue to purple gradient. The script needs `curl` and ImageMagick. On Linux, it also needs `rsvg-convert` (package `librsvg2-bin`). If a step fails, the build uses the Borealis demo icon. To use a different icon, put a 256x256 JPEG at `resources/icon.jpg`.
+The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `branding/twinlead-icon-1024.png`.
 
 ## Build for Linux and the Steam Deck
 
@@ -110,29 +117,29 @@ The Linux build is an AppImage. It also runs on the Steam Deck. The build runs i
 1. Make the build container:
 
    ```sh
-   docker build -t channels-switch-linux packaging/linux
+   docker build -t twinlead-linux packaging/linux
    ```
 
 2. Build FFmpeg, libplacebo and libmpv. FFmpeg gets the patches in `patches/ffmpeg`, the same as in the Switch build. The build takes some minutes. The result goes to `build-deps/linux-<arch>`.
 
    ```sh
-   docker run --rm -v "$PWD":/src -w /src channels-switch-linux scripts/build-desktop-deps.sh
+   docker run --rm -v "$PWD":/src -w /src twinlead-linux scripts/build-desktop-deps.sh
    ```
 
 3. Build the app and the AppImage:
 
    ```sh
-   docker run --rm -v "$PWD":/src -w /src channels-switch-linux packaging/linux/make-appimage.sh
+   docker run --rm -v "$PWD":/src -w /src twinlead-linux packaging/linux/make-appimage.sh
    ```
 
-The result is `build_linux/channels-switch-<arch>.AppImage`. On a Mac with Apple silicon, Docker builds for aarch64. Add `--platform linux/amd64` to the `docker` commands to build for x86_64, for example for the Steam Deck.
+The result is `build_linux/twinlead-<arch>.AppImage`. On a Mac with Apple silicon, Docker builds for aarch64. Add `--platform linux/amd64` to the `docker` commands to build for x86_64, for example for the Steam Deck.
 
 The AppImage does not contain libva and ALSA. The app uses the libraries of the system, because they find the drivers of the system.
 
 ### Install on the Steam Deck
 
-1. In Desktop Mode, download `channels-switch-x86_64.AppImage` from the latest release.
-2. Open the properties of the file and make it executable, or run `chmod +x channels-switch-x86_64.AppImage`.
+1. In Desktop Mode, download `twinlead-x86_64.AppImage` from the latest release.
+2. Open the properties of the file and make it executable, or run `chmod +x twinlead-x86_64.AppImage`.
 3. In Steam, select "Add a Non-Steam Game" and select the AppImage. Then the app is also in Game Mode.
 
 ### Profiles
@@ -145,7 +152,7 @@ The app selects a profile for the device:
 | `deck` | A Steam Deck | Open fonts, with the buttons of the Steam Deck | Full screen, 1280x800 |
 | `desktop` | Linux on another computer | Open fonts, with the buttons of the Steam Deck | 1280x720 |
 
-The app finds a Steam Deck from the board values in `/sys/class/dmi/id`. The `CHANNELS_SWITCH_PROFILE` environment variable (`switch`, `deck` or `desktop`) replaces the profile. For example, `CHANNELS_SWITCH_PROFILE=deck ./channels-switch` on macOS shows the UI of the Steam Deck in a 1280x800 window.
+The app finds a Steam Deck from the board values in `/sys/class/dmi/id`. The `TWINLEAD_PROFILE` environment variable (`switch`, `deck` or `desktop`) replaces the profile. For example, `TWINLEAD_PROFILE=deck ./twinlead` on macOS shows the UI of the Steam Deck in a 1280x800 window.
 
 The text that is different on each device is in `resources/i18n/<locale>/<profile>.json`, for example the title of the app.
 
@@ -163,8 +170,8 @@ On macOS, the search needs the Local Network permission. macOS asks for it the f
 
 The app saves the server in a JSON file:
 
-- Switch: `sdmc:/config/channels-switch/config.json`
-- macOS and Linux: `~/.config/channels-switch/config.json`
+- Switch: `sdmc:/config/twinlead/config.json`
+- macOS and Linux: `~/.config/twinlead/config.json`
 
 ```json
 {
@@ -173,7 +180,7 @@ The app saves the server in a JSON file:
   "theme": "purple",
   "guide_filter": "hd",
   "caption_style": "outline",
-  "log_file": "sdmc:/config/channels-switch/channels-switch.log"
+  "log_file": "sdmc:/config/twinlead/twinlead.log"
 }
 ```
 
@@ -181,7 +188,7 @@ The app writes `server_url`, `server_name`, `theme`, `guide_filter` and `caption
 
 The theme is `purple` (the default), `dark`, `light` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 
-On macOS, the `-s <url>` argument and the `CHANNELS_SWITCH_SERVER` environment variable replace the saved server for one run. They do not change the file.
+On macOS, the `-s <url>` argument and the `TWINLEAD_SERVER` environment variable replace the saved server for one run. They do not change the file.
 
 Other arguments:
 
@@ -196,9 +203,9 @@ Other arguments:
 
 The app keeps the channel logos and the program images on the disk. Thus the next start does not download them again.
 
-- Switch: `sdmc:/switch/channels-switch/cache/images`
-- macOS: `~/Library/Caches/channels-switch/images`
-- Linux: `$XDG_CACHE_HOME/channels-switch/images`, or `~/.cache/channels-switch/images`
+- Switch: `sdmc:/switch/twinlead/cache/images`
+- macOS: `~/Library/Caches/twinlead/images`
+- Linux: `$XDG_CACHE_HOME/twinlead/images`, or `~/.cache/twinlead/images`
 
 The app keeps each image at the size that it shows. It makes a large image smaller before it keeps it, for example a custom channel logo from another server.
 
@@ -307,7 +314,7 @@ Before a delete, the app asks for confirmation. Cancel has the focus. A deleted 
 GitHub Actions builds the app with `.github/workflows/build.yml`:
 
 - Each push and pull request runs the tests of the client library, builds the Switch NRO and builds the Linux AppImage. The NRO, the zip and the AppImage are artifacts of the run.
-- A tag `v<version>` also makes a GitHub release with `channels-switch.nro`, `channels-switch.zip` and `channels-switch-x86_64.AppImage`.
+- A tag `v<version>` also makes a GitHub release with `twinlead.nro`, `twinlead.zip` and `twinlead-x86_64.AppImage`.
 
 To make a release:
 
@@ -321,10 +328,10 @@ To make a pre-release for testers, add a suffix to the tag, for example `v0.3.0-
 
 ## Test with button input on macOS
 
-The `CHANNELS_SWITCH_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second.
+The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second.
 
 ```sh
-CHANNELS_SWITCH_TEST_INPUT="down,down,right,a" ./channels-switch -s http://<server>:8089
+TWINLEAD_TEST_INPUT="down,down,right,a" ./twinlead -s http://<server>:8089
 ```
 
 ## Test in Ryujinx
@@ -332,7 +339,7 @@ CHANNELS_SWITCH_TEST_INPUT="down,down,right,a" ./channels-switch -s http://<serv
 Ryujinx can run the app, but it has two limits for the player:
 
 - Its NVDEC emulation cannot decode MPEG-2. Set `"hwdec": "no"` in the configuration to use software decoding.
-- Version 1.4.0 stops with an error in its socket code when FFmpeg reads an HTTP stream. To test the player, copy a stream to the SD card and set `play_url` to its path, for example `/config/channels-switch/test.ts`.
+- Version 1.4.0 stops with an error in its socket code when FFmpeg reads an HTTP stream. To test the player, copy a stream to the SD card and set `play_url` to its path, for example `/config/twinlead/test.ts`.
 
 ## Test the client library
 

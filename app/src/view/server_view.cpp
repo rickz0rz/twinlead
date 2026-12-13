@@ -5,7 +5,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 // The time that the search waits for responses.
@@ -127,7 +127,7 @@ void ServerView::showServers(const std::vector<channels::DiscoveredServer>& serv
     }
     list->clearViews();
 
-    const std::string& current = channels_switch::config().server_url;
+    const std::string& current = twinlead::config().server_url;
     for (const auto& server : servers) {
         std::string url = server.url();
         std::string detail = server.address + ":" + std::to_string(server.port);
@@ -150,7 +150,7 @@ void ServerView::showServers(const std::vector<channels::DiscoveredServer>& serv
 
 void ServerView::enterAddress()
 {
-    std::string initial = channels_switch::config().server_url;
+    std::string initial = twinlead::config().server_url;
     brls::Application::getImeManager()->openForText(
         [this](std::string text) {
             std::string url = channels::normalize_server_url(text);
@@ -188,8 +188,8 @@ void ServerView::connect(const std::string& url, const std::string& name)
                 this->setStatus(brls::getStr("main/server/error", url) + "\n" + error);
                 return;
             }
-            if (!channels_switch::use_server(url, name)) {
-                brls::Application::notify(brls::getStr("main/server/save_error", channels_switch::config().config_path));
+            if (!twinlead::use_server(url, name)) {
+                brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
             }
             brls::Application::popActivity(brls::TransitionAnimation::NONE);
         });
@@ -206,4 +206,4 @@ brls::View* ServerActivity::createContentView()
     return frame;
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

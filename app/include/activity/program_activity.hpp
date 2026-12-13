@@ -10,7 +10,7 @@
 #include "channels/models.hpp"
 #include "ui/image_cache.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 class ProgramView : public brls::Box {
 public:
@@ -68,4 +68,4 @@ private:
     std::function<void()> onJobsChanged;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

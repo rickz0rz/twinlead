@@ -10,7 +10,7 @@
 #include "channels/models.hpp"
 #include "ui/image_cache.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 struct ChannelCallbacks {
     std::function<void()> onWatch;
@@ -58,4 +58,4 @@ private:
     ChannelCallbacks callbacks;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

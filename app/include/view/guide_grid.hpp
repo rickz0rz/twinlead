@@ -13,7 +13,7 @@
 
 #include "channels/models.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 struct GuideRow {
     channels::GuideChannelInfo channel;
@@ -89,4 +89,4 @@ void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<channels::G
 // Compares guide numbers such as "4.1" and "4.10" by their numeric parts.
 bool channelNumberLess(const std::string& a, const std::string& b);
 
-}  // namespace channels_switch
+}  // namespace twinlead

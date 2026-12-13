@@ -7,7 +7,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 std::string channelName(const channels::GuideChannelInfo& channel) { return channel.number + " " + channel.name; }
@@ -104,7 +104,7 @@ void ChannelView::updateState()
 
 void ChannelView::onFavoritePressed()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (busy || !client) {
         return;
     }
@@ -160,7 +160,7 @@ void ChannelView::onCollectionsPressed()
 
 void ChannelView::changeCollection(size_t index, bool include)
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         return;
     }
@@ -214,4 +214,4 @@ brls::View* ChannelActivity::createContentView()
     return style::screenFrame(new ChannelView(channel, collections, callbacks));
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

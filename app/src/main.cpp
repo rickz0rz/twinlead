@@ -1,4 +1,4 @@
-// channels-switch: a Channels DVR client.
+// Twinlead: an unofficial client for Channels DVR.
 //
 // Arguments:
 //   -s <url>  The server URL, for example http://192.0.2.10:8089. Without it, the app uses the
@@ -63,8 +63,8 @@ void set_log_file(const char* path)
             fsync(fileno(log));
             lastSyncUs = start;
         }
-        channels_switch::log_timing::writeUs += brls::getCPUTimeUsec() - start;
-        channels_switch::log_timing::lines++;
+        twinlead::log_timing::writeUs += brls::getCPUTimeUsec() - start;
+        twinlead::log_timing::lines++;
     });
     // Write the last lines when the app exits.
     brls::Application::getExitEvent()->subscribe([log]() { fsync(fileno(log)); });
@@ -116,12 +116,12 @@ static void addKeyboardButtons()
         });
 }
 
-// Presses buttons from the CHANNELS_SWITCH_TEST_INPUT environment variable, for tests on the desktop.
+// Presses buttons from the TWINLEAD_TEST_INPUT environment variable, for tests on the desktop.
 // The value is a list such as "down,down,right,a,wait,x". The first button comes after 5 seconds,
 // then one each half second. "wait" adds one second.
 static void scheduleTestInput()
 {
-    const char* value = std::getenv("CHANNELS_SWITCH_TEST_INPUT");
+    const char* value = std::getenv("TWINLEAD_TEST_INPUT");
     if (!value || !*value) {
         return;
     }
@@ -163,8 +163,8 @@ int main(int argc, char* argv[])
     // The image workers and the async tasks also write to the log. Without the lock, two threads
     // can use the log file at the same time and crash in fflush.
     brls::Logger::setThreadSafeLogging(true);
-    channels_switch::platform::findResources();
-    channels::CurlTransport::default_user_agent = "channels-switch/" APP_VERSION;
+    twinlead::platform::findResources();
+    channels::CurlTransport::default_user_agent = "twinlead/" APP_VERSION;
 
     for (int i = 1; i < argc; i++) {
         if (std::strcmp(argv[i], "-d") == 0) {
@@ -176,27 +176,27 @@ int main(int argc, char* argv[])
         }
     }
 
-    auto config = channels_switch::load_config(argc, argv);
+    auto config = twinlead::load_config(argc, argv);
     if (!config.log_file.empty()) {
         set_log_file(config.log_file.c_str());
     }
     if (!config.server_url.empty()) {
         brls::Logger::info("Server: {}", config.server_url);
-        channels_switch::set_client(std::make_shared<channels::Client>(config.server_url));
+        twinlead::set_client(std::make_shared<channels::Client>(config.server_url));
     } else {
         brls::Logger::warning("No server URL. Searched: {}", config.config_path);
     }
-    channels_switch::MpvPlayer::setOptions({config.hwdec, config.deinterlace, config.mpv_log_level, config.audio_channels,
+    twinlead::MpvPlayer::setOptions({config.hwdec, config.deinterlace, config.mpv_log_level, config.audio_channels,
                                             config.caption_style == "background"});
-    channels_switch::set_config(std::move(config));
+    twinlead::set_config(std::move(config));
 
-    channels_switch::platform::applyBeforeInit();
+    twinlead::platform::applyBeforeInit();
     if (!brls::Application::init()) {
         brls::Logger::error("Unable to init Borealis application");
         return EXIT_FAILURE;
     }
 
-    brls::Application::createWindow(channels_switch::platform::text("title"));
+    brls::Application::createWindow(twinlead::platform::text("title"));
 #ifdef __SWITCH__
     // In applet mode (from the album), the app has little memory and only 2 network sessions.
     if (brls::Application::getPlatform()->isApplicationMode()) {
@@ -209,22 +209,22 @@ int main(int argc, char* argv[])
     // + opens the Options menu of the guide, which has "Exit". A global + would close the app at once.
     brls::Application::setGlobalQuit(false);
 
-    channels_switch::style::applyTheme(channels_switch::style::themeFromName(channels_switch::config().theme));
+    twinlead::style::applyTheme(twinlead::style::themeFromName(twinlead::config().theme));
 
-    brls::Application::registerXMLView("RemoteImage", channels_switch::RemoteImage::create);
-    brls::Application::registerXMLView("GuideGrid", channels_switch::GuideGrid::create);
-    brls::Application::registerXMLView("GuideView", channels_switch::GuideView::create);
-    brls::Application::registerXMLView("RecordingsList", channels_switch::RecordingsList::create);
+    brls::Application::registerXMLView("RemoteImage", twinlead::RemoteImage::create);
+    brls::Application::registerXMLView("GuideGrid", twinlead::GuideGrid::create);
+    brls::Application::registerXMLView("GuideView", twinlead::GuideView::create);
+    brls::Application::registerXMLView("RecordingsList", twinlead::RecordingsList::create);
 
     brls::Application::pushActivity(new MainActivity());
-    if (!channels_switch::client()) {
+    if (!twinlead::client()) {
         // No server is chosen: show the server screen first.
-        brls::Application::pushActivity(new channels_switch::ServerActivity(true), brls::TransitionAnimation::NONE);
+        brls::Application::pushActivity(new twinlead::ServerActivity(true), brls::TransitionAnimation::NONE);
     }
-    if (const auto& url = channels_switch::config().play_url; !url.empty()) {
-        channels_switch::PlayQueue queue;
+    if (const auto& url = twinlead::config().play_url; !url.empty()) {
+        twinlead::PlayQueue queue;
         queue.items.push_back({url, "", url, false, 0});
-        brls::Application::pushActivity(new channels_switch::PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);
+        brls::Application::pushActivity(new twinlead::PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);
     }
 
 #ifndef __SWITCH__

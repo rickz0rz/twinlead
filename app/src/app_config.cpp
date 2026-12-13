@@ -1,6 +1,7 @@
 #include "app_config.hpp"
 
 #include <borealis/core/logger.hpp>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -8,22 +9,27 @@
 #include <nlohmann/json.hpp>
 #include <sys/stat.h>
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 std::shared_ptr<channels::Client> g_client;
 AppConfig g_config;
 brls::VoidEvent g_server_changed;
 
-std::string config_file_path()
+// The configuration file in the folder with the given name.
+std::string config_file_path(const char* folder)
 {
 #ifdef __SWITCH__
-    return "sdmc:/config/channels-switch/config.json";
+    return std::string("sdmc:/config/") + folder + "/config.json";
 #else
     const char* home = std::getenv("HOME");
-    return std::string(home ? home : ".") + "/.config/channels-switch/config.json";
+    return std::string(home ? home : ".") + "/.config/" + folder + "/config.json";
 #endif
 }
+
+// The name of the app was "channels-switch" before version 0.3.0.
+constexpr const char* kOldFolder = "channels-switch";
+constexpr const char* kFolder = "twinlead";
 
 // Reads the configuration file into result. A missing file is not an error.
 void read_config_file(AppConfig& result)
@@ -57,6 +63,22 @@ void make_folders(const std::string& file)
     while (position != std::string::npos) {
         mkdir(file.substr(0, position).c_str(), 0755);
         position = file.find('/', position + 1);
+    }
+}
+
+// Moves the configuration file of the old app name to the new folder, when the new folder has no
+// file. Thus a user keeps the server and the settings after the change of the name.
+void move_old_config(const std::string& path)
+{
+    std::string old = config_file_path(kOldFolder);
+    if (std::ifstream(path) || !std::ifstream(old)) {
+        return;
+    }
+    make_folders(path);
+    if (std::rename(old.c_str(), path.c_str()) == 0) {
+        brls::Logger::info("Moved {} to {}", old, path);
+    } else {
+        brls::Logger::warning("Cannot move {} to {}", old, path);
     }
 }
 
@@ -110,11 +132,12 @@ bool save_server(const std::string& path, const std::string& url, const std::str
 AppConfig load_config(int argc, char* argv[])
 {
     AppConfig result;
-    result.config_path = config_file_path();
+    result.config_path = config_file_path(kFolder);
+    move_old_config(result.config_path);
     read_config_file(result);
 
 #ifndef __SWITCH__
-    if (const char* env = std::getenv("CHANNELS_SWITCH_SERVER"); env && *env) {
+    if (const char* env = std::getenv("TWINLEAD_SERVER"); env && *env) {
         result.server_url = env;
         result.server_name.clear();
     }
@@ -184,4 +207,4 @@ bool save_guide_filter(const std::string& filter)
     return saved;
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

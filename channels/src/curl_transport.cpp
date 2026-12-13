@@ -28,7 +28,7 @@ struct CurlHandle {
 
 }  // namespace
 
-std::string CurlTransport::default_user_agent = "channels-switch";
+std::string CurlTransport::default_user_agent = "twinlead";
 
 CurlTransport::CurlTransport() : user_agent(default_user_agent)
 {

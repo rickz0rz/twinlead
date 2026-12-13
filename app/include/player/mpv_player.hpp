@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-namespace channels_switch {
+namespace twinlead {
 
 struct PlayerOptions {
     // The mpv hwdec value. An empty value selects the default of the platform.
@@ -121,4 +121,4 @@ private:
     brls::Event<PlayerEvent> event;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

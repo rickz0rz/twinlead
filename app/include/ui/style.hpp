@@ -8,7 +8,7 @@
 
 #include "channels/models.hpp"
 
-namespace channels_switch::style {
+namespace twinlead::style {
 
 // The colors of one theme.
 struct Palette {
@@ -120,4 +120,4 @@ void addChip(brls::Box* box, const std::string& text, NVGcolor background, NVGco
 // Set the font, the size and the alignment before the call.
 void drawFittedText(NVGcontext* vg, float x, float y, float maxWidth, const std::string& text);
 
-}  // namespace channels_switch::style
+}  // namespace twinlead::style

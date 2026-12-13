@@ -21,7 +21,7 @@
 #include "../../../library/borealis/library/lib/extern/glfw/deps/stb_image_write.h"
 #pragma GCC diagnostic pop
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 // In applet mode, Borealis asks for only 2 network sessions. One worker leaves one for the player.
@@ -432,4 +432,4 @@ void drawImageContain(NVGcontext* vg, int texture, float x, float y, float width
     nvgFill(vg);
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

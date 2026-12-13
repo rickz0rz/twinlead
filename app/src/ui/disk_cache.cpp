@@ -15,7 +15,7 @@
 #include <utility>
 #include <vector>
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 // When the files use more than this, trim() deletes the oldest files until they use kTrimTo.
@@ -26,17 +26,17 @@ constexpr const char* kExtension = ".img";
 std::string cacheFolder()
 {
 #ifdef __SWITCH__
-    return "sdmc:/switch/channels-switch/cache/images";
+    return "sdmc:/switch/twinlead/cache/images";
 #else
     const char* home = std::getenv("HOME");
     std::string base = home ? home : ".";
 #ifdef __APPLE__
-    return base + "/Library/Caches/channels-switch/images";
+    return base + "/Library/Caches/twinlead/images";
 #else
     if (const char* xdg = std::getenv("XDG_CACHE_HOME"); xdg && *xdg == '/') {
-        return std::string(xdg) + "/channels-switch/images";
+        return std::string(xdg) + "/twinlead/images";
     }
-    return base + "/.cache/channels-switch/images";
+    return base + "/.cache/twinlead/images";
 #endif
 #endif
 }
@@ -213,4 +213,4 @@ int DiskCache::clear()
     return deleted;
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

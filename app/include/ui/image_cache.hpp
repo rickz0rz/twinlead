@@ -17,7 +17,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace channels_switch {
+namespace twinlead {
 
 // The decoded pixels of an image, 4 bytes (RGBA) for each pixel.
 struct ImagePixels {
@@ -97,4 +97,4 @@ void drawImageCover(NVGcontext* vg, int texture, float x, float y, float width, 
 // Draws a texture inside the rectangle and keeps its aspect ratio ("contain").
 void drawImageContain(NVGcontext* vg, int texture, float x, float y, float width, float height, float alpha = 1.0f);
 
-}  // namespace channels_switch
+}  // namespace twinlead

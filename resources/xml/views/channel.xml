@@ -11,7 +11,7 @@
         height="270"
         padding="40"
         cornerRadius="6"
-        backgroundColor="@theme/channels-switch/channel_cell">
+        backgroundColor="@theme/twinlead/channel_cell">
 
         <RemoteImage
             id="channel/logo"
@@ -42,7 +42,7 @@
             height="auto"
             marginTop="10"
             fontSize="20"
-            textColor="@theme/channels-switch/secondary_text"
+            textColor="@theme/twinlead/secondary_text"
             text="" />
 
         <brls:Label

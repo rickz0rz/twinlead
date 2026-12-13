@@ -9,7 +9,7 @@
 #include <unistd.h>
 #include <climits>
 
-namespace channels_switch::platform {
+namespace twinlead::platform {
 namespace {
 
 // True on a Steam Deck. The DMI values of the Steam Deck are "Valve" and "Jupiter" (LCD model) or
@@ -33,7 +33,7 @@ bool isSteamDeck()
 
 Profile findProfile()
 {
-    if (const char* name = std::getenv("CHANNELS_SWITCH_PROFILE"); name && *name) {
+    if (const char* name = std::getenv("TWINLEAD_PROFILE"); name && *name) {
         if (std::strcmp(name, "deck") == 0) {
             return Profile::SteamDeck;
         }
@@ -86,7 +86,7 @@ void findResources()
         return;
     }
     std::string program(path, (size_t)length);
-    std::string folder = program.substr(0, program.find_last_of('/')) + "/../share/channels-switch";
+    std::string folder = program.substr(0, program.find_last_of('/')) + "/../share/twinlead";
     if (access((folder + "/resources").c_str(), F_OK) == 0 && chdir(folder.c_str()) == 0) {
         brls::Logger::info("Resources: {}/resources", folder);
     }
@@ -99,17 +99,17 @@ void applyBeforeInit()
     if (profile() != Profile::Switch) {
         // The fonts of the Switch belong to Nintendo. The other profiles use open fonts that
         // scripts/make-fonts.py makes from Noto Sans.
-        brls::FontLoader::USER_FONT_PATH = BRLS_ASSET("font/ChannelsSans-Regular.ttf");
-        brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/ChannelsButtons.ttf");
+        brls::FontLoader::USER_FONT_PATH = BRLS_ASSET("font/TwinleadSans-Regular.ttf");
+        brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/TwinleadButtons.ttf");
     }
     if (profile() == Profile::SteamDeck) {
         // The screen of the Steam Deck is 1280x800. The layouts use the additional height.
         brls::Application::ORIGINAL_WINDOW_HEIGHT = 800;
-        // On a Steam Deck, the app fills the screen. With the CHANNELS_SWITCH_PROFILE variable on
+        // On a Steam Deck, the app fills the screen. With the TWINLEAD_PROFILE variable on
         // another computer, it shows a window of the size of the screen of the Steam Deck.
         ::VideoContext::FULLSCREEN = isSteamDeck();
     }
 #endif
 }
 
-}  // namespace channels_switch::platform
+}  // namespace twinlead::platform

@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
-Name=Channels DVR for Linux
+Name=Twinlead
 Comment=Unofficial client for Channels DVR
-Exec=channels-switch
-Icon=channels-switch
+Exec=twinlead
+Icon=twinlead
 Categories=AudioVideo;Video;Player;TV;
 Terminal=false

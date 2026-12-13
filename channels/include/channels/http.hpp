@@ -50,7 +50,7 @@ public:
     // one. A new transport gets the value of default_user_agent.
     std::string user_agent;
 
-    // Set this before the first transport is made, for example to "channels-switch/1.0.0".
+    // Set this before the first transport is made, for example to "twinlead/1.0.0".
     static std::string default_user_agent;
 };
 

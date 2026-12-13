@@ -7,7 +7,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 std::string join(const std::vector<std::string>& items, const std::string& separator, size_t limit)
@@ -150,7 +150,7 @@ void ProgramView::updateRecordState()
 
 void ProgramView::loadPass()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client || airing.series_id.empty()) {
         return;
     }
@@ -184,7 +184,7 @@ void ProgramView::loadPass()
 
 void ProgramView::onPassPressed()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (busy || !passLoaded || !client) {
         return;
     }
@@ -228,7 +228,7 @@ void ProgramView::changePass(std::function<std::optional<channels::RecordingRule
         std::string error;
         try {
             result = change();
-            for (auto& item : channels_switch::client()->recording_jobs()) {
+            for (auto& item : twinlead::client()->recording_jobs()) {
                 if (item.records(value)) {
                     newJob = std::move(item);
                     break;
@@ -260,7 +260,7 @@ void ProgramView::changePass(std::function<std::optional<channels::RecordingRule
 
 void ProgramView::onRecordPressed()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (busy || !client) {
         return;
     }
@@ -349,4 +349,4 @@ brls::View* ProgramActivity::createContentView()
     return style::screenFrame(new ProgramView(channel, airing, job, onWatch, onJobsChanged));
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

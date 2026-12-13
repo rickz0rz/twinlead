@@ -11,7 +11,7 @@
 #include "player/mpv_player.hpp"
 #include "ui/image_cache.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 struct PlayItem {
     std::string title;     // For example "2.1 WAAA".
@@ -115,4 +115,4 @@ private:
     PlayQueue queue;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

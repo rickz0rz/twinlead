@@ -1,7 +1,7 @@
-# channels-switch: a Channels DVR client for the Nintendo Switch, with a Borealis UI.
+# Twinlead: an unofficial client for Channels DVR, for the Nintendo Switch, the Steam Deck and Linux.
 #
 # Desktop:  cmake -B build -DPLATFORM_DESKTOP=ON && cmake --build build
-# Switch:   cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch --target channels-switch.nro
+# Switch:   cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch --target twinlead.nro
 
 cmake_minimum_required(VERSION 3.18)
 
@@ -24,22 +24,13 @@ endif ()
 # The Borealis toolchain must come before project(). On the Switch, it loads the devkitPro toolchain.
 include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 
-project(channels-switch C CXX)
+project(twinlead C CXX)
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "3")
 set(VERSION_ALTER "0")
 set(PROJECT_AUTHOR "rickz0rz")
-# The icon of the Switch menu, a 256x256 JPEG. resources/icon.jpg replaces the made icon when it exists.
-# Otherwise scripts/make-icon.sh makes the icon from the Channels DVR logo at build time. If it cannot,
-# it uses the Borealis demo icon.
-set(PROJECT_ICON_FALLBACK ${BOREALIS_DIR}/resources/img/demo_icon.jpg)
-if (EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
-    set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
-    set(PROJECT_ICON_MADE OFF)
-else ()
-    set(PROJECT_ICON ${CMAKE_CURRENT_BINARY_DIR}/icon.jpg)
-    set(PROJECT_ICON_MADE ON)
-endif ()
+# The icon of the Switch menu, a 256x256 JPEG made from branding/twinlead-icon-1024.png.
+set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
 
 # Borealis and the Channels DVR client.
 add_subdirectory(${BOREALIS_LIBRARY} borealis)
@@ -161,14 +152,8 @@ add_custom_target(${PROJECT_NAME}.resources ${STAGE_COMMANDS} VERBATIM)
 add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}.resources)
 
 if (PLATFORM_SWITCH)
-    if (PROJECT_ICON_MADE)
-        add_custom_command(OUTPUT ${PROJECT_ICON}
-            COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/make-icon.sh ${PROJECT_ICON} ${PROJECT_ICON_FALLBACK}
-            DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/scripts/make-icon.sh
-            VERBATIM)
-    endif ()
     add_custom_target(${PROJECT_NAME}.nro ALL DEPENDS ${PROJECT_NAME} ${PROJECT_ICON}
-        COMMAND ${NX_NACPTOOL_EXE} --create "Channels DVR for Nintendo Switch" "${PROJECT_AUTHOR}"
+        COMMAND ${NX_NACPTOOL_EXE} --create "Twinlead" "${PROJECT_AUTHOR}"
             "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}" ${PROJECT_NAME}.nacp
         COMMAND ${NX_ELF2NRO_EXE} ${PROJECT_NAME}.elf ${PROJECT_NAME}.nro
             --icon=${PROJECT_ICON} --nacp=${PROJECT_NAME}.nacp --romfsdir=${STAGED_RESOURCES}

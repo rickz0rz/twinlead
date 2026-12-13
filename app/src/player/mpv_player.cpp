@@ -10,7 +10,7 @@
 
 #include "log_timing.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 PlayerOptions g_options;
@@ -141,7 +141,7 @@ void MpvPlayer::init()
 #ifndef __SWITCH__
     setOption(mpv, "ytdl", "no");
 #endif
-    setOption(mpv, "user-agent", "channels-switch");
+    setOption(mpv, "user-agent", "twinlead");
     setOption(mpv, "network-timeout", "15");
     // Captions are off at start. The player view has a button to show them.
     setOption(mpv, "sub-visibility", "no");
@@ -525,4 +525,4 @@ void MpvPlayer::render()
     glViewport(0, 0, width, height);
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

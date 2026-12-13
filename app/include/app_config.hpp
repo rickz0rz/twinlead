@@ -9,7 +9,7 @@
 
 #include "channels/client.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 struct AppConfig {
     // The server root, for example "http://192.0.2.10:8089". Empty when no server is chosen.
@@ -44,10 +44,10 @@ struct AppConfig {
 
 // Reads the configuration. The first source that has a server URL wins:
 //   1. The "-s <url>" argument.
-//   2. The CHANNELS_SWITCH_SERVER environment variable (desktop only).
+//   2. The TWINLEAD_SERVER environment variable (desktop only).
 //   3. The "server_url" value of the configuration file.
-// The configuration file is sdmc:/config/channels-switch/config.json on the Switch and
-// ~/.config/channels-switch/config.json on the desktop.
+// The configuration file is sdmc:/config/twinlead/config.json on the Switch and
+// ~/.config/twinlead/config.json on the desktop.
 AppConfig load_config(int argc, char* argv[]);
 
 // The client for the configured server, or null when no server is configured.
@@ -72,4 +72,4 @@ bool save_caption_style(const std::string& style);
 const AppConfig& config();
 void set_config(AppConfig config);
 
-}  // namespace channels_switch
+}  // namespace twinlead

@@ -7,7 +7,7 @@
 #include "ui/image_cache.hpp"
 #include "view/guide_grid.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 class GuideView : public brls::Box {
 public:
@@ -63,4 +63,4 @@ private:
 struct PlayQueue;
 PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index);
 
-}  // namespace channels_switch
+}  // namespace twinlead

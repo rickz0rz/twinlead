@@ -4,11 +4,11 @@
 
 #include <borealis.hpp>
 
-namespace channels_switch {
+namespace twinlead {
 
 class AboutActivity : public brls::Activity {
 public:
     brls::View* createContentView() override;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

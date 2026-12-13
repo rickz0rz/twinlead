@@ -4,9 +4,9 @@
 Borealis has the fonts of the Switch for its desktop builds. They belong to Nintendo, so the
 releases of the app cannot contain them. This script makes two fonts that replace them:
 
-- ChannelsSans-Regular.ttf: Noto Sans Regular with the vertical metrics of the Switch font.
+- TwinleadSans-Regular.ttf: Noto Sans Regular with the vertical metrics of the Switch font.
   Thus the text has the same line height as on the Switch, and the layouts stay the same.
-- ChannelsButtons.ttf: the button icons of the hints. The icons use the code points of the
+- TwinleadButtons.ttf: the button icons of the hints. The icons use the code points of the
   Switch icon font, so the text and Borealis need no changes. The labels are the labels of the
   Steam Deck: L1, R1, L2, R2, the View button for - and the Menu button for +.
 
@@ -221,7 +221,7 @@ def build_icon_font(icons, path):
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({
-        "familyName": "Channels Buttons",
+        "familyName": "Twinlead Buttons",
         "styleName": "Regular",
         "copyright": "Copyright 2022 The Noto Project Authors (https://github.com/notofonts/latin-greek-cyrillic)",
         "licenseDescription": "This Font Software is licensed under the SIL Open Font License, Version 1.1.",
@@ -250,10 +250,10 @@ def build_text_font(regular, path):
     for record in list(names.names):
         if record.nameID in (1, 3, 4, 6, 16, 17):
             names.removeNames(nameID=record.nameID)
-    names.setName("Channels Sans", 1, 3, 1, 0x409)
-    names.setName("Channels Sans Regular", 4, 3, 1, 0x409)
-    names.setName("ChannelsSans-Regular", 6, 3, 1, 0x409)
-    names.setName("Channels Sans Regular; based on Noto Sans", 3, 3, 1, 0x409)
+    names.setName("Twinlead Sans", 1, 3, 1, 0x409)
+    names.setName("Twinlead Sans Regular", 4, 3, 1, 0x409)
+    names.setName("TwinleadSans-Regular", 6, 3, 1, 0x409)
+    names.setName("Twinlead Sans Regular; based on Noto Sans", 3, 3, 1, 0x409)
     font.save(path)
 
 
@@ -267,8 +267,8 @@ def main():
     cache.mkdir(exist_ok=True)
     regular = TTFont(download("NotoSans-Regular", cache))
     bold = TTFont(download("NotoSans-Bold", cache))
-    build_icon_font(make_icons(bold), output / "ChannelsButtons.ttf")
-    build_text_font(regular, output / "ChannelsSans-Regular.ttf")
+    build_icon_font(make_icons(bold), output / "TwinleadButtons.ttf")
+    build_text_font(regular, output / "TwinleadSans-Regular.ttf")
     print(f"Fonts: {output}")
     return 0
 

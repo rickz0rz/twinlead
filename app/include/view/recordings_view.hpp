@@ -9,7 +9,7 @@
 #include "ui/image_cache.hpp"
 #include "view/recordings_list.hpp"
 
-namespace channels_switch {
+namespace twinlead {
 
 class RecordingsView : public brls::Box {
 public:
@@ -54,4 +54,4 @@ public:
     brls::View* createContentView() override;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

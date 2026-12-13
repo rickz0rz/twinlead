@@ -8,7 +8,7 @@
 #include <cstdint>
 #include <string>
 
-namespace channels_switch {
+namespace twinlead {
 
 class DiskCache {
 public:
@@ -36,4 +36,4 @@ private:
     std::string root;
 };
 
-}  // namespace channels_switch
+}  // namespace twinlead

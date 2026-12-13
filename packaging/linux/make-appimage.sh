@@ -2,9 +2,9 @@
 # Builds the app for Linux and makes an AppImage.
 #
 # Run it in the container of packaging/linux/Dockerfile, after scripts/build-desktop-deps.sh:
-#   docker run --rm -v "$PWD":/src -w /src channels-switch-linux packaging/linux/make-appimage.sh
+#   docker run --rm -v "$PWD":/src -w /src twinlead-linux packaging/linux/make-appimage.sh
 #
-# Output: build_linux/channels-switch-<arch>.AppImage
+# Output: build_linux/twinlead-<arch>.AppImage
 #
 # The AppImage contains the libraries of build-deps/linux-<arch> (FFmpeg with the patches of the
 # app, libplacebo and libmpv) and the other libraries that they need. It does not contain the
@@ -34,15 +34,14 @@ fi
 cmake -S "$ROOT" -B "$BUILD" -G Ninja -DPLATFORM_DESKTOP=ON -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH="$DEPS"
 cmake --build "$BUILD"
 
-# The app finds its resources in ../share/channels-switch (see platform::findResources).
+# The app finds its resources in ../share/twinlead (see platform::findResources).
 rm -rf "$APPDIR"
-mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/channels-switch"
-cp "$BUILD/channels-switch" "$APPDIR/usr/bin/"
-cp -r "$BUILD/resources" "$APPDIR/usr/share/channels-switch/"
+mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/twinlead"
+cp "$BUILD/twinlead" "$APPDIR/usr/bin/"
+cp -r "$BUILD/resources" "$APPDIR/usr/share/twinlead/"
 
-# The icon: the icon of the Switch build, as a PNG.
-"$ROOT/scripts/make-icon.sh" "$BUILD/icon.jpg" "$ROOT/library/borealis/resources/img/demo_icon.jpg"
-convert "$BUILD/icon.jpg" "$BUILD/channels-switch.png"
+# The icon, as a 256x256 PNG.
+convert "$ROOT/branding/twinlead-icon-1024.png" -resize 256x256 "$BUILD/twinlead.png"
 
 TOOL="$BUILD/linuxdeploy-$ARCH.AppImage"
 if [ ! -f "$TOOL" ] || [ "$(sha256sum "$TOOL" | cut -d' ' -f1)" != "$LINUXDEPLOY_SHA256" ]; then
@@ -59,10 +58,10 @@ cd "$BUILD"
 # A container has no FUSE, so linuxdeploy extracts itself and runs.
 export APPIMAGE_EXTRACT_AND_RUN=1
 export LD_LIBRARY_PATH="$DEPS/lib"
-export OUTPUT="channels-switch-$ARCH.AppImage"
+export OUTPUT="twinlead-$ARCH.AppImage"
 "$TOOL" --appdir "$APPDIR" \
-    --desktop-file "$ROOT/packaging/linux/channels-switch.desktop" \
-    --icon-file "$BUILD/channels-switch.png" \
+    --desktop-file "$ROOT/packaging/linux/twinlead.desktop" \
+    --icon-file "$BUILD/twinlead.png" \
     --exclude-library 'libva.so*' --exclude-library 'libva-*.so*' \
     --exclude-library 'libasound.so*' \
     --output appimage

@@ -3,7 +3,7 @@
 #include <cstdio>
 #include <ctime>
 
-namespace channels_switch::style {
+namespace twinlead::style {
 
 namespace {
 
@@ -88,12 +88,12 @@ void applyTheme(ThemeChoice choice)
     theme.addColor("brls/button/highlight_enabled_text", p.light ? p.accent : p.channelCellFocused);
     theme.addColor("brls/applet_frame/separator", p.separator);
     theme.addColor("brls/list/listItem_value_color", p.light ? p.accent : p.channelCellFocused);
-    theme.addColor("channels-switch/secondary_text", p.secondaryText);
-    theme.addColor("channels-switch/recording", p.recording);
-    theme.addColor("channels-switch/channel_cell", p.channelCell);
+    theme.addColor("twinlead/secondary_text", p.secondaryText);
+    theme.addColor("twinlead/recording", p.recording);
+    theme.addColor("twinlead/channel_cell", p.channelCell);
     // The player panels are dark in each theme.
-    theme.addColor("channels-switch/osd_text", osdText());
-    theme.addColor("channels-switch/osd_secondary_text", nvgRGB(200, 200, 210));
+    theme.addColor("twinlead/osd_text", osdText());
+    theme.addColor("twinlead/osd_secondary_text", nvgRGB(200, 200, 210));
     brls::Application::getPlatform()->setThemeVariant(variant);
 }
 
@@ -247,4 +247,4 @@ void addChip(brls::Box* box, const std::string& text, NVGcolor background, NVGco
     box->addView(chip);
 }
 
-}  // namespace channels_switch::style
+}  // namespace twinlead::style

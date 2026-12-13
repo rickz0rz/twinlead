@@ -9,7 +9,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 constexpr float kRowHeight = 62;
@@ -400,4 +400,4 @@ void RecordingsList::drawJob(NVGcontext* vg, const channels::RecordingJob& job, 
     style::drawFittedText(vg, textX, y + 45, width - (textX - x) - 16, details);
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

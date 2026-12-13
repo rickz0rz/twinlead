@@ -11,7 +11,7 @@
 
 using namespace brls::literals;
 
-namespace channels_switch {
+namespace twinlead {
 namespace {
 
 constexpr size_t kMaxSummary = 260;
@@ -142,7 +142,7 @@ void RecordingsView::showMessage(const std::string& text)
 
 void RecordingsView::load()
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         showMessage("main/guide/no_server"_i18n);
         return;
@@ -276,7 +276,7 @@ void RecordingsView::updateHeader()
 
 void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     const auto& shows = list->getShows();
     if (!client || showIndex >= shows.size()) {
         return;
@@ -317,7 +317,7 @@ void RecordingsView::showJob(const channels::RecordingJob& job)
         channel.image = known->second.logo_url;
     }
     auto onWatch = [number = channel.number, logo = channel.image]() {
-        auto client = channels_switch::client();
+        auto client = twinlead::client();
         if (!client) return;
         PlayQueue queue;
         PlayItem item;
@@ -410,7 +410,7 @@ void RecordingsView::confirmDelete(const std::string& question, std::vector<std:
 
 void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         return;
     }
@@ -442,7 +442,7 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
 
 void RecordingsView::setWatched(const std::string& fileId, bool watched)
 {
-    auto client = channels_switch::client();
+    auto client = twinlead::client();
     if (!client) {
         return;
     }
@@ -476,4 +476,4 @@ brls::View* RecordingsActivity::createContentView()
     return style::screenFrame(new RecordingsView());
 }
 
-}  // namespace channels_switch
+}  // namespace twinlead

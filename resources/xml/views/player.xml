@@ -17,7 +17,7 @@
         backgroundColor="#000000A0">
 
         <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
             id="player/position"
             width="110"
             height="auto"
@@ -34,7 +34,7 @@
             marginRight="12" />
 
         <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
             id="player/duration"
             width="110"
             height="auto"
@@ -44,7 +44,7 @@
             text="" />
 
         <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
             width="auto"
             height="auto"
             marginLeft="30"
@@ -55,7 +55,7 @@
     </brls:Box>
 
     <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
         id="player/status"
         width="auto"
         height="auto"
@@ -89,7 +89,7 @@
             padding="12"
             marginRight="24"
             cornerRadius="6"
-            backgroundColor="@theme/channels-switch/channel_cell">
+            backgroundColor="@theme/twinlead/channel_cell">
 
             <RemoteImage
                 id="player/logo"
@@ -107,7 +107,7 @@
             axis="column">
 
             <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
                 id="player/title"
                 width="auto"
                 height="auto"
@@ -121,12 +121,12 @@
                 height="auto"
                 marginTop="4"
                 fontSize="20"
-                textColor="@theme/channels-switch/osd_secondary_text"
+                textColor="@theme/twinlead/osd_secondary_text"
                 singleLine="true"
                 text="" />
 
             <brls:Label
-                textColor="@theme/channels-switch/osd_text"
+                textColor="@theme/twinlead/osd_text"
                 id="player/summary"
                 width="auto"
                 height="auto"
