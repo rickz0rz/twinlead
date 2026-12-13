@@ -101,14 +101,14 @@ Many messages name "Channels DVR Server", for example "Couldn't reach Channels D
 2. **Capabilities in the UI.** The views read the capabilities, and hide what the server does not have. Test with a fake backend that has no capabilities.
 3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. Test with Jellyfin in Docker on a computer that has a tuner, or with an M3U tuner and an XMLTV guide.
 4. **Emby.** Small changes to the Jellyfin backend, if the APIs are still almost the same.
-5. **Plex.** Read the official API documentation and the terms of Plex first. Then make a design for the Plex backend.
+5. **Plex.** The Plex client is in the library. Refer to [plex-backend.md](plex-backend.md) for the design and the test results.
 6. **HDHomeRun only.** See [hdhomerun-source.md](hdhomerun-source.md).
 
 ## Open questions
 
 - **Plex terms:** do the Plex terms permit a third-party client? Plex must not be shown as the maker or supporter of Twinlead, for the same reason as Fancy Bits.
-- **Plex guide:** the guide of the Plex DVR comes from a guide service of Plex. Can a client get it through the server, and does it need Plex Pass?
-- **Plex playback:** does a live channel need a "tune" request before the stream, and does the session need a regular "timeline" request to stay open?
+- **Plex guide:** answered. The server sends the guide of its cloud guide service to the client. Refer to [plex-backend.md](plex-backend.md).
+- **Plex playback:** answered. A live channel needs a tune request, and the player sends a timeline request each 10 seconds. Refer to [plex-backend.md](plex-backend.md).
 - **Jellyfin images:** Jellyfin gives image tags, not URLs. The image cache must make the URL from the item identifier and the tag. The cache key must include the server.
 - **Guide size:** Channels DVR sends the guide for all channels in one response. Jellyfin and Plex can page the guide. The guide view must not ask for more than it shows.
 - **Text of the UI:** the UI text follows the wording of the Channels apps now. With more server types, some text must become neutral.

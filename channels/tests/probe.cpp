@@ -2,18 +2,24 @@
 // Usage: channels_probe http://<server>:8089
 //        channels_probe --discover   (finds the servers on the local network)
 //        channels_probe --psip <file.ts>   (prints the PSIP guide of a recorded RF channel)
+//        channels_probe --plex http://<server>:32400   (prints the DVRs, channels and guide of Plex)
+//
+// The Plex option reads the token from the PLEX_TOKEN environment variable and the client
+// identifier from PLEX_CLIENT_ID. It never prints the token.
 //
 // To record an RF channel with an HDHomeRun, for example for 30 seconds:
 //   curl -m 30 -o rf.ts http://<hdhomerun>:5004/auto/ch<frequency in Hz>
 
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 
 #include <cstring>
 
 #include "channels/client.hpp"
 #include "channels/discovery.hpp"
+#include "channels/plex.hpp"
 #include "channels/psip.hpp"
 
 #include <fstream>
@@ -84,13 +90,77 @@ auto timed(const char* name, F call)
     return result;
 }
 
+// Prints the Live TV data of a Plex Media Server.
+int printPlex(const char* url)
+{
+    const char* token = std::getenv("PLEX_TOKEN");
+    const char* identifier = std::getenv("PLEX_CLIENT_ID");
+    if (!token || !*token) {
+        std::fprintf(stderr, "Set PLEX_TOKEN to the token of the server.\n");
+        return 1;
+    }
+    channels::plex::ClientInfo info;
+    info.identifier = identifier && *identifier ? identifier : channels::plex::new_identifier();
+    info.version = "probe";
+    channels::plex::Client client(url, token, info);
+
+    std::printf("Server: %s\n", client.friendly_name().c_str());
+    auto dvrs = client.dvrs();
+    std::printf("DVRs: %zu\n", dvrs.size());
+    for (const auto& dvr : dvrs) {
+        std::printf("DVR %s, guide %s\n", dvr.key.c_str(), dvr.epg_identifier.c_str());
+        for (const auto& device : dvr.devices) {
+            std::printf("  %s %s: %d tuners, %s, %zu channel mappings\n", device.make.c_str(), device.model.c_str(),
+                        device.tuners, device.status.c_str(), device.channels.size());
+        }
+
+        auto start = std::chrono::steady_clock::now();
+        auto channels = client.channels(dvr);
+        size_t visible = 0;
+        for (const auto& channel : channels) {
+            visible += channel.hidden ? 0 : 1;
+        }
+        std::printf("  Channels: %zu, %zu that a tuner can tune (%.1f s)\n", channels.size(), visible,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+
+        start = std::chrono::steady_clock::now();
+        auto now = (int64_t)std::time(nullptr);
+        auto guide = client.guide(dvr, now, 3 * 3600);
+        size_t airings = 0;
+        for (const auto& channel : guide) {
+            airings += channel.airings.size();
+        }
+        std::printf("  Guide for 3 hours: %zu channels, %zu airings (%.1f s)\n", guide.size(), airings,
+                    std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count());
+        for (size_t i = 0; i < guide.size() && i < 3; i++) {
+            const auto& channel = guide[i];
+            std::printf("    %s %s:", channel.channel.number.c_str(), channel.channel.call_sign.c_str());
+            for (size_t j = 0; j < channel.airings.size() && j < 3; j++) {
+                const auto& airing = channel.airings[j];
+                std::printf(" [%s%s%s, %d min]", airing.title.c_str(), airing.episode_title.empty() ? "" : ": ",
+                            airing.episode_title.c_str(), airing.duration / 60);
+            }
+            std::printf("\n");
+        }
+    }
+    return 0;
+}
+
 int main(int argc, char** argv)
 {
     if (argc < 2) {
-        std::fprintf(stderr, "Usage: channels_probe http://<server>:8089 | --discover | --psip <file.ts>\n");
+        std::fprintf(stderr, "Usage: channels_probe http://<server>:8089 | --discover | --psip <file.ts> | --plex http://<server>:32400\n");
         return 2;
     }
 
+    if (std::strcmp(argv[1], "--plex") == 0 && argc >= 3) {
+        try {
+            return printPlex(argv[2]);
+        } catch (const std::exception& error) {
+            std::fprintf(stderr, "Error: %s\n", error.what());
+            return 1;
+        }
+    }
     if (std::strcmp(argv[1], "--psip") == 0 && argc >= 3) {
         return printPsip(argv[2]);
     }

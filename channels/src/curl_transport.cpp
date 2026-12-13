@@ -41,6 +41,12 @@ HttpResponse CurlTransport::get(const std::string& url) { return send("GET", url
 
 HttpResponse CurlTransport::send(const std::string& method, const std::string& url, const std::string& body)
 {
+    return send_with_headers(method, url, {}, body);
+}
+
+HttpResponse CurlTransport::send_with_headers(const std::string& method, const std::string& url,
+                                              const std::vector<std::string>& extra_headers, const std::string& body)
+{
     CurlHandle curl;
     if (!curl.handle) {
         throw TransportError("curl_easy_init failed");
@@ -54,11 +60,16 @@ HttpResponse CurlTransport::send(const std::string& method, const std::string& u
         curl_easy_setopt(curl.handle, CURLOPT_CUSTOMREQUEST, method.c_str());
     }
     struct curl_slist* headers = nullptr;
+    for (const auto& line : extra_headers) {
+        headers = curl_slist_append(headers, line.c_str());
+    }
     if (!body.empty()) {
         headers = curl_slist_append(headers, "Content-Type: application/json");
-        curl_easy_setopt(curl.handle, CURLOPT_HTTPHEADER, headers);
         curl_easy_setopt(curl.handle, CURLOPT_POSTFIELDS, body.c_str());
         curl_easy_setopt(curl.handle, CURLOPT_POSTFIELDSIZE, (long)body.size());
+    }
+    if (headers) {
+        curl_easy_setopt(curl.handle, CURLOPT_HTTPHEADER, headers);
     }
     curl_easy_setopt(curl.handle, CURLOPT_WRITEFUNCTION, write_body);
     curl_easy_setopt(curl.handle, CURLOPT_WRITEDATA, &response.body);

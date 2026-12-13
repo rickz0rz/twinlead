@@ -1,4 +1,4 @@
-# The Channels DVR client library. It does not use Borealis, so it can build and test alone:
+# The client library for Channels DVR, Plex and HDHomeRun guide data. It does not use Borealis, so it can build and test alone:
 #   cmake -S channels -B build-tests -DCHANNELS_BUILD_TESTS=ON
 #   cmake --build build-tests && ctest --test-dir build-tests
 
@@ -19,6 +19,7 @@ add_library(channels STATIC
     src/discovery.cpp
     src/guide_filter.cpp
     src/parse.cpp
+    src/plex.cpp
     src/psip.cpp
 )
 target_compile_features(channels PUBLIC cxx_std_17)
@@ -35,7 +36,7 @@ if (CHANNELS_BUILD_TESTS)
     FetchContent_MakeAvailable(doctest)
 
     add_executable(channels_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
-        tests/parse_tests.cpp tests/psip_tests.cpp)
+        tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp)
     target_link_libraries(channels_tests PRIVATE channels doctest::doctest_with_main)
     target_include_directories(channels_tests PRIVATE ${CHANNELS_JSON_INCLUDE})
     target_compile_definitions(channels_tests PRIVATE

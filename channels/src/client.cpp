@@ -23,7 +23,7 @@ const char* stream_suffix(StreamFormat format)
 }  // namespace
 
 ApiError::ApiError(long status, std::string path, std::string body)
-    : std::runtime_error("Channels DVR returned " + std::to_string(status) + " for " + path)
+    : std::runtime_error("The server returned " + std::to_string(status) + " for " + path)
     , status_(status)
     , path_(std::move(path))
     , body_(std::move(body))

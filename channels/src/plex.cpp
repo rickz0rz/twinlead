@@ -1,0 +1,614 @@
+#include "channels/plex.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cctype>
+#include <cstdio>
+#include <map>
+#include <random>
+
+#include <nlohmann/json.hpp>
+
+#include "channels/client.hpp"
+
+namespace channels::plex {
+namespace {
+
+using nlohmann::json;
+
+// Plex sends some numbers as strings, for example "enabled": "1". These functions accept both
+// types and give a default value when the key is missing or null.
+std::string text(const json& object, const char* key)
+{
+    auto item = object.find(key);
+    if (item == object.end() || item->is_null()) {
+        return {};
+    }
+    if (item->is_string()) {
+        return item->get<std::string>();
+    }
+    if (item->is_number_integer()) {
+        return std::to_string(item->get<int64_t>());
+    }
+    return item->dump();
+}
+
+int64_t number(const json& object, const char* key, int64_t fallback = 0)
+{
+    auto item = object.find(key);
+    if (item == object.end() || item->is_null()) {
+        return fallback;
+    }
+    if (item->is_number()) {
+        return item->get<int64_t>();
+    }
+    if (item->is_string()) {
+        try {
+            return std::stoll(item->get<std::string>());
+        } catch (const std::exception&) {
+            return fallback;
+        }
+    }
+    return fallback;
+}
+
+bool flag(const json& object, const char* key)
+{
+    auto item = object.find(key);
+    if (item == object.end() || item->is_null()) {
+        return false;
+    }
+    if (item->is_boolean()) {
+        return item->get<bool>();
+    }
+    return number(object, key) != 0;
+}
+
+const json& list(const json& object, const char* key)
+{
+    static const json empty = json::array();
+    auto item = object.find(key);
+    return item != object.end() && item->is_array() ? *item : empty;
+}
+
+const json& container(const json& document)
+{
+    static const json empty = json::object();
+    auto item = document.find("MediaContainer");
+    return item != document.end() && item->is_object() ? *item : empty;
+}
+
+json parse_body(const std::string& body, const std::string& path)
+{
+    try {
+        return json::parse(body);
+    } catch (const json::exception& error) {
+        throw std::runtime_error("The response for " + path + " is not JSON: " + error.what());
+    }
+}
+
+// Encodes a query value. Only the unreserved characters of RFC 3986 stay unchanged.
+std::string encode(const std::string& value)
+{
+    static const char* hex = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : value) {
+        if (std::isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~') {
+            out += (char)c;
+        } else {
+            out += '%';
+            out += hex[c >> 4];
+            out += hex[c & 15];
+        }
+    }
+    return out;
+}
+
+std::vector<std::string> client_headers(const ClientInfo& client)
+{
+    std::vector<std::string> lines = {
+        "Accept: application/json",
+        "X-Plex-Client-Identifier: " + client.identifier,
+        "X-Plex-Product: " + client.product,
+    };
+    if (!client.version.empty()) {
+        lines.push_back("X-Plex-Version: " + client.version);
+    }
+    if (!client.platform.empty()) {
+        lines.push_back("X-Plex-Platform: " + client.platform);
+    }
+    if (!client.device_name.empty()) {
+        lines.push_back("X-Plex-Device-Name: " + client.device_name);
+    }
+    return lines;
+}
+
+// The start of a body, for ApiError. A long body does not help to find the problem.
+std::string body_start(const std::string& body) { return body.substr(0, 300); }
+
+// Removes the query, so that an error never shows a token that is in the query.
+std::string path_only(const std::string& path_and_query) { return path_and_query.substr(0, path_and_query.find('?')); }
+
+Pin read_pin(const json& item)
+{
+    Pin pin;
+    pin.id = number(item, "id");
+    pin.code = text(item, "code");
+    pin.expires_at = text(item, "expiresAt");
+    pin.auth_token = text(item, "authToken");
+    return pin;
+}
+
+// The order to try the connections of a server: local addresses first, the relay last.
+int connection_rank(const Connection& connection)
+{
+    if (connection.relay) {
+        return 2;
+    }
+    return connection.local ? 0 : 1;
+}
+
+// The stream request needs a client profile. The server finds the base profile from the name
+// (X-Plex-Client-Profile-Name) or else from X-Plex-Platform. It has no profile for most
+// platforms, for example "macOS", and then it refuses the request with status 400. This
+// addition lets the server copy the streams of a broadcast. Without it, the server converts
+// MPEG-2 video to H.264.
+const char* kProfileExtra = "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts"
+                            "&videoCodec=h264,hevc,mpeg2video&audioCodec=aac,ac3,eac3,mp3)";
+
+const char* state_name(PlayState state)
+{
+    switch (state) {
+        case PlayState::Playing: return "playing";
+        case PlayState::Paused: return "paused";
+        case PlayState::Buffering: return "buffering";
+        case PlayState::Stopped: return "stopped";
+    }
+    return "stopped";
+}
+
+// The best picture for the guide: a still of the episode, then the background art, then the
+// poster.
+std::string airing_image(const json& item)
+{
+    for (const char* type : {"snapshot", "background", "coverPoster"}) {
+        for (const auto& image : list(item, "Image")) {
+            if (text(image, "type") == type && !text(image, "url").empty()) {
+                return text(image, "url");
+            }
+        }
+    }
+    auto thumb = text(item, "thumb");
+    return thumb.empty() ? text(item, "grandparentThumb") : thumb;
+}
+
+Airing read_airing(const json& item, const json& media)
+{
+    Airing airing;
+    airing.source = "plex";
+    airing.channel = text(media, "channelVcn");
+    airing.time = number(media, "beginsAt");
+    airing.duration = (int)std::max<int64_t>(0, number(media, "endsAt") - airing.time);
+    airing.summary = text(item, "summary");
+    airing.image = airing_image(item);
+    airing.program_id = text(item, "guid");
+    airing.content_rating = text(item, "contentRating");
+
+    auto type = text(item, "type");
+    if (type == "episode") {
+        airing.title = text(item, "grandparentTitle");
+        airing.episode_title = text(item, "title");
+        // News and paid programs often have the name of the show as the episode title.
+        if (airing.episode_title == airing.title) {
+            airing.episode_title.clear();
+        }
+        airing.series_id = text(item, "grandparentGuid");
+        airing.original_date = text(item, "originallyAvailableAt").substr(0, 10);
+        if (item.contains("parentIndex")) {
+            airing.season_number = (int)number(item, "parentIndex");
+        }
+        if (item.contains("index")) {
+            airing.episode_number = (int)number(item, "index");
+        }
+        airing.categories.push_back("Series");
+    } else {
+        airing.title = text(item, "title");
+        if (type == "movie") {
+            airing.movie_id = airing.program_id;
+            airing.categories.push_back("Movie");
+        }
+        if (item.contains("year")) {
+            airing.release_year = (int)number(item, "year");
+        }
+    }
+    if (airing.title.empty()) {
+        airing.title = text(item, "title");
+    }
+
+    for (const auto& genre : list(item, "Genre")) {
+        auto tag = text(genre, "tag");
+        if (tag.empty()) {
+            continue;
+        }
+        airing.genres.push_back(tag);
+        // Gracenote names these kinds of sports programs, as in the guide of Channels DVR.
+        if (tag == "Sports event" || tag == "Sports non-event") {
+            airing.categories.push_back(tag);
+        }
+    }
+    if (text(media, "premiere") == "1") {
+        airing.tags.push_back("New");
+    }
+    return airing;
+}
+
+}  // namespace
+
+std::string new_identifier()
+{
+    // The random device can be weak or missing on some systems, for example with newlib on the
+    // Switch. The clock adds more variation to the seed.
+    uint64_t seed = (uint64_t)std::chrono::high_resolution_clock::now().time_since_epoch().count();
+    try {
+        std::random_device device;
+        seed ^= ((uint64_t)device() << 32) ^ device();
+    } catch (const std::exception&) {
+    }
+    std::mt19937_64 random(seed);
+    uint64_t high = random();
+    uint64_t low = random();
+    high = (high & ~0xF000ULL) | 0x4000ULL;                       // Version 4.
+    low = (low & 0x3FFFFFFFFFFFFFFFULL) | 0x8000000000000000ULL;  // The RFC 4122 variant.
+
+    char out[37];
+    std::snprintf(out, sizeof(out), "%08x-%04x-%04x-%04x-%012llx", (unsigned)(high >> 32),
+                  (unsigned)((high >> 16) & 0xFFFF), (unsigned)(high & 0xFFFF), (unsigned)(low >> 48),
+                  (unsigned long long)(low & 0xFFFFFFFFFFFFULL));
+    return out;
+}
+
+bool Dvr::can_tune(const std::string& channel_key) const
+{
+    for (const auto& device : devices) {
+        for (const auto& mapping : device.channels) {
+            if (mapping.enabled && mapping.channel_key == channel_key) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Account
+
+Account::Account(ClientInfo client, std::shared_ptr<HttpTransport> transport, std::string base_url)
+    : client_(std::move(client))
+    , transport_(std::move(transport))
+    , base_url_(std::move(base_url))
+{
+    while (!base_url_.empty() && base_url_.back() == '/') {
+        base_url_.pop_back();
+    }
+}
+
+HttpResponse Account::request(const std::string& method, const std::string& path, const std::string& token) const
+{
+    auto lines = client_headers(client_);
+    if (!token.empty()) {
+        lines.push_back("X-Plex-Token: " + token);
+    }
+    return transport_->send_with_headers(method, base_url_ + path, lines);
+}
+
+Pin Account::create_pin() const
+{
+    // Without "strong=true" the code has four characters, which a person can type at kLinkUrl.
+    const std::string path = "/api/v2/pins";
+    auto response = request("POST", path, "");
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path, body_start(response.body));
+    }
+    return read_pin(parse_body(response.body, path));
+}
+
+Pin Account::check_pin(int64_t pin_id) const
+{
+    const std::string path = "/api/v2/pins/" + std::to_string(pin_id);
+    auto response = request("GET", path, "");
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path, body_start(response.body));
+    }
+    return read_pin(parse_body(response.body, path));
+}
+
+bool Account::token_valid(const std::string& token) const
+{
+    const std::string path = "/api/v2/user";
+    auto response = request("GET", path, token);
+    if (response.status == 401) {
+        return false;
+    }
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path, body_start(response.body));
+    }
+    return true;
+}
+
+std::vector<Server> Account::servers(const std::string& token) const
+{
+    const std::string path = "/api/v2/resources?includeHttps=1&includeRelay=1";
+    auto response = request("GET", path, token);
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path_only(path), body_start(response.body));
+    }
+    auto document = parse_body(response.body, path_only(path));
+
+    std::vector<Server> servers;
+    if (!document.is_array()) {
+        return servers;
+    }
+    for (const auto& item : document) {
+        // "provides" is a list with commas, for example "server" or "player,pubsub-player".
+        auto provides = "," + text(item, "provides") + ",";
+        if (provides.find(",server,") == std::string::npos) {
+            continue;
+        }
+        Server server;
+        server.name = text(item, "name");
+        server.machine_identifier = text(item, "clientIdentifier");
+        server.version = text(item, "productVersion");
+        server.access_token = text(item, "accessToken");
+        server.owned = flag(item, "owned");
+        for (const auto& entry : list(item, "connections")) {
+            Connection connection;
+            connection.uri = text(entry, "uri");
+            connection.address = text(entry, "address");
+            connection.port = (int)number(entry, "port");
+            connection.protocol = text(entry, "protocol");
+            connection.local = flag(entry, "local");
+            connection.relay = flag(entry, "relay");
+            server.connections.push_back(std::move(connection));
+        }
+        std::stable_sort(server.connections.begin(), server.connections.end(),
+                         [](const Connection& a, const Connection& b) { return connection_rank(a) < connection_rank(b); });
+        servers.push_back(std::move(server));
+    }
+    return servers;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Client
+
+Client::Client(std::string base_url, std::string token, ClientInfo client, std::shared_ptr<HttpTransport> transport)
+    : base_url_(std::move(base_url))
+    , token_(std::move(token))
+    , client_(std::move(client))
+    , transport_(std::move(transport))
+{
+    while (!base_url_.empty() && base_url_.back() == '/') {
+        base_url_.pop_back();
+    }
+}
+
+std::vector<std::string> Client::headers(const std::string& playback_session) const
+{
+    auto lines = client_headers(client_);
+    lines.push_back("X-Plex-Token: " + token_);
+    if (!playback_session.empty()) {
+        lines.push_back("X-Plex-Session-Identifier: " + playback_session);
+    }
+    return lines;
+}
+
+std::string Client::request(const std::string& method, const std::string& path_and_query,
+                            const std::string& playback_session) const
+{
+    auto response = transport_->send_with_headers(method, base_url_ + path_and_query, headers(playback_session));
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path_only(path_and_query), body_start(response.body));
+    }
+    return std::move(response.body);
+}
+
+std::string Client::client_query(const std::string& playback_session) const
+{
+    std::string query = "X-Plex-Client-Identifier=" + encode(client_.identifier) +
+                        "&X-Plex-Product=" + encode(client_.product) + "&X-Plex-Session-Identifier=" +
+                        encode(playback_session) + "&X-Plex-Client-Profile-Name=Generic" +
+                        "&X-Plex-Client-Profile-Extra=" + encode(kProfileExtra);
+    if (!client_.platform.empty()) {
+        query += "&X-Plex-Platform=" + encode(client_.platform);
+    }
+    return query + "&X-Plex-Token=" + encode(token_);
+}
+
+std::string Client::friendly_name() const
+{
+    return text(container(parse_body(request("GET", "/"), "/")), "friendlyName");
+}
+
+std::vector<Dvr> Client::dvrs() const
+{
+    const std::string path = "/livetv/dvrs";
+    auto document = parse_body(request("GET", path), path);
+
+    std::vector<Dvr> dvrs;
+    for (const auto& item : list(container(document), "Dvr")) {
+        Dvr dvr;
+        dvr.key = text(item, "key");
+        dvr.uuid = text(item, "uuid");
+        dvr.epg_identifier = text(item, "epgIdentifier");
+        dvr.lineup_title = text(item, "lineupTitle");
+        for (const auto& entry : list(item, "Device")) {
+            TunerDevice device;
+            device.key = text(entry, "key");
+            device.make = text(entry, "make");
+            device.model = text(entry, "model");
+            device.tuners = (int)number(entry, "tuners");
+            device.status = text(entry, "status");
+            for (const auto& map : list(entry, "ChannelMapping")) {
+                ChannelMapping mapping;
+                mapping.channel_key = text(map, "channelKey");
+                mapping.device_channel = text(map, "deviceIdentifier");
+                mapping.enabled = flag(map, "enabled");
+                device.channels.push_back(std::move(mapping));
+            }
+            dvr.devices.push_back(std::move(device));
+        }
+        dvrs.push_back(std::move(dvr));
+    }
+    return dvrs;
+}
+
+std::vector<GuideChannelInfo> Client::channels(const Dvr& dvr) const
+{
+    if (dvr.epg_identifier.empty()) {
+        throw std::invalid_argument("the DVR has no guide provider");
+    }
+    const std::string path = "/" + dvr.epg_identifier + "/lineups/dvr/channels";
+    auto document = parse_body(request("GET", path), path);
+
+    std::vector<GuideChannelInfo> channels;
+    for (const auto& item : list(container(document), "Channel")) {
+        GuideChannelInfo channel;
+        channel.id = text(item, "gridKey");
+        if (channel.id.empty()) {
+            channel.id = text(item, "id");
+        }
+        channel.device_id = dvr.key;
+        channel.number = text(item, "vcn");
+        channel.name = text(item, "title");
+        channel.call_sign = text(item, "callSign");
+        channel.image = text(item, "thumb");
+        channel.hidden = !dvr.can_tune(channel.id);
+        channels.push_back(std::move(channel));
+    }
+    return channels;
+}
+
+std::vector<GuideChannel> Client::guide(const Dvr& dvr, int64_t start_unix_seconds, int duration_seconds) const
+{
+    if (duration_seconds <= 0) {
+        throw std::invalid_argument("the guide window must not be empty");
+    }
+    if (dvr.epg_identifier.empty()) {
+        throw std::invalid_argument("the DVR has no guide provider");
+    }
+    // type 1 is a movie and type 4 is an episode. The filters select the airings that end after
+    // the start of the window and start before its end.
+    const std::string path = "/" + dvr.epg_identifier + "/grid";
+    auto query = "?type=1%2C4&sort=beginsAt&endsAt%3E=" + std::to_string(start_unix_seconds + 1) +
+                 "&beginsAt%3C=" + std::to_string(start_unix_seconds + duration_seconds - 1);
+    auto document = parse_body(request("GET", path + query), path);
+
+    std::vector<GuideChannel> guide;
+    std::map<std::string, size_t> index;
+    for (const auto& item : list(container(document), "Metadata")) {
+        // An item has one Media entry for each channel that shows it.
+        for (const auto& media : list(item, "Media")) {
+            auto key = text(media, "channelIdentifier");
+            if (key.empty()) {
+                continue;
+            }
+            auto found = index.find(key);
+            if (found == index.end()) {
+                GuideChannel channel;
+                channel.channel.id = key;
+                channel.channel.device_id = dvr.key;
+                channel.channel.number = text(media, "channelVcn");
+                channel.channel.call_sign = text(media, "channelCallSign");
+                channel.channel.title = text(media, "channelTitle");
+                channel.channel.name = channel.channel.call_sign;
+                channel.channel.image = text(media, "channelThumb");
+                channel.channel.hidden = !dvr.can_tune(key);
+                found = index.emplace(key, guide.size()).first;
+                guide.push_back(std::move(channel));
+            }
+            guide[found->second].airings.push_back(read_airing(item, media));
+        }
+    }
+    for (auto& channel : guide) {
+        std::stable_sort(channel.airings.begin(), channel.airings.end(),
+                         [](const Airing& a, const Airing& b) { return a.time < b.time; });
+    }
+    return guide;
+}
+
+LiveSession Client::tune(const Dvr& dvr, const std::string& channel_key, const std::string& playback_session) const
+{
+    if (playback_session.empty()) {
+        throw std::invalid_argument("tune needs a playback session identifier");
+    }
+    auto path = "/livetv/dvrs/" + channels::Client::escape(dvr.key) + "/channels/" +
+                channels::Client::escape(channel_key) + "/tune";
+    auto document = parse_body(request("POST", path, playback_session), path);
+    const auto& root = container(document);
+
+    // A failed tune is a success status with "status": -1 and a message.
+    if (number(root, "status", 0) < 0) {
+        auto message = text(root, "message");
+        throw TuneError(message.empty() ? "The server could not tune the channel." : message);
+    }
+
+    const auto& subscriptions = list(root, "MediaSubscription");
+    if (subscriptions.empty() || list(subscriptions[0], "MediaGrabOperation").empty()) {
+        throw TuneError("The server did not start a live TV session.");
+    }
+    const auto& grab = list(subscriptions[0], "MediaGrabOperation")[0];
+    auto metadata = grab.find("Metadata");
+    if (metadata == grab.end() || !metadata->is_object() || list(*metadata, "Media").empty()) {
+        throw TuneError("The server did not start a live TV session.");
+    }
+    const auto& media = list(*metadata, "Media")[0];
+
+    LiveSession session;
+    session.id = text(media, "uuid");
+    session.playback_session = playback_session;
+    session.grab_key = text(grab, "key");
+    session.key = text(*metadata, "key");
+    session.rating_key = text(*metadata, "ratingKey");
+    session.video_codec = text(media, "videoCodec");
+    session.audio_codec = text(media, "audioCodec");
+    if (session.id.empty()) {
+        throw TuneError("The server did not start a live TV session.");
+    }
+    return session;
+}
+
+std::string Client::live_stream_url(const LiveSession& session) const
+{
+    return base_url_ + "/video/:/transcode/universal/start.m3u8?hasMDE=1&path=" +
+           encode("/livetv/sessions/" + session.id) +
+           "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
+           "&location=lan&session=" +
+           encode(session.playback_session) + "&" + client_query(session.playback_session);
+}
+
+void Client::timeline(const LiveSession& session, PlayState state, int64_t time_ms) const
+{
+    auto query = "/:/timeline?ratingKey=" + encode(session.rating_key) + "&key=" + encode(session.key) +
+                 "&state=" + state_name(state) + "&time=" + std::to_string(time_ms);
+    request("POST", query, session.playback_session);
+}
+
+void Client::stop(const LiveSession& session) const
+{
+    // Each step can fail with 404 when the server ended the session already.
+    auto ignore_missing = [](auto&& step) {
+        try {
+            step();
+        } catch (const ApiError& error) {
+            if (error.status() != 404) {
+                throw;
+            }
+        }
+    };
+    ignore_missing(
+        [&] { request("GET", "/video/:/transcode/universal/stop?session=" + encode(session.playback_session)); });
+    if (!session.grab_key.empty()) {
+        ignore_missing([&] { request("DELETE", session.grab_key); });
+    }
+}
+
+}  // namespace channels::plex

@@ -1,0 +1,368 @@
+// Tests of the Plex client. The responses are made-up data in the format of Plex Media Server
+// 1.43 and plex.tv. They contain no real server, account or station.
+
+#include <doctest/doctest.h>
+
+#include <map>
+
+#include "channels/client.hpp"
+#include "channels/plex.hpp"
+
+using namespace channels;
+
+namespace {
+
+struct Sent {
+    std::string method;
+    std::string url;
+    std::vector<std::string> headers;
+
+    bool has_header(const std::string& line) const
+    {
+        for (const auto& header : headers) {
+            if (header == line) {
+                return true;
+            }
+        }
+        return false;
+    }
+};
+
+// Answers each known "<method> <path>" with a body, and all other requests with 404. The path
+// does not include the query.
+class PlexTransport : public HttpTransport {
+public:
+    std::map<std::string, HttpResponse> routes;
+    std::vector<Sent> sent;
+
+    HttpResponse get(const std::string& url) override { return send_with_headers("GET", url, {}); }
+    HttpResponse send(const std::string& method, const std::string& url, const std::string&) override
+    {
+        return send_with_headers(method, url, {});
+    }
+    HttpResponse send_with_headers(const std::string& method, const std::string& url,
+                                   const std::vector<std::string>& headers, const std::string& = "") override
+    {
+        sent.push_back({method, url, headers});
+        auto path = url.substr(url.find('/', url.find("://") + 3));
+        path = path.substr(0, path.find('?'));
+        auto route = routes.find(method + " " + path);
+        return route == routes.end() ? HttpResponse{404, "<html>404 Not Found</html>"} : route->second;
+    }
+};
+
+plex::ClientInfo client_info()
+{
+    plex::ClientInfo info;
+    info.identifier = "test-client";
+    info.version = "1.0.0";
+    info.platform = "Test";
+    info.device_name = "Test Device";
+    return info;
+}
+
+const char* kDvrs = R"json({"MediaContainer": {"size": 1, "Dvr": [{
+  "key": "7", "uuid": "dvr-uuid", "epgIdentifier": "tv.plex.providers.epg.cloud:7",
+  "lineupTitle": "Example Lineup", "language": "eng",
+  "Device": [{"key": "11", "make": "Silicondust", "model": "HDHomeRun FLEX 4K", "tuners": "4", "status": "alive",
+    "uri": "http://192.0.2.20:80",
+    "ChannelMapping": [
+      {"channelKey": "lineup1-chanA", "deviceIdentifier": "4.1", "enabled": "1", "lineupIdentifier": "4.1"},
+      {"channelKey": "lineup1-chanB", "deviceIdentifier": "4.2", "enabled": "0", "lineupIdentifier": "4.2"}]}]}]}})json";
+
+const char* kChannels = R"json({"MediaContainer": {"size": 3, "Channel": [
+  {"id": "lineup1-chanA", "gridKey": "lineup1-chanA", "vcn": "4.1", "title": "Network A", "callSign": "WAAA",
+   "thumb": "https://images.example/a.png", "language": "en"},
+  {"id": "lineup1-chanB", "gridKey": "lineup1-chanB", "vcn": "4.2", "title": "Network B", "callSign": "WAAADT2"},
+  {"id": "lineup1-chanC", "gridKey": "lineup1-chanC", "vcn": "9.1", "title": "Network C", "callSign": "WCCC"}]}})json";
+
+// The episode airs on two channels. The movie starts before the episode on channel A.
+const char* kGrid = R"json({"MediaContainer": {"size": 2, "Metadata": [
+  {"type": "episode", "title": "The Pilot", "grandparentTitle": "Example Show", "summary": "A summary.",
+   "guid": "plex://episode/e1", "grandparentGuid": "plex://show/s1", "parentIndex": 2, "index": 5,
+   "originallyAvailableAt": "2026-01-02 20:00:00", "contentRating": "TV-PG",
+   "Genre": [{"tag": "Comedy"}, {"tag": "Sitcom"}],
+   "Image": [{"type": "coverPoster", "url": "https://images.example/poster.jpg"},
+             {"type": "background", "url": "https://images.example/art.jpg"},
+             {"type": "snapshot", "url": "https://images.example/still.jpg"}],
+   "Media": [
+     {"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
+      "channelTitle": "004 WAAA (Network A)", "channelThumb": "https://images.example/a.png",
+      "beginsAt": 1767229200, "endsAt": 1767231000, "premiere": "1"},
+     {"channelIdentifier": "lineup1-chanC", "channelVcn": "9.1", "channelCallSign": "WCCC",
+      "beginsAt": 1767232800, "endsAt": 1767234600}]},
+  {"type": "movie", "title": "Example Movie", "year": 1999, "guid": "plex://movie/m1",
+   "Genre": [{"tag": "Movies"}, {"tag": "Drama"}],
+   "Image": [{"type": "coverPoster", "url": "https://images.example/movie.jpg"}],
+   "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
+              "beginsAt": 1767225600, "endsAt": 1767229200}]}]}})json";
+
+const char* kTune = R"json({"MediaContainer": {"size": 1, "MediaSubscription": [{"key": "100", "type": 4,
+  "MediaGrabOperation": [{"key": "/media/grabbers/operations/lineup1-chanA-test-client", "grabberProtocol": "livetv",
+    "status": "inprogress",
+    "Metadata": {"key": "/livetv/sessions/session-1", "ratingKey": "9001", "live": 1,
+      "Media": [{"uuid": "session-1", "protocol": "hls", "container": "mpegts",
+                 "videoCodec": "mpeg2video", "audioCodec": "ac3"}]}}]}]}})json";
+
+struct Fixture {
+    std::shared_ptr<PlexTransport> transport = std::make_shared<PlexTransport>();
+    plex::Client client{"http://192.0.2.10:32400/", "secret-token", client_info(), transport};
+
+    plex::Dvr dvr()
+    {
+        transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+        return client.dvrs().at(0);
+    }
+};
+
+}  // namespace
+
+TEST_CASE_FIXTURE(Fixture, "requests send JSON, client and token headers")
+{
+    transport->routes["GET /"] = {200, R"json({"MediaContainer": {"friendlyName": "Test Server"}})json"};
+    CHECK(client.friendly_name() == "Test Server");
+    const auto& sent = transport->sent.at(0);
+    CHECK(sent.url == "http://192.0.2.10:32400/");
+    CHECK(sent.has_header("Accept: application/json"));
+    CHECK(sent.has_header("X-Plex-Client-Identifier: test-client"));
+    CHECK(sent.has_header("X-Plex-Product: Twinlead"));
+    CHECK(sent.has_header("X-Plex-Token: secret-token"));
+}
+
+TEST_CASE_FIXTURE(Fixture, "dvrs reads the devices and the channel mappings")
+{
+    auto value = dvr();
+    CHECK(value.key == "7");
+    CHECK(value.epg_identifier == "tv.plex.providers.epg.cloud:7");
+    CHECK(value.lineup_title == "Example Lineup");
+    REQUIRE(value.devices.size() == 1);
+    CHECK(value.devices[0].tuners == 4);
+    CHECK(value.devices[0].channels.at(0).device_channel == "4.1");
+    CHECK(value.can_tune("lineup1-chanA"));
+    CHECK_FALSE(value.can_tune("lineup1-chanB"));  // The mapping is not enabled.
+    CHECK_FALSE(value.can_tune("lineup1-chanC"));  // No device has the channel.
+}
+
+TEST_CASE_FIXTURE(Fixture, "channels hides the channels that no tuner can tune")
+{
+    auto value = dvr();
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    auto channels = client.channels(value);
+    REQUIRE(channels.size() == 3);
+    CHECK(channels[0].id == "lineup1-chanA");
+    CHECK(channels[0].number == "4.1");
+    CHECK(channels[0].name == "Network A");
+    CHECK(channels[0].call_sign == "WAAA");
+    CHECK(channels[0].device_id == "7");
+    CHECK_FALSE(channels[0].hidden);
+    CHECK(channels[1].hidden);
+    CHECK(channels[2].hidden);
+}
+
+TEST_CASE_FIXTURE(Fixture, "guide asks for the window and makes one airing for each channel")
+{
+    auto value = dvr();
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, kGrid};
+    auto guide = client.guide(value, 1767225600, 3 * 3600);
+    CHECK(transport->sent.back().url ==
+          "http://192.0.2.10:32400/tv.plex.providers.epg.cloud:7/grid?type=1%2C4&sort=beginsAt"
+          "&endsAt%3E=1767225601&beginsAt%3C=1767236399");
+
+    REQUIRE(guide.size() == 2);
+    const auto& a = guide[0];
+    CHECK(a.channel.id == "lineup1-chanA");
+    CHECK(a.channel.number == "4.1");
+    CHECK(a.channel.call_sign == "WAAA");
+    CHECK_FALSE(a.channel.hidden);
+    REQUIRE(a.airings.size() == 2);
+
+    // The airings are in time order, so the movie is first.
+    const auto& movie = a.airings[0];
+    CHECK(movie.title == "Example Movie");
+    CHECK(movie.duration == 3600);
+    CHECK(movie.release_year == 1999);
+    CHECK(movie.movie_id == "plex://movie/m1");
+    CHECK(movie.categories == std::vector<std::string>{"Movie"});
+    CHECK(movie.image == "https://images.example/movie.jpg");
+
+    const auto& episode = a.airings[1];
+    CHECK(episode.source == "plex");
+    CHECK(episode.channel == "4.1");
+    CHECK(episode.time == 1767229200);
+    CHECK(episode.duration == 1800);
+    CHECK(episode.title == "Example Show");
+    CHECK(episode.episode_title == "The Pilot");
+    CHECK(episode.series_id == "plex://show/s1");
+    CHECK(episode.season_number == 2);
+    CHECK(episode.episode_number == 5);
+    CHECK(episode.original_date == "2026-01-02");
+    CHECK(episode.content_rating == "TV-PG");
+    CHECK(episode.image == "https://images.example/still.jpg");
+    CHECK(episode.genres == std::vector<std::string>{"Comedy", "Sitcom"});
+    CHECK(episode.tags == std::vector<std::string>{"New"});
+
+    const auto& c = guide[1];
+    CHECK(c.channel.id == "lineup1-chanC");
+    CHECK(c.channel.hidden);
+    REQUIRE(c.airings.size() == 1);
+    CHECK(c.airings[0].time == 1767232800);
+    CHECK(c.airings[0].tags.empty());
+}
+
+TEST_CASE_FIXTURE(Fixture, "an episode title that repeats the show title is empty")
+{
+    auto value = dvr();
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, R"json({"MediaContainer": {"Metadata": [
+      {"type": "episode", "title": "Evening News", "grandparentTitle": "Evening News",
+       "Media": [{"channelIdentifier": "lineup1-chanA", "beginsAt": 1767225600, "endsAt": 1767227400}]}]}})json"};
+    auto guide = client.guide(value, 1767225600, 3600);
+    REQUIRE(guide.size() == 1);
+    CHECK(guide[0].airings.at(0).title == "Evening News");
+    CHECK(guide[0].airings.at(0).episode_title.empty());
+}
+
+TEST_CASE_FIXTURE(Fixture, "guide rejects an empty window")
+{
+    auto value = dvr();
+    CHECK_THROWS_AS(client.guide(value, 0, 0), std::invalid_argument);
+}
+
+TEST_CASE_FIXTURE(Fixture, "tune sends the playback session and reads the live session")
+{
+    auto value = dvr();
+    transport->routes["POST /livetv/dvrs/7/channels/lineup1-chanA/tune"] = {200, kTune};
+    auto session = client.tune(value, "lineup1-chanA", "play-1");
+    CHECK(transport->sent.back().has_header("X-Plex-Session-Identifier: play-1"));
+    CHECK(session.id == "session-1");
+    CHECK(session.playback_session == "play-1");
+    CHECK(session.grab_key == "/media/grabbers/operations/lineup1-chanA-test-client");
+    CHECK(session.key == "/livetv/sessions/session-1");
+    CHECK(session.rating_key == "9001");
+    CHECK(session.video_codec == "mpeg2video");
+    CHECK(session.audio_codec == "ac3");
+
+    CHECK_THROWS_AS(client.tune(value, "lineup1-chanA", ""), std::invalid_argument);
+}
+
+TEST_CASE_FIXTURE(Fixture, "a failed tune throws TuneError with the message of the server")
+{
+    auto value = dvr();
+    transport->routes["POST /livetv/dvrs/7/channels/lineup1-chanA/tune"] = {
+        200, R"json({"MediaContainer": {"size": 0, "message": "Could not tune channel.", "status": -1}})json"};
+    try {
+        client.tune(value, "lineup1-chanA", "play-1");
+        FAIL("expected TuneError");
+    } catch (const plex::TuneError& error) {
+        CHECK(std::string(error.what()) == "Could not tune channel.");
+    }
+}
+
+TEST_CASE_FIXTURE(Fixture, "the stream URL uses the session, the profile and the token")
+{
+    plex::LiveSession session;
+    session.id = "session-1";
+    session.playback_session = "play-1";
+    auto url = client.live_stream_url(session);
+    CHECK(url.rfind("http://192.0.2.10:32400/video/:/transcode/universal/start.m3u8?", 0) == 0);
+    CHECK(url.find("path=%2Flivetv%2Fsessions%2Fsession-1") != std::string::npos);
+    CHECK(url.find("&session=play-1") != std::string::npos);
+    CHECK(url.find("X-Plex-Session-Identifier=play-1") != std::string::npos);
+    CHECK(url.find("X-Plex-Client-Profile-Name=Generic") != std::string::npos);
+    CHECK(url.find("videoCodec%3Dh264%2Chevc%2Cmpeg2video") != std::string::npos);
+    CHECK(url.find("X-Plex-Token=secret-token") != std::string::npos);
+    CHECK(transport->sent.empty());
+}
+
+TEST_CASE_FIXTURE(Fixture, "timeline and stop send the session requests")
+{
+    plex::LiveSession session;
+    session.id = "session-1";
+    session.playback_session = "play-1";
+    session.grab_key = "/media/grabbers/operations/op-1";
+    session.key = "/livetv/sessions/session-1";
+    session.rating_key = "9001";
+
+    transport->routes["POST /:/timeline"] = {200, ""};
+    client.timeline(session, plex::PlayState::Playing, 12000);
+    CHECK(transport->sent.back().url == "http://192.0.2.10:32400/:/timeline?ratingKey=9001"
+                                        "&key=%2Flivetv%2Fsessions%2Fsession-1&state=playing&time=12000");
+    CHECK(transport->sent.back().has_header("X-Plex-Session-Identifier: play-1"));
+
+    // The server ended the transcode already (404), so stop() continues with the grab.
+    transport->routes["DELETE /media/grabbers/operations/op-1"] = {200, ""};
+    client.stop(session);
+    REQUIRE(transport->sent.size() == 3);
+    CHECK(transport->sent[1].url == "http://192.0.2.10:32400/video/:/transcode/universal/stop?session=play-1");
+    CHECK(transport->sent[2].method == "DELETE");
+    CHECK(transport->sent[2].url == "http://192.0.2.10:32400/media/grabbers/operations/op-1");
+}
+
+TEST_CASE_FIXTURE(Fixture, "an error does not show the token of the query")
+{
+    try {
+        client.dvrs();
+        FAIL("expected ApiError");
+    } catch (const ApiError& error) {
+        CHECK(error.status() == 404);
+        CHECK(error.path() == "/livetv/dvrs");
+    }
+}
+
+TEST_CASE("the account makes a PIN, reads the token and lists only servers")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    plex::Account account(client_info(), transport, "https://account.example/");
+    transport->routes["POST /api/v2/pins"] = {
+        201, R"json({"id": 42, "code": "AB12", "expiresAt": "2026-01-01T00:15:00Z", "authToken": null})json"};
+    transport->routes["GET /api/v2/pins/42"] = {200, R"json({"id": 42, "code": "AB12", "authToken": "new-token"})json"};
+
+    auto pin = account.create_pin();
+    CHECK(pin.id == 42);
+    CHECK(pin.code == "AB12");
+    CHECK_FALSE(pin.claimed());
+    CHECK(transport->sent.at(0).url == "https://account.example/api/v2/pins");
+    CHECK_FALSE(transport->sent.at(0).has_header("X-Plex-Token: "));
+
+    pin = account.check_pin(42);
+    CHECK(pin.claimed());
+    CHECK(pin.auth_token == "new-token");
+
+    transport->routes["GET /api/v2/user"] = {401, ""};
+    CHECK_FALSE(account.token_valid("old-token"));
+    transport->routes["GET /api/v2/user"] = {200, "{}"};
+    CHECK(account.token_valid("new-token"));
+    CHECK(transport->sent.back().has_header("X-Plex-Token: new-token"));
+    transport->routes["GET /api/v2/user"] = {503, ""};
+    CHECK_THROWS_AS(account.token_valid("new-token"), ApiError);
+
+    transport->routes["GET /api/v2/resources"] = {200, R"json([
+      {"name": "Test Server", "provides": "server", "clientIdentifier": "machine-1", "productVersion": "1.43.6",
+       "accessToken": "server-token", "owned": true, "connections": [
+         {"uri": "https://relay.example:8443", "address": "198.51.100.1", "port": 8443, "protocol": "https",
+          "local": false, "relay": true},
+         {"uri": "https://203-0-113-5.example.plex.direct:32400", "address": "203.0.113.5", "port": 32400,
+          "protocol": "https", "local": false, "relay": false},
+         {"uri": "https://192-0-2-10.example.plex.direct:32400", "address": "192.0.2.10", "port": 32400,
+          "protocol": "https", "local": true, "relay": false}]},
+      {"name": "Test Player", "provides": "player,pubsub-player", "clientIdentifier": "player-1", "owned": true}])json"};
+    auto servers = account.servers("new-token");
+    REQUIRE(servers.size() == 1);
+    CHECK(servers[0].name == "Test Server");
+    CHECK(servers[0].machine_identifier == "machine-1");
+    CHECK(servers[0].access_token == "server-token");
+    CHECK(servers[0].owned);
+    REQUIRE(servers[0].connections.size() == 3);
+    CHECK(servers[0].connections[0].address == "192.0.2.10");
+    CHECK(servers[0].connections[1].address == "203.0.113.5");
+    CHECK(servers[0].connections[2].relay);
+}
+
+TEST_CASE("new identifiers have the UUID format and are different")
+{
+    auto a = plex::new_identifier();
+    auto b = plex::new_identifier();
+    CHECK(a.size() == 36);
+    CHECK(a[8] == '-');
+    CHECK(a[14] == '4');
+    CHECK(a != b);
+}

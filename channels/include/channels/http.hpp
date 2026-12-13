@@ -7,6 +7,7 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 namespace channels {
 
@@ -25,6 +26,16 @@ public:
     // Sends a request, for example "PUT" or "DELETE". A body that is not empty goes as JSON.
     // Throws TransportError when no response arrives.
     virtual HttpResponse send(const std::string& method, const std::string& url, const std::string& body = "") = 0;
+
+    // Sends a request with more header lines, for example "Accept: application/json". The
+    // default implementation does not send the headers. Throws TransportError when no response
+    // arrives.
+    virtual HttpResponse send_with_headers(const std::string& method, const std::string& url,
+                                           const std::vector<std::string>& headers, const std::string& body = "")
+    {
+        (void)headers;
+        return method == "GET" ? get(url) : send(method, url, body);
+    }
 };
 
 // The request did not get a response, for example because the connection failed.
@@ -41,6 +52,8 @@ public:
     CurlTransport();
     HttpResponse get(const std::string& url) override;
     HttpResponse send(const std::string& method, const std::string& url, const std::string& body = "") override;
+    HttpResponse send_with_headers(const std::string& method, const std::string& url,
+                                   const std::vector<std::string>& headers, const std::string& body = "") override;
 
     long connect_timeout_seconds = 10;
     long timeout_seconds = 60;
