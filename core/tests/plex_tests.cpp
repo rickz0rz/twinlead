@@ -393,7 +393,7 @@ TEST_CASE("the Plex backend shows each channel of the lineup with its airings")
     plex::Backend backend(client);
 
     CHECK(backend.server_type() == "plex");
-    CHECK(backend.channels_dvr() == nullptr);
+    CHECK((backend.channels_dvr() == nullptr));
     CHECK(backend.channel_collections().empty());
 
     auto guide = backend.guide(1767225600, 3 * 60 * 60);
@@ -471,7 +471,7 @@ TEST_CASE("the Channels DVR backend gives the stream URL of the channel number")
     auto client = std::make_shared<channelsdvr::Client>("http://192.0.2.10:8089", transport);
     channelsdvr::Backend backend(client);
     CHECK(backend.server_type() == "channels");
-    CHECK(backend.channels_dvr() == client);
+    CHECK((backend.channels_dvr() == client));
 
     GuideChannelInfo channel;
     channel.number = "4.1";
