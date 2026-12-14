@@ -58,6 +58,9 @@ struct Colors {
     Color primary_button_text{255, 255, 255};
     Color cell_border{0, 0, 0, 0};        // The edge of the guide cells, when border_width > 0.
     Color focus_border{0, 0, 0, 0};       // The edge of the focused cell, with the glossy focus.
+    Color channel_number_text{255, 255, 255};  // The channel numbers in the guide.
+    Color channel_name_text{255, 255, 255};    // The channel names in the guide.
+    Color details_text{255, 255, 255};         // The description in the program details of the guide.
     Color logo_background{118, 94, 166};  // The box behind a channel logo, outside the guide.
     Color menu_focus{0, 0, 0, 0};         // The focused row of menus and lists. Clear: the Borealis color.
     Color menu_focus_text{0, 0, 0, 0};    // The text of the focused row. Clear: the color that the app picks.
@@ -71,6 +74,7 @@ struct Backdrop {
     float glow_x = 0.5f;     // The center of the glow, as a fraction of the width and the height.
     float glow_y = 0.0f;
     float glow_radius = 0.6f;  // As a fraction of the width.
+    float glow_height = 0;     // The vertical radius, as a fraction of the height. 0: a circle.
 };
 
 enum class DetailsPosition { Top, Bottom };
@@ -86,6 +90,7 @@ struct Layout {
     ChannelCellStyle channel_cell = ChannelCellStyle::Logo;
     FocusStyle focus = FocusStyle::Fill;
     bool edge_arrows = true;  // Arrows on airings that continue past the edge of the grid.
+    bool progress_bars = true;  // A line at the bottom of an airing that is on now, for the time that passed.
     // Tabs: a header with the logo, the names of the screens and a clock, above the guide.
     HeaderStyle header = HeaderStyle::None;
     // Corner: the filter name above the channels. Side: the filter name in a vertical tab on the

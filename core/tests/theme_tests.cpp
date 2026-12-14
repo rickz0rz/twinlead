@@ -99,6 +99,10 @@ TEST_CASE("extends starts from the named theme")
     CHECK_THROWS_AS(parse_theme(R"({"extends": "base"})"), ThemeError);
 }
 
+namespace {
+bool gradient_default_is_circle() { return Backdrop{}.glow_height == 0; }
+}  // namespace
+
 TEST_CASE("a backdrop starts from the background color")
 {
     Theme flat = parse_theme(R"({"colors": {"background": "#102030"}})");
@@ -106,7 +110,7 @@ TEST_CASE("a backdrop starts from the background color")
 
     Theme glow = parse_theme(R"({
         "colors": {"background": "#102030"},
-        "backdrop": {"glow": "#FFFFFF40", "glow_y": 0.2, "glow_radius": 1.5}
+        "backdrop": {"glow": "#FFFFFF40", "glow_y": 0.2, "glow_radius": 1.5, "glow_height": 0.5}
     })");
     REQUIRE(glow.backdrop.has_value());
     CHECK((glow.backdrop->top == Color{16, 32, 48, 255}));
@@ -114,6 +118,8 @@ TEST_CASE("a backdrop starts from the background color")
     CHECK((glow.backdrop->glow == Color{255, 255, 255, 64}));
     CHECK(glow.backdrop->glow_y == 0.2f);
     CHECK(glow.backdrop->glow_radius == 1.5f);
+    CHECK(glow.backdrop->glow_height == 0.5f);
+    CHECK(gradient_default_is_circle());
 
     Theme gradient = parse_theme(R"({"backdrop": {"top": "#000000", "bottom": "#0000FF"}})");
     CHECK((gradient.backdrop->bottom == Color{0, 0, 255, 255}));
@@ -131,18 +137,20 @@ TEST_CASE("layout reads the choices")
     CHECK(defaults.layout.channel_cell == ChannelCellStyle::Logo);
     CHECK(defaults.layout.focus == FocusStyle::Fill);
     CHECK(defaults.layout.edge_arrows);
+    CHECK(defaults.layout.progress_bars);
     CHECK(defaults.layout.header == HeaderStyle::None);
     CHECK(defaults.layout.filter == FilterPosition::Corner);
 
     Theme theme = parse_theme(R"({"layout": {
         "details": "bottom", "details_image": false, "channel_cell": "number_name",
-        "focus": "glossy", "edge_arrows": false, "header": "tabs", "filter": "side"
+        "focus": "glossy", "edge_arrows": false, "progress_bars": false, "header": "tabs", "filter": "side"
     }})");
     CHECK(theme.layout.details == DetailsPosition::Bottom);
     CHECK_FALSE(theme.layout.details_image);
     CHECK(theme.layout.channel_cell == ChannelCellStyle::NumberName);
     CHECK(theme.layout.focus == FocusStyle::Glossy);
     CHECK_FALSE(theme.layout.edge_arrows);
+    CHECK_FALSE(theme.layout.progress_bars);
     CHECK(theme.layout.header == HeaderStyle::Tabs);
     CHECK(theme.layout.filter == FilterPosition::Side);
 

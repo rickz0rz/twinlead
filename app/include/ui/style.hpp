@@ -37,6 +37,9 @@ struct Palette {
     NVGcolor primaryButtonText;
     NVGcolor cellBorder;      // The edge of the guide cells.
     NVGcolor focusBorder;     // The edge of the focused cell, with the glossy focus.
+    NVGcolor channelNumberText;
+    NVGcolor channelNameText;
+    NVGcolor detailsText;     // The description in the program details of the guide.
     NVGcolor logoBackground;  // The box behind a channel logo, outside the guide.
     NVGcolor menuFocus;       // The focused row of menus. Clear: the Borealis color.
     NVGcolor menuFocusText;   // The text of the focused row. Clear: the color that the app picks.

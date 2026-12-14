@@ -27,7 +27,10 @@
     "focus_border": "#00000000",
     "logo_background": "#CCCED8",
     "menu_focus": "#00000000",
-    "menu_focus_text": "#00000000"
+    "menu_focus_text": "#00000000",
+    "channel_number_text": "#1C1C22",
+    "channel_name_text": "#1C1C22",
+    "details_text": "#1C1C22"
   },
   "guide": {
     "row_height": 62,

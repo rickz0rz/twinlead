@@ -46,6 +46,9 @@ const ColorField kColorFields[] = {
     {"primary_button_text", &Colors::primary_button_text},
     {"cell_border", &Colors::cell_border},
     {"focus_border", &Colors::focus_border},
+    {"channel_number_text", &Colors::channel_number_text},
+    {"channel_name_text", &Colors::channel_name_text},
+    {"details_text", &Colors::details_text},
     {"logo_background", &Colors::logo_background},
     {"menu_focus", &Colors::menu_focus},
     {"menu_focus_text", &Colors::menu_focus_text},
@@ -159,6 +162,8 @@ Backdrop read_backdrop(const nlohmann::json& json, const std::optional<Backdrop>
             backdrop.glow_y = read_fraction(value, key, 1);
         } else if (key == "glow_radius") {
             backdrop.glow_radius = read_fraction(value, key, 2);
+        } else if (key == "glow_height") {
+            backdrop.glow_height = read_fraction(value, key, 2);
         } else {
             throw ThemeError("unknown backdrop key \"" + key + "\"");
         }
@@ -208,6 +213,8 @@ void read_layout(const nlohmann::json& json, Layout& layout)
                 read_choice<FocusStyle>(value, key, {{"fill", FocusStyle::Fill}, {"glossy", FocusStyle::Glossy}});
         } else if (key == "edge_arrows") {
             layout.edge_arrows = read_bool(value, key);
+        } else if (key == "progress_bars") {
+            layout.progress_bars = read_bool(value, key);
         } else if (key == "header") {
             layout.header =
                 read_choice<HeaderStyle>(value, key, {{"none", HeaderStyle::None}, {"tabs", HeaderStyle::Tabs}});

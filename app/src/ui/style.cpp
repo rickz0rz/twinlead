@@ -150,6 +150,9 @@ Palette toPalette(const th::Theme& theme)
     p.primaryButtonText = toNvg(c.primary_button_text);
     p.cellBorder = toNvg(c.cell_border);
     p.focusBorder = toNvg(c.focus_border);
+    p.channelNumberText = toNvg(c.channel_number_text);
+    p.channelNameText = toNvg(c.channel_name_text);
+    p.detailsText = toNvg(c.details_text);
     p.logoBackground = toNvg(c.logo_background);
     p.menuFocus = toNvg(c.menu_focus);
     p.menuFocusText = toNvg(c.menu_focus_text);
@@ -185,12 +188,18 @@ void drawBackdrop(NVGcontext* vg, float x, float y, float width, float height)
         float cx = x + width * b.glow_x;
         float cy = y + height * b.glow_y;
         float radius = width * b.glow_radius;
+        // With glow_height, scale the circle to an oval.
+        float scaleY = b.glow_height > 0 && radius > 0 ? height * b.glow_height / radius : 1;
         th::Color clear = b.glow;
         clear.a = 0;
+        nvgSave(vg);
+        nvgTranslate(vg, cx, cy);
+        nvgScale(vg, 1, scaleY);
         nvgBeginPath(vg);
-        nvgRect(vg, x, y, width, height);
-        nvgFillPaint(vg, nvgRadialGradient(vg, cx, cy, 0, radius, toNvg(b.glow), toNvg(clear)));
+        nvgRect(vg, x - cx, (y - cy) / scaleY, width, height / scaleY);
+        nvgFillPaint(vg, nvgRadialGradient(vg, 0, 0, 0, radius, toNvg(b.glow), toNvg(clear)));
         nvgFill(vg);
+        nvgRestore(vg);
     }
 }
 
@@ -296,6 +305,7 @@ std::string applyTheme(const std::string& id)
     borealis.addColor("twinlead/recording", p.recording);
     borealis.addColor("twinlead/channel_cell", p.channelCell);
     borealis.addColor("twinlead/logo_background", p.logoBackground);
+    borealis.addColor("twinlead/details_text", p.detailsText);
     // The player panels are dark in each theme.
     borealis.addColor("twinlead/osd_text", osdText());
     borealis.addColor("twinlead/osd_secondary_text", nvgRGB(200, 200, 210));

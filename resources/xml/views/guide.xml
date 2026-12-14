@@ -70,6 +70,7 @@
                 height="auto"
                 marginTop="10"
                 fontSize="18"
+                textColor="@theme/twinlead/details_text"
                 text="" />
 
         </brls:Box>

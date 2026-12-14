@@ -50,6 +50,8 @@ Each color is `#RRGGBB` or `#RRGGBBAA`. The `AA` part is the alpha: `00` is clea
 | `primary_button`, `primary_button_text` | The main button of a dialog. |
 | `cell_border` | The edge of the guide cells. The app draws it only when `border_width` is more than 0. |
 | `focus_border` | The edge of the focused cell, with the `glossy` focus. |
+| `channel_number_text`, `channel_name_text` | The channel numbers and names in the guide. The vertical filter tab uses the number color. |
+| `details_text` | The description in the program details of the guide. |
 | `logo_background` | The box behind a channel logo on the channel screen and in the player. |
 | `menu_focus`, `menu_focus_text` | The focused row of menus and lists, and its text. When they are clear (`#00000000`), the app uses the Borealis color and the color that it picks for the theme. |
 
@@ -79,6 +81,7 @@ Without `backdrop`, the screens use the `background` color. The backdrop values 
 | `glow` | clear | The color at the center of a radial glow. It fades to clear at the edge. |
 | `glow_x`, `glow_y` | 0.5, 0 | The center of the glow, as a fraction of the width and the height. 0 to 1. |
 | `glow_radius` | 0.6 | The radius of the glow, as a fraction of the width. 0 to 2. |
+| `glow_height` | 0 | The vertical radius of the glow, as a fraction of the height. 0 to 2. With 0, the glow is a circle. Otherwise it is an oval. |
 
 Dialogs and menus use the `background` color, because Borealis draws them.
 
@@ -89,8 +92,9 @@ Dialogs and menus use the `background` color, because Borealis draws them.
 | `details` | `"top"` | `"top"` or `"bottom"`: the program details above or below the grid. |
 | `details_image` | `true` | `false` hides the program image in the details. |
 | `channel_cell` | `"logo"` | `"logo"`: the logo or the name, and the number on the right. `"number_name"`: the number on the left and the name on the right. |
-| `focus` | `"fill"` | `"fill"`: the focused color only. `"glossy"`: a light band at the top and the `focus_border` edge. A focused program is also a little larger than its cell, on top of the cells next to it. |
+| `focus` | `"fill"` | `"fill"`: the focused color only. `"glossy"`: a sheen and the `focus_border` edge. The sheen is a light wash on the left, a band at the top, and a brighter oval near the top left. It keeps its size on wide cells. A focused program is also a little larger than its cell, on top of the cells next to it. |
 | `edge_arrows` | `true` | Arrows on airings that start before or end after the time on the screen. |
+| `progress_bars` | `true` | A line at the bottom of each airing that is on now. The line shows how much of the airing has passed. |
 | `header` | `"none"` | `"tabs"`: a header above the guide with the logo, the names of the screens and a clock. The names show the screens that the guide opens with the - and + buttons. They do not take the focus. |
 | `filter` | `"corner"` | `"corner"`: the filter name above the channels. `"side"`: the filter name in a vertical tab on the left of the grid, and the date above the channels. |
 
