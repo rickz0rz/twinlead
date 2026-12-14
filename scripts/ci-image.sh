@@ -18,7 +18,9 @@ tag=$(sha256sum "$folder/Dockerfile" | cut -c1-16)
 image="ghcr.io/${GITHUB_REPOSITORY,,}/$name:$tag"
 
 # A pull request from a fork cannot always sign in. Then the script builds the image.
-echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin > /dev/null 2>&1 || true
+if ! echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin; then
+    echo "::warning::Cannot sign in to ghcr.io."
+fi
 
 if docker pull -q "$image" 2> /dev/null; then
     echo "The image $image is in the registry."
@@ -26,7 +28,7 @@ else
     echo "The image $image is not in the registry. Build it."
     docker build -t "$image" "$folder"
     if [ "${PUSH_IMAGE:-}" = "true" ]; then
-        docker push -q "$image" || echo "::warning::Cannot put the image $image in the registry."
+        docker push "$image" || echo "::warning::Cannot put the image $image in the registry."
     fi
 fi
 docker tag "$image" "$name"
