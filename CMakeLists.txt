@@ -1,4 +1,4 @@
-# Twinlead: an unofficial client for Channels DVR, for the Nintendo Switch, the Steam Deck and Linux.
+# twinlead: an unofficial client for Channels DVR, for the Nintendo Switch, the Steam Deck and Linux.
 #
 # Desktop:  cmake -B build -DPLATFORM_DESKTOP=ON && cmake --build build
 # Switch:   cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch --target twinlead.nro
@@ -153,7 +153,7 @@ add_dependencies(${PROJECT_NAME} ${PROJECT_NAME}.resources)
 
 if (PLATFORM_SWITCH)
     add_custom_target(${PROJECT_NAME}.nro ALL DEPENDS ${PROJECT_NAME} ${PROJECT_ICON}
-        COMMAND ${NX_NACPTOOL_EXE} --create "Twinlead" "${PROJECT_AUTHOR}"
+        COMMAND ${NX_NACPTOOL_EXE} --create "twinlead" "${PROJECT_AUTHOR}"
             "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}" ${PROJECT_NAME}.nacp
         COMMAND ${NX_ELF2NRO_EXE} ${PROJECT_NAME}.elf ${PROJECT_NAME}.nro
             --icon=${PROJECT_ICON} --nacp=${PROJECT_NAME}.nacp --romfsdir=${STAGED_RESOURCES}

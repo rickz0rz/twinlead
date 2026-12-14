@@ -2,18 +2,18 @@
 
 Status: steps 1 and 2 are done. The client is in `core/include/twinlead/plex/client.hpp`. The app uses it through `twinlead::plex::Backend` (`core/include/twinlead/plex/backend.hpp`).
 
-This document describes how Twinlead can show the live TV guide of a Plex Media Server and play its channels. It records the requests and the results of tests on two Plex servers with HDHomeRun tuners. Refer to [server-backends.md](server-backends.md) for the general backend design.
+This document describes how twinlead can show the live TV guide of a Plex Media Server and play its channels. It records the requests and the results of tests on two Plex servers with HDHomeRun tuners. Refer to [server-backends.md](server-backends.md) for the general backend design.
 
 ## Sources
 
 - The official API reference: https://developer.plex.tv/pms/ (version 1.2.5). The page contains the full OpenAPI 3.1 file in its `__redoc_state` script.
 - Tests on Plex Media Server 1.43.6 with Plex Pass, two HDHomeRun devices and the Plex cloud guide.
 
-The developer site says that Plex does not review, approve or endorse community tools. Twinlead must show the same type of notice for Plex as for Fancy Bits.
+The developer site says that Plex does not review, approve or endorse community tools. twinlead must show the same type of notice for Plex as for Fancy Bits.
 
 ## Sign-in
 
-Twinlead uses the PIN sign-in of plex.tv:
+twinlead uses the PIN sign-in of plex.tv:
 
 1. `POST https://plex.tv/api/v2/pins` gives an `id` and a four-character `code`.
 2. The app shows the code and the address `https://plex.tv/link`. The user enters the code there.
@@ -26,7 +26,7 @@ All requests send these headers:
 |---|---|
 | `Accept` | `application/json`. Without it, Plex sends XML. |
 | `X-Plex-Client-Identifier` | A random UUID. The app makes it one time and keeps it. |
-| `X-Plex-Product` | `Twinlead` |
+| `X-Plex-Product` | `twinlead` |
 | `X-Plex-Version`, `X-Plex-Platform`, `X-Plex-Device-Name` | The app version, the platform and a device name. The account shows the device name in its list of authorized devices. |
 | `X-Plex-Token` | The token, after the sign-in. |
 
@@ -75,7 +75,7 @@ These steps play a live channel:
 
 1. **Tune.** `POST /livetv/dvrs/<dvr>/channels/<channel key>/tune` with an `X-Plex-Session-Identifier` header. The value is a new UUID for each time the user watches a channel. The server tunes a tuner and starts a live session. The response gives the session ID (`Media.uuid`), the key of the grab operation, the metadata key and the rating key. When the server cannot tune, the response has status 200, `"status": -1` and a message.
 2. **Stream.** The player opens `GET /video/:/transcode/universal/start.m3u8` with `path=/livetv/sessions/<session ID>`, `session=<the same UUID>` and the client parameters in the query. The response is an HLS playlist.
-3. **Timeline.** While the player plays, the app sends `POST /:/timeline?ratingKey=…&key=…&state=playing&time=…` each 10 seconds, with the same session header. The server dashboard then shows Twinlead as the player.
+3. **Timeline.** While the player plays, the app sends `POST /:/timeline?ratingKey=…&key=…&state=playing&time=…` each 10 seconds, with the same session header. The server dashboard then shows twinlead as the player.
 4. **Stop.** `GET /video/:/transcode/universal/stop?session=<UUID>`, then `DELETE` on the path of the grab operation. The server frees the tuner in less than 5 seconds.
 
 Important details from the tests:

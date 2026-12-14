@@ -154,7 +154,7 @@
     "upcoming_count": "{} scheduled",
     "upcoming_hint": "Select a recording to see its details, cancel it, or skip an airing from a Series Pass.",
     "details": "Details",
-    "not_supported": "Twinlead can't show the recordings of this server yet."
+    "not_supported": "twinlead can't show the recordings of this server yet."
   },
   "server": {
     "title": "Choose a Server",
@@ -181,13 +181,13 @@
   "about": {
     "version": "Version {}",
     "tagline": "An unofficial client for Channels DVR, Jellyfin and Plex",
-    "unofficial": "Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with Twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
+    "unofficial": "twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
     "project": "Source code and issues",
     "server": "Server",
     "no_server": "Not connected to a server.",
     "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json.",
-    "unofficial_plex": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
-    "unofficial_jellyfin": "Twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
+    "unofficial_plex": "twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
+    "unofficial_jellyfin": "twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
   },
   "theme": {
     "title": "Theme",
@@ -215,7 +215,7 @@
     "connecting": "Connecting to {}...",
     "connect_error": "Couldn't reach {}.",
     "no_dvr": "{} has no Live TV & DVR tuner.",
-    "notice": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
+    "notice": "twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
   },
   "jellyfin": {
     "title": "Jellyfin",
@@ -240,6 +240,6 @@
     "sign_in_error": "Couldn't sign in to Jellyfin.",
     "checking": "Checking Live TV...",
     "no_live_tv": "Live TV isn't set up on this server, or your user can't use it. An administrator can turn it on in the Jellyfin dashboard.",
-    "notice": "Twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
+    "notice": "twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
   }
 }

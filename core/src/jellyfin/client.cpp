@@ -109,7 +109,7 @@ int64_t days_from_civil(int64_t year, unsigned month, unsigned day)
 json device_profile()
 {
     return {
-        {"Name", "Twinlead"},
+        {"Name", "twinlead"},
         {"MaxStreamingBitrate", 120000000},
         {"DirectPlayProfiles",
          json::array({{{"Container", "ts,mpegts,m2ts,mp4,mkv"},

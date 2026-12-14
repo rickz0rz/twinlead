@@ -24,7 +24,7 @@ struct ClientInfo {
     // A random value that stays the same for one installation. Use new_identifier() one time
     // and keep the value in the configuration.
     std::string identifier;
-    std::string product = "Twinlead";
+    std::string product = "twinlead";
     std::string version;
     std::string platform;     // For example "Nintendo Switch".
     std::string device_name;  // The name that the user sees in the list of devices of the account.

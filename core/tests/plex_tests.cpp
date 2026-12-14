@@ -127,7 +127,7 @@ TEST_CASE_FIXTURE(Fixture, "requests send JSON, client and token headers")
     CHECK(sent.url == "http://192.0.2.10:32400/");
     CHECK(sent.has_header("Accept: application/json"));
     CHECK(sent.has_header("X-Plex-Client-Identifier: test-client"));
-    CHECK(sent.has_header("X-Plex-Product: Twinlead"));
+    CHECK(sent.has_header("X-Plex-Product: twinlead"));
     CHECK(sent.has_header("X-Plex-Token: secret-token"));
 }
 

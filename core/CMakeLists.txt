@@ -1,4 +1,4 @@
-# The core library of Twinlead: the shared HTTP layer, the models and the theme files. It also has
+# The core library of twinlead: the shared HTTP layer, the models and the theme files. It also has
 # the clients for Channels DVR, Jellyfin, Plex and the ATSC guide data of HDHomeRun tuners. It does
 # not use Borealis, so it can build and test alone:
 #   cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON

@@ -2,14 +2,14 @@
 
 Status: steps 1 and 2 are implemented.
 
-This document describes how Twinlead uses the Live TV API of a Jellyfin server. [server-backends.md](server-backends.md) describes the backend interface. The results come from a test with Jellyfin 12.4.0 on 2026-12-13. The server had two HDHomeRun devices and an XMLTV guide.
+This document describes how twinlead uses the Live TV API of a Jellyfin server. [server-backends.md](server-backends.md) describes the backend interface. The results come from a test with Jellyfin 12.4.0 on 2026-12-13. The server had two HDHomeRun devices and an XMLTV guide.
 
 ## Identification
 
 Each request has an `Authorization` header:
 
 ```
-Authorization: MediaBrowser Client="Twinlead", Device="Nintendo Switch", DeviceId="<id>", Version="0.3.0", Token="<token>"
+Authorization: MediaBrowser Client="twinlead", Device="Nintendo Switch", DeviceId="<id>", Version="0.3.0", Token="<token>"
 ```
 
 The `Token` part is only in requests after the sign-in. `DeviceId` is a random value that the app makes one time and keeps in the config file as `jellyfin_device_id`. The server shows the device in its list of devices. To remove the access, remove the device in the dashboard of the server.

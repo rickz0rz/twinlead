@@ -4,7 +4,7 @@ Status: partly implemented. `Backend` exists with the guide and live TV, for Cha
 
 ## Goal
 
-Twinlead connects only to Channels DVR. This design lets the app also connect to Jellyfin, Emby and Plex. It also prepares for a source without a DVR server, such as an HDHomeRun tuner (see [hdhomerun-source.md](hdhomerun-source.md)).
+twinlead connects only to Channels DVR. This design lets the app also connect to Jellyfin, Emby and Plex. It also prepares for a source without a DVR server, such as an HDHomeRun tuner (see [hdhomerun-source.md](hdhomerun-source.md)).
 
 The first step changes no behavior. It puts Channels DVR behind an interface. Each new server type is a separate step after that.
 
@@ -107,7 +107,7 @@ Many messages name "Channels DVR Server", for example "Couldn't reach Channels D
 
 ## Open questions
 
-- **Plex terms:** do the Plex terms permit a third-party client? Plex must not be shown as the maker or supporter of Twinlead, for the same reason as Fancy Bits.
+- **Plex terms:** do the Plex terms permit a third-party client? Plex must not be shown as the maker or supporter of twinlead, for the same reason as Fancy Bits.
 - **Plex guide:** answered. The server sends the guide of its cloud guide service to the client. Refer to [plex-backend.md](plex-backend.md).
 - **Plex playback:** answered. A live channel needs a tune request, and the player sends a timeline request each 10 seconds. Refer to [plex-backend.md](plex-backend.md).
 - **Jellyfin images:** Jellyfin gives image tags, not URLs. The image cache must make the URL from the item identifier and the tag. The cache key must include the server.

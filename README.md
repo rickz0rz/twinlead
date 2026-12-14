@@ -1,19 +1,21 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="branding/twinlead-logo-color-on-dark.svg">
-    <img src="branding/twinlead-logo-color-on-light.svg" alt="Twinlead" width="320">
+    <img src="branding/twinlead-logo-color-on-light.svg" alt="twinlead" width="320">
   </picture>
 </p>
 
-# Twinlead
+# twinlead
 
-Twinlead is an unofficial client for Channels DVR. It can also show the live TV of a Jellyfin server or a Plex Media Server. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
+twinlead is an unofficial client for Channels DVR. It can also show the live TV of a Jellyfin server or a Plex Media Server. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
 
-Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Report problems with Twinlead in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.
+The name of the app is "twinlead", with a lowercase "t". Use this spelling in all text, also at the start of a sentence and in a title.
 
-Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.
+twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Report problems with twinlead in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.
 
-Twinlead is not made by the Jellyfin project, and Jellyfin does not support it.
+twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.
+
+twinlead is not made by the Jellyfin project, and Jellyfin does not support it.
 
 The name comes from twin-lead cable, the flat two-wire cable that connected TV antennas to TV sets.
 
@@ -32,7 +34,7 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
 | `packaging/linux/` | The build container, the AppImage script and the desktop entry of the Linux build. |
 | `scripts/` | Scripts for the build: the fonts and the patched FFmpeg. |
-| `branding/` | The Twinlead logo and icon, as SVG files. The icons and the logos in `resources/` are made from them. |
+| `branding/` | The twinlead logo and icon, as SVG files. The icons and the logos in `resources/` are made from them. |
 | `tests/fixtures/` | JSON responses from a real server, for the tests. |
 | `library/borealis/` | Borealis, as a git submodule. |
 | `docs/channels-dvr-api.md` | The endpoints of the Channels DVR API. |
@@ -44,7 +46,7 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 2. Extract the zip at the root of the SD card. The NRO goes to `/switch/twinlead/twinlead.nro`.
 3. Start the app from the homebrew menu.
 
-Before version 0.3.0, the app had the name "channels-switch". If you have the old version, delete the `/switch/channels-switch` folder. At its first start, Twinlead moves the settings from `/config/channels-switch/config.json` to `/config/twinlead/config.json`.
+Before version 0.3.0, the app had the name "channels-switch". If you have the old version, delete the `/switch/channels-switch` folder. At its first start, twinlead moves the settings from `/config/channels-switch/config.json` to `/config/twinlead/config.json`.
 
 Start the homebrew menu from a game (hold R while the game starts), not from the album. In applet mode, the app has less memory and fewer network connections.
 
@@ -200,9 +202,9 @@ The app saves the server in a JSON file:
 }
 ```
 
-For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the Twinlead device.
+For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the twinlead device.
 
-For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the Twinlead device.
+For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the twinlead device.
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 

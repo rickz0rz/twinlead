@@ -4,7 +4,7 @@ Status: proposal. The PSIP parser (`core/include/twinlead/hdhomerun/psip.hpp`) i
 
 ## Goal
 
-Some users have an HDHomeRun tuner but no DVR server. This design lets Twinlead use the tuner directly, for live TV with a guide. There are no recordings, because there is no DVR.
+Some users have an HDHomeRun tuner but no DVR server. This design lets twinlead use the tuner directly, for live TV with a guide. There are no recordings, because there is no DVR.
 
 ## The tuner API
 
@@ -20,7 +20,7 @@ The app finds tuners with a UDP broadcast on port 65001, or the user types the a
 
 Live TV needs only `lineup.json` and the stream URL. mpv plays the stream as it plays a Channels DVR stream. The FFmpeg patch for the captions also applies.
 
-A channel with `DRM` set (most ATSC 3.0 channels that use A3SA encryption) cannot play in Twinlead. The guide must hide these channels, or show them as not available.
+A channel with `DRM` set (most ATSC 3.0 channels that use A3SA encryption) cannot play in twinlead. The guide must hide these channels, or show them as not available.
 
 ## Guide data
 
@@ -116,7 +116,7 @@ When more than one source is available, the app uses this order: Schedules Direc
 
 ## ATSC 3.0
 
-ATSC 3.0 has a different guide: the ESG, in the ROUTE or MMT transport. Twinlead cannot play most ATSC 3.0 channels anyway, because of the DRM. ATSC 3.0 guide data is not part of this design.
+ATSC 3.0 has a different guide: the ESG, in the ROUTE or MMT transport. twinlead cannot play most ATSC 3.0 channels anyway, because of the DRM. ATSC 3.0 guide data is not part of this design.
 
 ## Cache
 

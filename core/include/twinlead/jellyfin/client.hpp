@@ -21,7 +21,7 @@ namespace twinlead::jellyfin {
 
 // The values of the Authorization header that identify the client to the server.
 struct ClientInfo {
-    std::string client = "Twinlead";
+    std::string client = "twinlead";
     // The name that the server shows in its list of devices, for example "Nintendo Switch".
     std::string device;
     // A random value that stays the same for one installation.

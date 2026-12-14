@@ -1,4 +1,4 @@
-// Twinlead: an unofficial client for Channels DVR.
+// twinlead: an unofficial client for Channels DVR.
 //
 // Arguments:
 //   -s <url>  The server URL, for example http://192.0.2.10:8089. Without it, the app uses the

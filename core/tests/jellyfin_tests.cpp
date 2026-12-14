@@ -138,7 +138,7 @@ TEST_CASE("the client identifies itself, and sends the token only after the sign
     CHECK(info.is_jellyfin());
     CHECK(transport->sent.back().url == "http://192.0.2.10:8096/System/Info/Public");
     auto header = transport->sent.back().header("Authorization");
-    CHECK(header == R"(MediaBrowser Client="Twinlead", Device="Test Device", DeviceId="test-device", Version="1.0.0")");
+    CHECK(header == R"(MediaBrowser Client="twinlead", Device="Test Device", DeviceId="test-device", Version="1.0.0")");
 
     jellyfin::Client signedIn("http://192.0.2.10:8096", client_info(), "secret-token", "user-1", transport);
     signedIn.public_info();
