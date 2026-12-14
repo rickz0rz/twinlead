@@ -1,0 +1,42 @@
+// The Backend for a Jellyfin server with Live TV. It sends the requests of
+// twinlead::jellyfin::Client.
+//
+// GuideChannelInfo::id is the item identifier of the channel, and open_channel() opens the
+// channel on a tuner of the server.
+
+#pragma once
+
+#include <chrono>
+#include <memory>
+#include <mutex>
+
+#include "twinlead/backend.hpp"
+#include "twinlead/jellyfin/client.hpp"
+
+namespace twinlead::jellyfin {
+
+class Backend : public twinlead::Backend {
+public:
+    explicit Backend(std::shared_ptr<Client> client);
+
+    std::string server_type() const override { return "jellyfin"; }
+
+    // The guide has each channel of the user, also a channel with no airing in the window.
+    std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
+
+    // Opens the channel. The stream keeps the tuner until LiveStream::stop(). Throws TuneError
+    // when no tuner is free.
+    std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
+
+private:
+    // The backend keeps the channels for some minutes, because the guide asks for them each time
+    // it gets more hours.
+    std::vector<GuideChannelInfo> channels() const;
+
+    std::shared_ptr<Client> client_;
+    mutable std::mutex mutex_;
+    mutable std::vector<GuideChannelInfo> channels_;
+    mutable std::chrono::steady_clock::time_point channels_time_;
+};
+
+}  // namespace twinlead::jellyfin

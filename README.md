@@ -2,11 +2,13 @@
 
 # Twinlead
 
-Twinlead is an unofficial client for Channels DVR. It can also show the live TV of a Plex Media Server. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
+Twinlead is an unofficial client for Channels DVR. It can also show the live TV of a Jellyfin server or a Plex Media Server. It runs on the Nintendo Switch, the Steam Deck and Linux. The UI uses [Borealis](https://github.com/xfangfang/borealis), the same UI library as Switchfin. The app also builds for macOS, so you can test it without a Switch.
 
 Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Report problems with Twinlead in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.
 
 Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.
+
+Twinlead is not made by the Jellyfin project, and Jellyfin does not support it.
 
 The name comes from twin-lead cable, the flat two-wire cable that connected TV antennas to TV sets.
 
@@ -19,7 +21,7 @@ The app shows the guide of a Channels DVR server. Select a channel to watch it. 
 | Folder | Contents |
 |---|---|
 | `app/` | The app: views, activities, the player and the configuration. |
-| `core/` | The core library: the HTTP layer, the models, and the clients for Channels DVR and Plex and the ATSC guide parser. It does not use Borealis. |
+| `core/` | The core library: the HTTP layer, the models, and the clients for Channels DVR, Jellyfin and Plex, and the ATSC guide parser. It does not use Borealis. |
 | `resources/` | XML layouts and text for the app. The build adds the Borealis resources that the app needs. |
 | `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
@@ -167,6 +169,8 @@ At the first start, the app shows the "Choose a Server" screen. Select the type 
 
 For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
+For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
+
 For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
 
 The app saves the server only when the server answers. To change the server later, press + in the guide and select "Change Server".
@@ -193,7 +197,9 @@ The app saves the server in a JSON file:
 
 For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the Twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `plex_client_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
+For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the Twinlead device.
+
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
 The theme is `purple` (the default), `dark`, `light` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 

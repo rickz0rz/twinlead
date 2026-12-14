@@ -1,6 +1,6 @@
 # The core library of Twinlead: the shared HTTP layer and models, and the clients for Channels DVR,
-# Plex and the ATSC guide data of HDHomeRun tuners. It does not use Borealis, so it can build and
-# test alone:
+# Jellyfin, Plex and the ATSC guide data of HDHomeRun tuners. It does not use Borealis, so it can
+# build and test alone:
 #   cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
 #   cmake --build build-tests && ctest --test-dir build-tests
 
@@ -25,6 +25,9 @@ add_library(twinlead_core STATIC
     src/channelsdvr/discovery.cpp
     src/channelsdvr/parse.cpp
     src/hdhomerun/psip.cpp
+    src/jellyfin/backend.cpp
+    src/jellyfin/client.cpp
+    src/jellyfin/discovery.cpp
     src/plex/backend.cpp
     src/plex/client.cpp
 )
@@ -42,7 +45,7 @@ if (TWINLEAD_BUILD_TESTS)
     FetchContent_MakeAvailable(doctest)
 
     add_executable(twinlead_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
-        tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp)
+        tests/jellyfin_tests.cpp tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp)
     target_link_libraries(twinlead_tests PRIVATE twinlead_core doctest::doctest_with_main)
     target_include_directories(twinlead_tests PRIVATE ${TWINLEAD_JSON_INCLUDE})
     target_compile_definitions(twinlead_tests PRIVATE

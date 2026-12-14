@@ -1,0 +1,481 @@
+#include "twinlead/jellyfin/client.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <ctime>
+#include <exception>
+#include <optional>
+
+#include <nlohmann/json.hpp>
+
+namespace twinlead::jellyfin {
+namespace {
+
+using nlohmann::json;
+
+// Jellyfin counts time in ticks of 100 nanoseconds.
+constexpr int64_t kTicksPerMillisecond = 10000;
+// A season number of this value or more is a year, for example season 2026, episode 1213.
+constexpr int64_t kFirstYearSeason = 1900;
+
+std::string text(const json& object, const char* key)
+{
+    auto item = object.find(key);
+    if (item == object.end() || !item->is_string()) {
+        return {};
+    }
+    return item->get<std::string>();
+}
+
+std::optional<int64_t> number(const json& object, const char* key)
+{
+    auto item = object.find(key);
+    if (item == object.end() || !item->is_number()) {
+        return std::nullopt;
+    }
+    return item->get<int64_t>();
+}
+
+bool flag(const json& object, const char* key)
+{
+    auto item = object.find(key);
+    return item != object.end() && item->is_boolean() && item->get<bool>();
+}
+
+const json& member(const json& object, const char* key)
+{
+    static const json empty = json::object();
+    auto item = object.find(key);
+    return item != object.end() && item->is_object() ? *item : empty;
+}
+
+const json& list(const json& object, const char* key)
+{
+    static const json empty = json::array();
+    auto item = object.find(key);
+    return item != object.end() && item->is_array() ? *item : empty;
+}
+
+json parse_body(const std::string& body, const std::string& path)
+{
+    try {
+        return json::parse(body);
+    } catch (const json::exception& error) {
+        throw std::runtime_error("The response for " + path + " is not JSON: " + error.what());
+    }
+}
+
+// Encodes a query value. Only the unreserved characters of RFC 3986 stay unchanged.
+std::string encode(const std::string& value)
+{
+    static const char* hex = "0123456789ABCDEF";
+    std::string out;
+    for (unsigned char c : value) {
+        if (std::isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~') {
+            out += (char)c;
+        } else {
+            out += '%';
+            out += hex[c >> 4];
+            out += hex[c & 15];
+        }
+    }
+    return out;
+}
+
+// A value for the Authorization header. A quote or a comma would end the value too early.
+std::string header_value(std::string value)
+{
+    value.erase(std::remove_if(value.begin(), value.end(), [](char c) { return c == '"' || c == ','; }), value.end());
+    return value;
+}
+
+// Removes the query, so that an error never shows a secret that is in the query.
+std::string path_only(const std::string& path_and_query) { return path_and_query.substr(0, path_and_query.find('?')); }
+
+// The days from 1970-01-01 to a date of the Gregorian calendar.
+int64_t days_from_civil(int64_t year, unsigned month, unsigned day)
+{
+    year -= month <= 2;
+    const int64_t era = (year >= 0 ? year : year - 399) / 400;
+    const unsigned yoe = (unsigned)(year - era * 400);
+    const unsigned doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+    const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    return era * 146097 + (int64_t)doe - 719468;
+}
+
+// The profile allows the codecs of broadcast TV and of most IPTV sources. mpv plays them all, so
+// the server never needs to convert the stream.
+json device_profile()
+{
+    return {
+        {"Name", "Twinlead"},
+        {"MaxStreamingBitrate", 120000000},
+        {"DirectPlayProfiles",
+         json::array({{{"Container", "ts,mpegts,m2ts,mp4,mkv"},
+                       {"Type", "Video"},
+                       {"VideoCodec", "mpeg2video,h264,hevc"},
+                       {"AudioCodec", "ac3,eac3,aac,mp2,mp3"}}})},
+        {"TranscodingProfiles", json::array()},
+        {"SubtitleProfiles", json::array({{{"Format", "eia_608"}, {"Method", "Embed"}}})},
+    };
+}
+
+Session read_session(const json& body)
+{
+    Session session;
+    session.token = text(body, "AccessToken");
+    session.user_id = text(member(body, "User"), "Id");
+    session.user_name = text(member(body, "User"), "Name");
+    if (session.token.empty() || session.user_id.empty()) {
+        throw std::runtime_error("The sign-in response has no token or no user");
+    }
+    return session;
+}
+
+void add_once(std::vector<std::string>& values, const std::string& value)
+{
+    if (std::find(values.begin(), values.end(), value) == values.end()) {
+        values.push_back(value);
+    }
+}
+
+}  // namespace
+
+int64_t parse_utc_time(const std::string& text)
+{
+    int year = 0, month = 0, day = 0, hour = 0, minute = 0, second = 0;
+    if (std::sscanf(text.c_str(), "%4d-%2d-%2dT%2d:%2d:%2d", &year, &month, &day, &hour, &minute, &second) != 6) {
+        return 0;
+    }
+    if (month < 1 || month > 12 || day < 1 || day > 31) {
+        return 0;
+    }
+    return days_from_civil(year, (unsigned)month, (unsigned)day) * 86400 + hour * 3600 + minute * 60 + second;
+}
+
+Client::Client(std::string base_url, ClientInfo client, std::string token, std::string user_id,
+               std::shared_ptr<HttpTransport> transport)
+    : base_url_(std::move(base_url))
+    , client_(std::move(client))
+    , token_(std::move(token))
+    , user_id_(std::move(user_id))
+    , transport_(std::move(transport))
+{
+    while (!base_url_.empty() && base_url_.back() == '/') {
+        base_url_.pop_back();
+    }
+}
+
+std::string Client::authorization() const
+{
+    std::string value = "MediaBrowser Client=\"" + header_value(client_.client) + "\", Device=\"" +
+                        header_value(client_.device) + "\", DeviceId=\"" + header_value(client_.device_id) +
+                        "\", Version=\"" + header_value(client_.version) + "\"";
+    if (!token_.empty()) {
+        value += ", Token=\"" + token_ + "\"";
+    }
+    return "Authorization: " + value;
+}
+
+std::string Client::request(const std::string& method, const std::string& path_and_query, const std::string& body) const
+{
+    std::vector<std::string> headers = {authorization(), "Accept: application/json"};
+    auto response = transport_->send_with_headers(method, base_url_ + path_and_query, headers, body);
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, path_only(path_and_query), response.body.substr(0, 300));
+    }
+    return std::move(response.body);
+}
+
+ServerInfo Client::public_info() const
+{
+    auto body = parse_body(request("GET", "/System/Info/Public"), "/System/Info/Public");
+    ServerInfo info;
+    info.id = text(body, "Id");
+    info.name = text(body, "ServerName");
+    info.version = text(body, "Version");
+    info.product = text(body, "ProductName");
+    return info;
+}
+
+bool Client::quick_connect_enabled() const
+{
+    auto body = parse_body(request("GET", "/QuickConnect/Enabled"), "/QuickConnect/Enabled");
+    return body.is_boolean() && body.get<bool>();
+}
+
+QuickConnect Client::initiate_quick_connect() const
+{
+    auto body = parse_body(request("POST", "/QuickConnect/Initiate"), "/QuickConnect/Initiate");
+    QuickConnect result;
+    result.code = text(body, "Code");
+    result.secret = text(body, "Secret");
+    if (result.code.empty() || result.secret.empty()) {
+        throw std::runtime_error("The Quick Connect response has no code");
+    }
+    return result;
+}
+
+bool Client::quick_connect_ready(const std::string& secret) const
+{
+    auto body = parse_body(request("GET", "/QuickConnect/Connect?secret=" + encode(secret)), "/QuickConnect/Connect");
+    return flag(body, "Authenticated");
+}
+
+Session Client::authenticate_quick_connect(const std::string& secret) const
+{
+    json payload = {{"Secret", secret}};
+    return read_session(parse_body(request("POST", "/Users/AuthenticateWithQuickConnect", payload.dump()),
+                                   "/Users/AuthenticateWithQuickConnect"));
+}
+
+Session Client::authenticate(const std::string& user_name, const std::string& password) const
+{
+    json payload = {{"Username", user_name}, {"Pw", password}};
+    return read_session(
+        parse_body(request("POST", "/Users/AuthenticateByName", payload.dump()), "/Users/AuthenticateByName"));
+}
+
+bool Client::live_tv_enabled() const
+{
+    auto body = parse_body(request("GET", "/LiveTv/Info"), "/LiveTv/Info");
+    if (!flag(body, "IsEnabled")) {
+        return false;
+    }
+    const auto& users = list(body, "EnabledUsers");
+    return users.empty() || std::any_of(users.begin(), users.end(), [this](const json& user) {
+               return user.is_string() && user.get<std::string>() == user_id_;
+           });
+}
+
+std::vector<GuideChannelInfo> Client::channels() const
+{
+    auto path = "/LiveTv/Channels?UserId=" + encode(user_id_) + "&EnableUserData=true&EnableImageTypes=Primary";
+    auto body = parse_body(request("GET", path), "/LiveTv/Channels");
+    std::vector<GuideChannelInfo> result;
+    for (const auto& item : list(body, "Items")) {
+        GuideChannelInfo channel;
+        channel.id = text(item, "Id");
+        if (channel.id.empty()) {
+            continue;
+        }
+        channel.device_id = "jellyfin";
+        channel.number = text(item, "ChannelNumber");
+        if (channel.number.empty()) {
+            channel.number = text(item, "Number");
+        }
+        channel.name = text(item, "Name");
+        channel.call_sign = channel.name;
+        auto tag = text(member(item, "ImageTags"), "Primary");
+        if (!tag.empty()) {
+            channel.image = base_url_ + "/Items/" + encode(channel.id) + "/Images/Primary?tag=" + encode(tag);
+        }
+        channel.favorite = flag(member(item, "UserData"), "IsFavorite");
+        result.push_back(std::move(channel));
+    }
+    return result;
+}
+
+std::map<std::string, std::vector<Airing>> Client::programs(int64_t start_unix_seconds, int duration_seconds,
+                                                            const std::map<std::string, std::string>& numbers) const
+{
+    auto iso = [](int64_t unix_seconds) {
+        time_t value = (time_t)unix_seconds;
+        std::tm parts{};
+#ifdef _WIN32
+        gmtime_s(&parts, &value);
+#else
+        gmtime_r(&value, &parts);
+#endif
+        char buffer[32];
+        std::strftime(buffer, sizeof(buffer), "%Y-%m-%dT%H:%M:%SZ", &parts);
+        return std::string(buffer);
+    };
+    json payload = {
+        {"UserId", user_id_},
+        {"MinEndDate", iso(start_unix_seconds)},
+        {"MaxStartDate", iso(start_unix_seconds + duration_seconds)},
+        {"Fields", json::array({"Overview", "Genres"})},
+        {"EnableImages", true},
+        {"ImageTypeLimit", 1},
+        {"EnableImageTypes", json::array({"Primary"})},
+        {"EnableUserData", false},
+        {"SortBy", json::array({"StartDate"})},
+    };
+    auto body = parse_body(request("POST", "/LiveTv/Programs", payload.dump()), "/LiveTv/Programs");
+
+    std::map<std::string, std::vector<Airing>> result;
+    for (const auto& item : list(body, "Items")) {
+        auto channel_id = text(item, "ChannelId");
+        Airing airing;
+        airing.source = "jellyfin";
+        auto channel_number = numbers.find(channel_id);
+        if (channel_number != numbers.end()) {
+            airing.channel = channel_number->second;
+        }
+        airing.time = parse_utc_time(text(item, "StartDate"));
+        auto end = parse_utc_time(text(item, "EndDate"));
+        if (airing.time == 0 || end <= airing.time) {
+            continue;
+        }
+        airing.duration = (int)(end - airing.time);
+        airing.title = text(item, "Name");
+        airing.episode_title = text(item, "EpisodeTitle");
+        // News and paid programs often have the name of the show as the episode title.
+        if (airing.episode_title == airing.title) {
+            airing.episode_title.clear();
+        }
+        airing.summary = text(item, "Overview");
+        airing.program_id = text(item, "Id");
+        airing.content_rating = text(item, "OfficialRating");
+        auto tag = text(member(item, "ImageTags"), "Primary");
+        if (!tag.empty() && !airing.program_id.empty()) {
+            airing.image = base_url_ + "/Items/" + encode(airing.program_id) + "/Images/Primary?tag=" + encode(tag);
+        }
+
+        auto season = number(item, "ParentIndexNumber");
+        auto episode = number(item, "IndexNumber");
+        if (season && *season > 0 && *season < kFirstYearSeason) {
+            airing.season_number = (int)*season;
+            if (episode && *episode > 0) {
+                airing.episode_number = (int)*episode;
+            }
+        }
+
+        if (flag(item, "IsMovie")) {
+            airing.categories.push_back("Movie");
+            airing.movie_id = airing.program_id;
+            if (auto year = number(item, "ProductionYear")) {
+                airing.release_year = (int)*year;
+            }
+        }
+        if (flag(item, "IsSeries")) {
+            airing.categories.push_back("Series");
+        }
+        if (flag(item, "IsSports")) {
+            airing.categories.push_back("Sports event");
+        }
+        for (const auto& genre : list(item, "Genres")) {
+            if (genre.is_string() && !genre.get<std::string>().empty()) {
+                add_once(airing.genres, genre.get<std::string>());
+            }
+        }
+        // The guide filters look for these genres, as in the guide data of Channels DVR.
+        if (flag(item, "IsNews")) {
+            add_once(airing.genres, "News");
+        }
+        if (flag(item, "IsKids")) {
+            add_once(airing.genres, "Children");
+        }
+        if (flag(item, "IsLive")) {
+            airing.tags.push_back("Live");
+        }
+        if (flag(item, "IsPremiere")) {
+            airing.tags.push_back("New");
+        }
+        result[channel_id].push_back(std::move(airing));
+    }
+    return result;
+}
+
+LiveSession Client::open(const std::string& channel_id) const
+{
+    json payload = {
+        {"UserId", user_id_},
+        {"AutoOpenLiveStream", true},
+        {"EnableDirectPlay", true},
+        {"EnableDirectStream", true},
+        {"EnableTranscoding", false},
+        {"DeviceProfile", device_profile()},
+    };
+    std::string path = "/Items/" + escape_segment(channel_id) + "/PlaybackInfo";
+    auto body = parse_body(request("POST", path, payload.dump()), path);
+    auto error = text(body, "ErrorCode");
+    const auto& sources = list(body, "MediaSources");
+    if (!error.empty() || sources.empty()) {
+        throw TuneError("The server cannot open the channel" + (error.empty() ? std::string() : ": " + error));
+    }
+    const auto& source = sources.front();
+    LiveSession session;
+    session.item_id = channel_id;
+    session.media_source_id = text(source, "Id");
+    session.live_stream_id = text(source, "LiveStreamId");
+    session.play_session_id = text(body, "PlaySessionId");
+    for (const auto& stream : list(source, "MediaStreams")) {
+        auto type = text(stream, "Type");
+        if (type == "Video" && session.video_codec.empty()) {
+            session.video_codec = text(stream, "Codec");
+        } else if (type == "Audio" && session.audio_codec.empty()) {
+            session.audio_codec = text(stream, "Codec");
+        }
+    }
+    if (session.media_source_id.empty()) {
+        throw TuneError("The server sent no media source for the channel");
+    }
+    return session;
+}
+
+StreamRequest Client::live_stream(const LiveSession& session) const
+{
+    StreamRequest stream;
+    stream.url = base_url_ + "/Videos/" + escape_segment(session.item_id) +
+                 "/stream?static=true&container=ts&mediaSourceId=" + encode(session.media_source_id);
+    if (!session.live_stream_id.empty()) {
+        stream.url += "&liveStreamId=" + encode(session.live_stream_id);
+    }
+    if (!session.play_session_id.empty()) {
+        stream.url += "&playSessionId=" + encode(session.play_session_id);
+    }
+    stream.headers.push_back(authorization());
+    return stream;
+}
+
+void Client::report(const LiveSession& session, PlayState state, int64_t position_ms) const
+{
+    json payload = {
+        {"ItemId", session.item_id},
+        {"MediaSourceId", session.media_source_id},
+        {"PlaySessionId", session.play_session_id},
+        {"PlayMethod", "DirectStream"},
+        {"CanSeek", false},
+        {"IsPaused", state == PlayState::Paused},
+        {"PositionTicks", position_ms * kTicksPerMillisecond},
+    };
+    if (!session.live_stream_id.empty()) {
+        payload["LiveStreamId"] = session.live_stream_id;
+    }
+    if (state == PlayState::Started) {
+        request("POST", "/Sessions/Playing", payload.dump());
+        return;
+    }
+    payload["EventName"] = state == PlayState::Paused ? "Pause" : "TimeUpdate";
+    request("POST", "/Sessions/Playing/Progress", payload.dump());
+}
+
+void Client::close(const LiveSession& session) const
+{
+    json payload = {
+        {"ItemId", session.item_id},
+        {"MediaSourceId", session.media_source_id},
+        {"PlaySessionId", session.play_session_id},
+    };
+    if (!session.live_stream_id.empty()) {
+        payload["LiveStreamId"] = session.live_stream_id;
+    }
+    // The second request closes the stream also when the first one fails.
+    std::exception_ptr first;
+    try {
+        request("POST", "/Sessions/Playing/Stopped", payload.dump());
+    } catch (...) {
+        first = std::current_exception();
+    }
+    if (!session.live_stream_id.empty()) {
+        request("POST", "/LiveStreams/Close?liveStreamId=" + encode(session.live_stream_id));
+    }
+    if (first) {
+        std::rethrow_exception(first);
+    }
+}
+
+}  // namespace twinlead::jellyfin

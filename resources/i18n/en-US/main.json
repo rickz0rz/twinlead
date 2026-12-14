@@ -157,6 +157,8 @@
     "channels": "Channels DVR Server",
     "channels_detail": "Find a server on your network",
     "channels_intro": "Pick a server on your network or enter its address.",
+    "jellyfin": "Jellyfin",
+    "jellyfin_detail": "Sign in with Quick Connect",
     "plex": "Plex Media Server",
     "plex_detail": "Sign in with your Plex account",
     "searching": "Looking for servers...",
@@ -173,13 +175,14 @@
   },
   "about": {
     "version": "Version {}",
-    "tagline": "An unofficial client for Channels DVR and Plex",
+    "tagline": "An unofficial client for Channels DVR, Jellyfin and Plex",
     "unofficial": "Twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with Twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
     "project": "Source code and issues",
     "server": "Server",
     "no_server": "Not connected to a server.",
     "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json.",
-    "unofficial_plex": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
+    "unofficial_plex": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
+    "unofficial_jellyfin": "Twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
   },
   "theme": {
     "title": "Theme",
@@ -205,5 +208,30 @@
     "connect_error": "Couldn't reach {}.",
     "no_dvr": "{} has no Live TV & DVR tuner.",
     "notice": "Twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc."
+  },
+  "jellyfin": {
+    "title": "Jellyfin",
+    "intro": "Pick a server on your network or enter its address.",
+    "none": "No servers found. Make sure Jellyfin is running on the same network, or enter its address.",
+    "enter_hint": "For example: 192.168.1.20 or jellyfin.local:8096",
+    "error": "Couldn't reach a Jellyfin server at {}.",
+    "not_jellyfin": "The server at {} isn't a Jellyfin server.",
+    "sign_in_title": "Sign in to {}",
+    "quick_connect_intro": "On a device that's signed in to Jellyfin, open your profile, choose Quick Connect, and enter this code:",
+    "getting_code": "Getting a code...",
+    "waiting": "Waiting for the code. Press Y for a new code.",
+    "code_error": "Couldn't get a Quick Connect code.",
+    "new_code": "New Code",
+    "no_quick_connect": "Quick Connect is turned off on this server. Sign in with your password.",
+    "password": "Sign In with Password",
+    "user_title": "User Name",
+    "password_title": "Password",
+    "password_hint": "The password for {}. It shows while you type.",
+    "signing_in": "Signing in...",
+    "wrong_password": "The user name or the password is incorrect.",
+    "sign_in_error": "Couldn't sign in to Jellyfin.",
+    "checking": "Checking Live TV...",
+    "no_live_tv": "Live TV isn't set up on this server, or your user can't use it. An administrator can turn it on in the Jellyfin dashboard.",
+    "notice": "Twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
   }
 }

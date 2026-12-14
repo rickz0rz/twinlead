@@ -5,6 +5,7 @@
 
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "view/jellyfin_view.hpp"
 #include "view/plex_view.hpp"
 
 using namespace brls::literals;
@@ -45,10 +46,11 @@ ServerView::ServerView(bool firstRun)
         current = "main/server/current"_i18n + ": " + (config.server_name.empty() ? config.server_url : config.server_name);
     }
     bool plexCurrent = config.server_type == "plex";
+    bool channelsCurrent = config.server_type.empty() || config.server_type == "channels";
 
     auto* channels = new brls::DetailCell();
     channels->setText("main/server/channels"_i18n);
-    channels->setDetailText(!current.empty() && !plexCurrent ? current : "main/server/channels_detail"_i18n);
+    channels->setDetailText(!current.empty() && channelsCurrent ? current : "main/server/channels_detail"_i18n);
     channels->registerClickAction([](brls::View*) {
         style::pushScreen(new ChannelsServerActivity());
         return true;
@@ -60,7 +62,16 @@ ServerView::ServerView(bool firstRun)
         style::pushScreen(new PlexSignInActivity());
         return true;
     });
+    auto* jellyfin = new brls::DetailCell();
+    jellyfin->setText("main/server/jellyfin"_i18n);
+    jellyfin->setDetailText(!current.empty() && config.server_type == "jellyfin" ? current
+                                                                                : "main/server/jellyfin_detail"_i18n);
+    jellyfin->registerClickAction([](brls::View*) {
+        style::pushScreen(new JellyfinServerActivity());
+        return true;
+    });
     this->addView(channels);
+    this->addView(jellyfin);
     this->addView(plex);
 
     if (firstRun) {

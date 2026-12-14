@@ -45,6 +45,7 @@ brls::View* AboutActivity::createContentView()
 
     addLabel(box, "main/about/unofficial"_i18n, 20, style::text(), 32);
     addLabel(box, "main/about/unofficial_plex"_i18n, 20, style::text(), 12);
+    addLabel(box, "main/about/unofficial_jellyfin"_i18n, 20, style::text(), 12);
 
     addLabel(box, "main/about/project"_i18n, 20, style::secondaryText(), 32);
     addLabel(box, kProjectUrl, 24, style::text(), 6);

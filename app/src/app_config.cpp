@@ -11,6 +11,7 @@
 
 #include "platform/profile.hpp"
 #include "twinlead/channelsdvr/backend.hpp"
+#include "twinlead/jellyfin/backend.hpp"
 #include "twinlead/plex/backend.hpp"
 
 namespace twinlead {
@@ -49,6 +50,8 @@ void read_config_file(AppConfig& result)
         result.server_token = json.value("server_token", "");
         result.plex_client_id = json.value("plex_client_id", "");
         result.server_name = json.value("server_name", "");
+        result.server_user = json.value("server_user", "");
+        result.jellyfin_device_id = json.value("jellyfin_device_id", "");
         result.log_file = json.value("log_file", "");
         result.play_url = json.value("play_url", "");
         result.mpv_log_level = json.value("mpv_log_level", "");
@@ -137,6 +140,7 @@ bool save_server(const AppConfig& config)
         set_or_erase("server_name", config.server_name);
         set_or_erase("server_type", config.server_type);
         set_or_erase("server_token", config.server_token);
+        set_or_erase("server_user", config.server_user);
     });
 }
 
@@ -151,6 +155,11 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
         twinlead::plex::BackendOptions options;
         options.strip_leading_zeros = !config.plex_channel_zeros;
         return std::make_shared<twinlead::plex::Backend>(client, options);
+    }
+    if (config.server_type == "jellyfin") {
+        auto client = std::make_shared<twinlead::jellyfin::Client>(config.server_url, jellyfin_client_info(),
+                                                                   config.server_token, config.server_user);
+        return std::make_shared<twinlead::jellyfin::Backend>(client);
     }
     return std::make_shared<twinlead::channelsdvr::Backend>(
         std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
@@ -185,6 +194,7 @@ AppConfig load_config(int argc, char* argv[])
         result.server_name.clear();
         result.server_type.clear();
         result.server_token.clear();
+        result.server_user.clear();
     }
 #endif
 
@@ -194,6 +204,7 @@ AppConfig load_config(int argc, char* argv[])
             result.server_name.clear();
             result.server_type.clear();
             result.server_token.clear();
+            result.server_user.clear();
         } else if (std::strcmp(argv[i], "-p") == 0) {
             result.play_url = argv[i + 1];
         }
@@ -208,6 +219,43 @@ void start_backend() { g_backend = make_backend(g_config); }
 
 std::shared_ptr<twinlead::channelsdvr::Client> client() { return g_backend ? g_backend->channels_dvr() : nullptr; }
 
+namespace {
+
+std::string platform_name()
+{
+#if defined(__SWITCH__)
+    return "Nintendo Switch";
+#elif defined(__APPLE__)
+    return "macOS";
+#else
+    return "Linux";
+#endif
+}
+
+// The name of the device in the device list of the server or the account.
+std::string device_name()
+{
+    return platform::profile() == platform::Profile::SteamDeck ? "Steam Deck" : platform_name();
+}
+
+}  // namespace
+
+twinlead::jellyfin::ClientInfo jellyfin_client_info()
+{
+    if (g_config.jellyfin_device_id.empty()) {
+        g_config.jellyfin_device_id = twinlead::plex::new_identifier();
+        std::string id = g_config.jellyfin_device_id;
+        if (!save_values(g_config.config_path, [&id](nlohmann::json& json) { json["jellyfin_device_id"] = id; })) {
+            brls::Logger::error("Cannot write {}", g_config.config_path);
+        }
+    }
+    twinlead::jellyfin::ClientInfo info;
+    info.device = device_name();
+    info.device_id = g_config.jellyfin_device_id;
+    info.version = APP_VERSION;
+    return info;
+}
+
 twinlead::plex::ClientInfo plex_client_info()
 {
     if (g_config.plex_client_id.empty()) {
@@ -220,15 +268,8 @@ twinlead::plex::ClientInfo plex_client_info()
     twinlead::plex::ClientInfo info;
     info.identifier = g_config.plex_client_id;
     info.version = APP_VERSION;
-#if defined(__SWITCH__)
-    info.platform = "Nintendo Switch";
-#elif defined(__APPLE__)
-    info.platform = "macOS";
-#else
-    info.platform = "Linux";
-#endif
-    // The name of the device in the device list of the Plex account.
-    info.device_name = platform::profile() == platform::Profile::SteamDeck ? "Steam Deck" : info.platform;
+    info.platform = platform_name();
+    info.device_name = device_name();
     return info;
 }
 
@@ -238,6 +279,7 @@ bool use_server(const std::string& url, const std::string& name)
     g_config.server_url = url;
     g_config.server_name = name;
     g_config.server_token.clear();
+    g_config.server_user.clear();
     return change_server();
 }
 
@@ -247,6 +289,18 @@ bool use_plex_server(const std::string& url, const std::string& name, const std:
     g_config.server_url = url;
     g_config.server_name = name;
     g_config.server_token = token;
+    g_config.server_user.clear();
+    return change_server();
+}
+
+bool use_jellyfin_server(const std::string& url, const std::string& name, const std::string& token,
+                         const std::string& user_id)
+{
+    g_config.server_type = "jellyfin";
+    g_config.server_url = url;
+    g_config.server_name = name;
+    g_config.server_token = token;
+    g_config.server_user = user_id;
     return change_server();
 }
 

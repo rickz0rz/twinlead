@@ -1,6 +1,6 @@
 # Design: more than one kind of server
 
-Status: partly implemented. `Backend` exists with the guide and live TV, for Channels DVR and Plex. The other features use the Channels DVR client directly.
+Status: partly implemented. `Backend` exists with the guide and live TV, for Channels DVR, Jellyfin and Plex. The other features use the Channels DVR client directly.
 
 ## Goal
 
@@ -23,7 +23,7 @@ The `core/` folder is the library for all server types. The shared parts use the
 
 - `core/include/twinlead/models.hpp` keeps the model types. Fields that only one server type has become optional, or move to a capability.
 - A new `core/include/twinlead/backend.hpp` declares the abstract class `Backend`.
-- Each server type has its own folders, for example `core/include/twinlead/plex/` and `core/src/plex/`. The folders for Channels DVR, Plex and HDHomeRun exist. Jellyfin gets `jellyfin/`.
+- Each server type has its own folders, for example `core/include/twinlead/plex/` and `core/src/plex/`. The folders for Channels DVR, Jellyfin, Plex and HDHomeRun exist.
 - Each server type has its own tests and its own JSON fixtures in `tests/fixtures/<type>/`.
 
 ### The Backend class
@@ -86,6 +86,7 @@ The first version keeps one server. More than one saved server is a possible lat
 The first screen is "Choose a Server". It has one item for each server type. Each item opens the screen of that type:
 
 - "Channels DVR Server" lists the servers that Bonjour finds. "Enter Address" takes the address of a server.
+- "Jellyfin" lists the Jellyfin servers that the UDP discovery finds, then opens the Quick Connect screen.
 - "Plex Media Server" opens the Plex sign-in screen.
 
 A new server type adds one item and one screen. The detail text of an item shows the name of the current server of that type. After the app saves a server, it closes "Choose a Server" and the screens above it.
@@ -99,7 +100,7 @@ Many messages name "Channels DVR Server", for example "Couldn't reach Channels D
 1. **Interface only.** Partly done. `core/include/twinlead/backend.hpp` has `Backend` with `guide()`, `channel_collections()` and `open_channel()`. `open_channel()` gives a `LiveStream` with a URL, the header lines, `report()` and `stop()`. `channels_dvr()` gives the Channels DVR client for the other features, and null for the other server types. The app uses `backend()` for the guide and the player, and `client()` for the Channels DVR features. To do: move the other features into `Backend`.
    The first proposal was: Add `Backend`, and move `channels::Client` behind it as `ChannelsDvrBackend`. The app uses `Backend` everywhere. The tests for Channels DVR do not change. The app must work the same as before. One beta release.
 2. **Capabilities in the UI.** The views read the capabilities, and hide what the server does not have. Test with a fake backend that has no capabilities.
-3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. Test with Jellyfin in Docker on a computer that has a tuner, or with an M3U tuner and an XMLTV guide.
+3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. The guide and live TV are done. Refer to [jellyfin-backend.md](jellyfin-backend.md).
 4. **Emby.** Small changes to the Jellyfin backend, if the APIs are still almost the same.
 5. **Plex.** The Plex client is in the library. Refer to [plex-backend.md](plex-backend.md) for the design and the test results.
 6. **HDHomeRun only.** See [hdhomerun-source.md](hdhomerun-source.md).

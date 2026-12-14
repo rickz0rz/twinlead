@@ -1,7 +1,8 @@
 // The server screens.
 //
 // "Choose a Server" lists the server types. Each type has its own screen: ChannelsServerView finds
-// Channels DVR servers with Bonjour or takes an address, and PlexSignInView signs in to Plex.
+// Channels DVR servers with Bonjour or takes an address, JellyfinServerView finds Jellyfin servers,
+// and PlexSignInView signs in to Plex.
 //
 // The app shows "Choose a Server" at start when no server is chosen. The Options menu of the guide (+)
 // also opens it. The app saves nothing until the person selects a server and the server answers.

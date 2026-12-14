@@ -98,4 +98,9 @@ private:
 // std::invalid_argument for an empty segment.
 std::string escape_segment(const std::string& segment);
 
+// Makes a server URL from text that a person typed. It adds "http://" when there is no scheme. An
+// http URL without a port gets default_port. It removes spaces and a "/" at the end. Returns an
+// empty string when the text has no host.
+std::string normalize_server_url(const std::string& text, int default_port);
+
 }  // namespace twinlead
