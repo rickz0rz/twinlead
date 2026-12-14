@@ -1,0 +1,112 @@
+# Development
+
+This document is for people who change the code of twinlead. To build the app, see the README.
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `app/` | The app: views, activities, the player and the configuration. |
+| `core/` | The core library: the HTTP layer, the models, and the clients for Channels DVR, Jellyfin and Plex, and the ATSC guide parser. It does not use Borealis. |
+| `resources/` | XML layouts and text for the app. The build adds the Borealis resources that the app needs. |
+| `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
+| `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
+| `packaging/linux/` | The build container, the AppImage script and the desktop entry of the Linux build. |
+| `scripts/` | Scripts for the build: the fonts and the patched FFmpeg. |
+| `branding/` | The twinlead logo and icon, as SVG files. The icons and the logos in `resources/` are made from them. |
+| `tests/fixtures/` | JSON responses from a real server, for the tests. |
+| `library/borealis/` | Borealis, as a git submodule. |
+| `docs/channels-dvr-api.md` | The endpoints of the Channels DVR API. |
+| `docs/design/` | Design documents for changes that are not implemented yet. |
+
+## Profiles
+
+The app selects a profile for the device:
+
+| Profile | Device | Fonts and button icons | Window |
+|---|---|---|---|
+| `switch` | The Switch and the macOS build | The fonts of the Switch | 1280x720 |
+| `deck` | A Steam Deck | Open fonts, with the buttons of the Steam Deck | Full screen, 1280x800 |
+| `desktop` | Linux on another computer | Open fonts, with the buttons of the Steam Deck | 1280x720 |
+
+The app finds a Steam Deck from the board values in `/sys/class/dmi/id`. The `TWINLEAD_PROFILE` environment variable (`switch`, `deck` or `desktop`) replaces the profile. For example, `TWINLEAD_PROFILE=deck ./twinlead` on macOS shows the UI of the Steam Deck in a 1280x800 window.
+
+The text that is different on each device is in `resources/i18n/<locale>/<profile>.json`, for example the title of the app.
+
+The fonts of Borealis are the fonts of the Switch, and they belong to Nintendo. Thus only the macOS test build uses them. The other desktop builds use the fonts in `resources-desktop/font`. `scripts/make-fonts.py` makes them from Noto Sans. The button icons use the same code points as the Switch icons, so the text needs no changes. The fonts are under the SIL Open Font License 1.1 (`resources-desktop/licenses`).
+
+## Command-line arguments
+
+The `-s <url>` argument and the `TWINLEAD_SERVER` environment variable replace the saved server for one run. They do not change the file.
+
+Other arguments:
+
+| Argument | Function |
+|---|---|
+| `-d` | Show debug messages in the log. |
+| `-o <file>` | Write the log to a file. |
+| `-v` | Show the Borealis debug view. |
+| `-p <url>` | Open the player with this stream at start. |
+
+## Test on macOS
+
+If the display of the Mac is asleep, the app stops at start. GLFW finds no monitor and Borealis does not check for this. Wake the display first.
+
+## Test with button input
+
+The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second.
+
+```sh
+TWINLEAD_TEST_INPUT="down,down,right,a" ./twinlead -s http://<server>:8089
+```
+
+## Test in Ryujinx
+
+Ryujinx can run the app, but it has these limits:
+
+- Its NVDEC emulation cannot decode MPEG-2. Set `"hwdec": "no"` in the configuration to use software decoding.
+- Its Bonjour search works only when Ryujinx starts from Finder or with `open`.
+- Version 1.4.0 stops with an error in its socket code when FFmpeg reads an HTTP stream. To test the player, copy a stream to the SD card and set `play_url` to its path, for example `/config/twinlead/test.ts`.
+
+## Test the core library
+
+```sh
+cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
+cmake --build build-tests -j
+ctest --test-dir build-tests
+```
+
+The build also makes `twinlead_probe`. It reads a live server and prints the time of each request:
+
+```sh
+./build-tests/twinlead_probe http://<server>:8089
+```
+
+To list the servers that the Bonjour search finds:
+
+```sh
+./build-tests/twinlead_probe --discover
+```
+
+## The Switch icon
+
+The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `branding/twinlead-icon-1024.png`.
+
+## Builds and releases
+
+GitHub Actions builds the app with `.github/workflows/build.yml`:
+
+- Each push and pull request runs the tests of the client library, builds the Switch NRO and builds the Linux AppImage. The NRO, the zip and the AppImage are artifacts of the run.
+- A tag `v<version>` also makes a GitHub release with `twinlead.nro`, `twinlead.zip` and `twinlead-x86_64.AppImage`.
+- The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub container registry. A run downloads the container and does not install packages. CI makes a new container only when its Dockerfile changes.
+
+To make a release:
+
+1. Set `VERSION_MAJOR`, `VERSION_MINOR` and `VERSION_ALTER` in `CMakeLists.txt`.
+2. Commit the change and push it.
+3. Push a tag with the same version, for example `git tag v0.1.0 && git push origin v0.1.0`.
+
+The release job stops when the tag and `CMakeLists.txt` have different versions.
+
+To make a pre-release for testers, add a suffix to the tag, for example `v0.3.0-beta.1`. The version in `CMakeLists.txt` is the version without the suffix. The release job marks the release as a pre-release, so the latest release does not change.
+
