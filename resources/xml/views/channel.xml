@@ -11,7 +11,7 @@
         height="270"
         padding="40"
         cornerRadius="6"
-        backgroundColor="@theme/twinlead/channel_cell">
+        backgroundColor="@theme/twinlead/logo_background">
 
         <RemoteImage
             id="channel/logo"

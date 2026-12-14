@@ -201,7 +201,31 @@ For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, 
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
-The theme is `purple` (the default), `dark`, `light` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
+The theme is `purple` (the default), `dark`, `light`, `mediacenter7` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
+
+### Custom themes
+
+You can add your own themes. Put a theme file in the `themes` folder next to `config.json`:
+
+- Switch: `sdmc:/config/twinlead/themes/`
+- macOS and Linux: `~/.config/twinlead/themes/`
+
+The file name without `.json` is the id of the theme. The theme menu shows the `name` of the file. A theme can extend a built-in theme and change only some values:
+
+```json
+{
+  "name": "Ocean",
+  "extends": "dark",
+  "colors": {
+    "background": "#0A2A6B",
+    "program_now": "#123A7ACC",
+    "cell_border": "#3E6CC0"
+  },
+  "guide": { "corner_radius": 0, "border_width": 1 }
+}
+```
+
+Colors are `#RRGGBB` or `#RRGGBBAA`. A theme can also set a backdrop gradient and the arrangement of the guide. The built-in themes in [`resources/themes`](resources/themes) show all the keys. `mediacenter7.json` uses each option. [`docs/design/themes.md`](docs/design/themes.md) gives the full format. When a theme file has an error, the theme menu shows "(error)" after its name. Select it to see the error. To see the changes to a theme file, select the theme again in the theme menu.
 
 On macOS, the `-s <url>` argument and the `TWINLEAD_SERVER` environment variable replace the saved server for one run. They do not change the file.
 

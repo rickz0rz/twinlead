@@ -6,7 +6,15 @@
     paddingRight="40"
     paddingTop="26">
 
+    <GuideHeader
+        id="guide/header"
+        width="auto"
+        height="56"
+        marginBottom="14"
+        visibility="gone" />
+
     <brls:Box
+        id="guide/details"
         width="auto"
         height="196"
         axis="row">

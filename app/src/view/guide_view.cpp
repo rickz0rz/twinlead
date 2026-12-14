@@ -56,17 +56,20 @@ std::vector<GuideRow> makeRows(std::vector<twinlead::GuideChannel> guide)
 
 // Makes the guide screen again with the new theme. Wait until the menus have closed: Borealis
 // gives the focus back to the old screen when a menu closes.
-void rebuildWithTheme(style::ThemeChoice choice, int tries = 0)
+void rebuildWithTheme(const std::string& id, int tries = 0)
 {
     auto stack = brls::Application::getActivitiesStack();
     if (stack.size() > 1 && tries < 600) {
-        brls::sync([choice, tries]() { rebuildWithTheme(choice, tries + 1); });
+        brls::sync([id, tries]() { rebuildWithTheme(id, tries + 1); });
         return;
     }
     if (stack.empty()) {
         return;
     }
-    style::applyTheme(choice);
+    std::string error = style::applyTheme(id);
+    if (!error.empty()) {
+        brls::Application::notify(brls::getStr("main/theme/error", id, error));
+    }
     brls::Activity* root = stack.front();
     brls::View* content = root->createContentView();
     // Move the focus to the new screen before the old screen is deleted. giveFocus() calls the
@@ -76,30 +79,40 @@ void rebuildWithTheme(style::ThemeChoice choice, int tries = 0)
     content->willAppear(true);
 }
 
-const std::vector<style::ThemeChoice> kThemes = {style::ThemeChoice::Purple, style::ThemeChoice::Dark,
-                                                 style::ThemeChoice::Light, style::ThemeChoice::System};
-
 // The theme menu. A new theme rebuilds the screens, because Borealis views keep the colors that
-// they got when they were made.
+// they got when they were made. The current theme also rebuilds them, so a person who edits a
+// theme file can see the changes without a restart.
 void showThemes()
 {
+    auto list = style::themes();
     std::vector<std::string> items;
     size_t current = 0;
-    for (size_t i = 0; i < kThemes.size(); i++) {
-        items.push_back(style::themeLabel(kThemes[i]));
-        if (style::themeName(kThemes[i]) == style::themeName(style::themeFromName(twinlead::config().theme))) {
+    std::string configured = twinlead::config().theme.empty() ? "purple" : twinlead::config().theme;
+    for (size_t i = 0; i < list.size(); i++) {
+        items.push_back(list[i].error.empty() ? list[i].label
+                                              : brls::getStr("main/theme/broken", list[i].label));
+        if (list[i].id == configured) {
             current = i;
         }
     }
     auto* dropdown = new brls::Dropdown(
         "main/theme/title"_i18n, items,
-        [](int selected) {
-            if (selected < 0 || selected >= (int)kThemes.size()) return;
-            auto choice = kThemes[selected];
-            if (style::themeName(choice) == twinlead::config().theme) return;
-            twinlead::save_theme(style::themeName(choice));
-            brls::Logger::info("Theme: {}", style::themeName(choice));
-            brls::sync([choice]() { rebuildWithTheme(choice); });
+        [list](int selected) {
+            if (selected < 0 || selected >= (int)list.size()) return;
+            const auto& theme = list[selected];
+            if (!theme.error.empty()) {
+                brls::Logger::error("Theme {}: {}", theme.id, theme.error);
+                std::string message = brls::getStr("main/theme/error", theme.id, theme.error);
+                brls::sync([message]() { brls::Application::notify(message); });
+                return;
+            }
+            if (theme.id != twinlead::config().theme && !twinlead::save_theme(theme.id)) {
+                std::string message = brls::getStr("main/server/save_error", twinlead::config().config_path);
+                brls::sync([message]() { brls::Application::notify(message); });
+            }
+            brls::Logger::info("Theme: {}", theme.id);
+            std::string id = theme.id;
+            brls::sync([id]() { rebuildWithTheme(id); });
         },
         (int)current);
     brls::Application::pushActivity(new brls::Activity(dropdown));
@@ -128,6 +141,7 @@ PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index)
 GuideView::GuideView()
 {
     this->inflateFromXMLRes("xml/views/guide.xml");
+    applyLayout();
 
     grid->onFocusChange = [this]() { updateHeader(); };
     grid->onWatch = [this](size_t row) { watch(row); };
@@ -168,6 +182,36 @@ GuideView::GuideView()
     load();
 }
 
+void GuideView::applyLayout()
+{
+    const auto& layout = style::layout();
+    if (layout.header == twinlead::theme::HeaderStyle::Tabs) {
+        header->setVisibility(brls::Visibility::VISIBLE);
+    }
+    if (!layout.details_image) {
+        image->setVisibility(brls::Visibility::GONE);
+        // The text column starts at the left edge without the image.
+        for (auto* child : details->getChildren()) {
+            if (child != image) {
+                child->setMarginLeft(0);
+            }
+        }
+    }
+    if (layout.details == twinlead::theme::DetailsPosition::Bottom) {
+        // Move the details from the top of the screen to below the grid.
+        auto* root = dynamic_cast<brls::Box*>(details->getParent());
+        if (root) {
+            root->removeView(details, false);
+            root->addView(details);
+            details->setMarginTop(16);
+            // Without the image, the text needs less height. The grid gets the rest.
+            if (!layout.details_image) {
+                details->setHeight(160);
+            }
+        }
+    }
+}
+
 GuideView::~GuideView() { twinlead::server_changed()->unsubscribe(serverChanged); }
 
 void GuideView::showOptions()
@@ -177,7 +221,7 @@ void GuideView::showOptions()
     if (!config.server_url.empty()) {
         server += ": " + (config.server_name.empty() ? config.server_url : config.server_name);
     }
-    std::string theme = "main/theme/title"_i18n + ": " + style::themeLabel(style::themeFromName(config.theme));
+    std::string theme = "main/theme/title"_i18n + ": " + style::themeLabel(config.theme);
     std::vector<std::string> items;
     std::vector<std::function<void()>> actions;
     // The guide is the first screen, so it exists while the menu is open. A new screen opens after
@@ -539,7 +583,8 @@ void GuideView::updateHeader()
         return;
     }
 
-    image->setUrl(ImageCache::sized(airing->image, 480, 270));
+    // Do not download an image that the theme does not show.
+    image->setUrl(style::layout().details_image ? ImageCache::sized(airing->image, 480, 270) : "");
     title->setText(style::displayTitle(*airing));
 
     std::string line = airing->episode_title;

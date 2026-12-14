@@ -5,8 +5,10 @@
 #include <borealis.hpp>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "twinlead/models.hpp"
+#include "twinlead/theme.hpp"
 
 namespace twinlead::style {
 
@@ -21,9 +23,11 @@ struct Palette {
     NVGcolor accent;          // Progress bars, badges and the focus highlight.
     NVGcolor recording;       // The mark of an airing that the server records.
     NVGcolor text;
+    NVGcolor textLater;       // Titles of the airings that are not on now.
     NVGcolor textOnFocused;   // Text on a focused cell.
     NVGcolor secondaryText;
     NVGcolor secondaryTextOnFocused;
+    NVGcolor timeText;        // The times above the grid.
     NVGcolor textOnAccent;    // Text on the accent and recording colors.
     NVGcolor chip;
     NVGcolor chipNew;
@@ -31,13 +35,34 @@ struct Palette {
     NVGcolor separator;
     NVGcolor primaryButton;
     NVGcolor primaryButtonText;
+    NVGcolor cellBorder;      // The edge of the guide cells.
+    NVGcolor focusBorder;     // The edge of the focused cell, with the glossy focus.
+    NVGcolor logoBackground;  // The box behind a channel logo, outside the guide.
+    NVGcolor menuFocus;       // The focused row of menus. Clear: the Borealis color.
+    NVGcolor menuFocusText;   // The text of the focused row. Clear: the color that the app picks.
     bool light;               // Borealis uses its light theme for dialogs and menus.
 };
 
-enum class ThemeChoice { Purple, Dark, Light, System };
-
 // The palette in use.
 const Palette& palette();
+
+// The sizes of the guide grid in the theme in use.
+const twinlead::theme::GuideSizes& guideSizes();
+
+// The arrangement of the guide screen in the theme in use.
+const twinlead::theme::Layout& layout();
+
+// Draws the backdrop of the theme in the rectangle. Does nothing when the theme has no backdrop.
+void drawBackdrop(NVGcontext* vg, float x, float y, float width, float height);
+
+// The frame of a full screen. It draws the backdrop of the theme behind its content.
+class ScreenFrame : public brls::AppletFrame {
+public:
+    explicit ScreenFrame(brls::View* content = nullptr);
+    void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
+              brls::FrameContext* ctx) override;
+    static brls::View* create() { return new ScreenFrame(); }
+};
 
 inline NVGcolor background() { return palette().background; }
 inline NVGcolor channelCell() { return palette().channelCell; }
@@ -58,20 +83,34 @@ inline NVGcolor chipRating() { return palette().chipRating; }
 // The player draws on the video, so its colors do not change with the theme.
 inline NVGcolor osdText() { return nvgRGB(255, 255, 255); }
 
-// "purple", "dark", "light" or "system". An unknown name gives Purple.
-ThemeChoice themeFromName(const std::string& name);
-std::string themeName(ThemeChoice choice);
-// The text for the menu, for example "Purple".
-std::string themeLabel(ThemeChoice choice);
+// A theme in the theme menu.
+struct ThemeInfo {
+    std::string id;     // "purple", "dark", "light", "system", or the file name of a user theme.
+    std::string label;  // The text for the menu, for example "Purple".
+    std::string error;  // Why the app cannot use the theme file. Empty when it can.
+};
 
-// Uses the palette of the theme, and sets the Borealis theme to match. For System, the palette
-// is Dark or Light from the system setting that Borealis read at start.
-void applyTheme(ThemeChoice choice);
+// The built-in themes, then the themes in the "themes" folder of the configuration, then System.
+// The app reads the folder again at each call.
+std::vector<ThemeInfo> themes();
+
+// The folder for the theme files of the user.
+std::string userThemeFolder();
+
+// The text for the menu, for example "Purple". An unknown id gives the label of Purple.
+std::string themeLabel(const std::string& id);
+
+// Reads the theme file again, uses its palette and sizes, and sets the Borealis theme to match.
+// System uses Dark or Light from the system setting that Borealis read at start. When the app
+// cannot use the theme, it uses Purple and returns the error. Otherwise it returns "".
+std::string applyTheme(const std::string& id);
 
 // "8:30 PM". Local time.
 std::string clockTime(int64_t unixSeconds);
 // "8:30". Local time, without AM or PM.
 std::string shortClockTime(int64_t unixSeconds);
+// "Mon, December 14". Local time.
+std::string shortDate(int64_t unixSeconds);
 // "Season 5, Episode 1", "Episode 4" or "".
 std::string seasonEpisode(const twinlead::Airing& airing);
 // "May 13, 2024" from "2024-05-13". Returns the text unchanged when it has another format.

@@ -14,11 +14,8 @@ namespace twinlead {
 namespace {
 
 constexpr float kRulerHeight = 40;
-constexpr float kRowHeight = 62;
-constexpr float kRowGap = 6;
-constexpr float kChannelWidth = 200;
-constexpr float kCellGap = 6;
-constexpr float kRadius = 4;
+// The width of the vertical filter tab, with "filter": "side".
+constexpr float kSideTabWidth = 40;
 constexpr int64_t kVisibleSeconds = 90 * 60;
 constexpr int64_t kStepSeconds = 30 * 60;
 // Ask for more of the guide when the focus comes this near to its end.
@@ -27,6 +24,70 @@ constexpr int64_t kPrefetchSeconds = 90 * 60;
 int64_t now() { return (int64_t)std::time(nullptr); }
 
 int64_t floorToStep(int64_t time) { return time - (time % kStepSeconds); }
+
+// Draws a guide cell with the fill color, and its border when the theme has one.
+void drawCell(NVGcontext* vg, float x, float y, float width, float height, NVGcolor fill)
+{
+    const auto& sizes = style::guideSizes();
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, sizes.corner_radius);
+    nvgFillColor(vg, fill);
+    nvgFill(vg);
+    NVGcolor border = style::palette().cellBorder;
+    if (sizes.border_width > 0 && border.a > 0) {
+        // Keep the line inside the cell.
+        float inset = sizes.border_width / 2;
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, x + inset, y + inset, width - sizes.border_width, height - sizes.border_width,
+                       std::max(0.0f, sizes.corner_radius - inset));
+        nvgStrokeColor(vg, border);
+        nvgStrokeWidth(vg, sizes.border_width);
+        nvgStroke(vg);
+    }
+}
+
+// Draws the focused cell. The glossy style adds a light band at the top and an edge.
+void drawFocusedCell(NVGcontext* vg, float x, float y, float width, float height, NVGcolor fill)
+{
+    if (style::layout().focus != twinlead::theme::FocusStyle::Glossy) {
+        drawCell(vg, x, y, width, height, fill);
+        return;
+    }
+    const auto& sizes = style::guideSizes();
+    float radius = std::max(sizes.corner_radius, 4.0f);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, radius);
+    nvgFillColor(vg, fill);
+    nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, radius);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y + height * 0.6f, nvgRGBA(255, 255, 255, 70),
+                                       nvgRGBA(255, 255, 255, 0)));
+    nvgFill(vg);
+    NVGcolor edge = style::palette().focusBorder;
+    if (edge.a > 0) {
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, x + 1.5f, y + 1.5f, width - 3, height - 3, radius - 1.5f);
+        nvgStrokeColor(vg, edge);
+        nvgStrokeWidth(vg, 3);
+        nvgStroke(vg);
+    }
+}
+
+// Draws a small arrow that points left or right, centered on (x, y).
+void drawChevron(NVGcontext* vg, float x, float y, bool right, NVGcolor color)
+{
+    float w = right ? 5 : -5;
+    nvgBeginPath(vg);
+    nvgMoveTo(vg, x - w, y - 9);
+    nvgLineTo(vg, x + w, y);
+    nvgLineTo(vg, x - w, y + 9);
+    nvgStrokeColor(vg, color);
+    nvgStrokeWidth(vg, 2);
+    nvgLineCap(vg, NVG_ROUND);
+    nvgLineJoin(vg, NVG_ROUND);
+    nvgStroke(vg);
+}
 
 }  // namespace
 
@@ -198,8 +259,9 @@ int GuideGrid::airingIndexAt(const GuideRow& row, int64_t time) const
 
 int GuideGrid::visibleRows()
 {
+    const auto& sizes = style::guideSizes();
     float area = getHeight() - kRulerHeight;
-    return std::max(1, (int)(area / (kRowHeight + kRowGap)));
+    return std::max(1, (int)(area / (sizes.row_height + sizes.row_gap)));
 }
 
 void GuideGrid::moveRow(int delta)
@@ -301,7 +363,23 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
 {
     style::AlphaScope fade(vg, getAlpha());
     nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
-    drawRuler(vg, x, y, width);
+    const auto& sizes = style::guideSizes();
+    // With the side filter tab, the channels and the programs start to the right of the tab.
+    bool sideTab = style::layout().filter == twinlead::theme::FilterPosition::Side;
+    float gridX = sideTab ? x + kSideTabWidth + sizes.cell_gap : x;
+    float gridWidth = width - (gridX - x);
+    if (style::layout().details == twinlead::theme::DetailsPosition::Bottom) {
+        // The details are below the grid. Put the space that no full row fits in above the times,
+        // so that the details are directly below the last row.
+        float pitch = sizes.row_height + sizes.row_gap;
+        float area = height - kRulerHeight + sizes.row_gap;
+        float unused = area - pitch * std::max(1, (int)(area / pitch));
+        if (unused > 0) {
+            y += unused;
+            height -= unused;
+        }
+    }
+    drawRuler(vg, gridX, y, gridWidth);
 
     if (rows.empty() && !emptyText.empty()) {
         float areaY = y + kRulerHeight;
@@ -320,27 +398,37 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
 
     float rowY = y + kRulerHeight;
     for (size_t i = topRow; i < rows.size(); i++) {
-        if (rowY + kRowHeight > y + height) {
+        if (rowY + sizes.row_height > y + height) {
             break;
         }
-        drawRow(vg, i, x, rowY, width);
-        rowY += kRowHeight + kRowGap;
+        drawRow(vg, i, gridX, rowY, gridWidth);
+        rowY += sizes.row_height + sizes.row_gap;
+    }
+    drawPendingFocus(vg);
+    if (sideTab && rowY > y + kRulerHeight) {
+        drawSideTab(vg, x, y + kRulerHeight, rowY - sizes.row_gap - (y + kRulerHeight));
     }
 }
 
 void GuideGrid::drawRuler(NVGcontext* vg, float x, float y, float width)
 {
-    float programX = x + kChannelWidth + kCellGap;
-    float programWidth = width - kChannelWidth - kCellGap;
+    const auto& sizes = style::guideSizes();
+    float programX = x + sizes.channel_width + sizes.cell_gap;
+    float programWidth = width - sizes.channel_width - sizes.cell_gap;
     float scale = programWidth / kVisibleSeconds;
 
-    nvgFontSize(vg, 20);
+    nvgFontSize(vg, sizes.time_size);
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-    if (!cornerText.empty()) {
+    if (style::layout().filter == twinlead::theme::FilterPosition::Side) {
+        // The filter name is in the side tab. The corner shows the date of the time line.
+        nvgFillColor(vg, style::text());
+        style::drawFittedText(vg, x + 4, y + kRulerHeight / 2 - 4, sizes.channel_width - 8,
+                              style::shortDate(windowStart));
+    } else if (!cornerText.empty()) {
         nvgFillColor(vg, cornerHighlight ? style::text() : style::secondaryText());
-        style::drawFittedText(vg, x + 4, y + kRulerHeight / 2 - 4, kChannelWidth - 8, cornerText);
+        style::drawFittedText(vg, x + 4, y + kRulerHeight / 2 - 4, sizes.channel_width - 8, cornerText);
     }
-    nvgFillColor(vg, style::secondaryText());
+    nvgFillColor(vg, style::palette().timeText);
     for (int64_t t = windowStart; t < windowStart + kVisibleSeconds; t += kStepSeconds) {
         float labelX = programX + (t - windowStart) * scale;
         nvgText(vg, labelX + 4, y + kRulerHeight / 2 - 4, style::clockTime(t).c_str(), nullptr);
@@ -356,52 +444,179 @@ void GuideGrid::drawRuler(NVGcontext* vg, float x, float y, float width)
     }
 }
 
-void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float width)
+void GuideGrid::drawSideTab(NVGcontext* vg, float x, float y, float height)
 {
-    const auto& row = rows[index];
-    bool rowFocused = index == focusRow && this->isFocused();
+    drawCell(vg, x, y, kSideTabWidth, height, style::channelCell());
+    NVGcolor color = cornerHighlight ? style::text() : style::secondaryText();
+    drawChevron(vg, x + kSideTabWidth / 2, y + 22, false, color);
 
-    // The channel cell.
-    bool channelFocused = rowFocused && focusColumn < 0;
-    nvgBeginPath(vg);
-    nvgRoundedRect(vg, x, y, kChannelWidth, kRowHeight, kRadius);
-    nvgFillColor(vg, channelFocused ? style::channelCellFocused() : style::channelCell());
-    nvgFill(vg);
-
-    NVGcolor channelText = channelFocused ? style::textOnFocused() : style::text();
-    int logo = ImageCache::instance().texture(ImageCache::sized(row.channel.image, 160, 120));
-    if (logo) {
-        drawImageContain(vg, logo, x + 10, y + 6, 110, kRowHeight - 12);
-    } else {
-        nvgFontSize(vg, 18);
-        nvgFillColor(vg, channelText);
-        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-        style::drawFittedText(vg, x + 12, y + kRowHeight / 2, 112, row.channel.name);
+    // The filter name reads from the top to the bottom, in capital letters.
+    std::string label = cornerText;
+    for (auto& c : label) {
+        if (c >= 'a' && c <= 'z') c = (char)(c - 'a' + 'A');
     }
-    nvgFontSize(vg, 22);
-    nvgFillColor(vg, channelText);
-    nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
-    nvgText(vg, x + kChannelWidth - 12, y + kRowHeight / 2, row.channel.number.c_str(), nullptr);
+    nvgSave(vg);
+    nvgTranslate(vg, x + kSideTabWidth / 2, y + 44);
+    nvgRotate(vg, NVG_PI / 2);
+    nvgFontSize(vg, 20);
+    nvgFillColor(vg, color);
+    nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+    style::drawFittedText(vg, 0, 0, height - 56, label);
+    nvgRestore(vg);
+}
 
-    // The programs.
-    float programX = x + kChannelWidth + kCellGap;
-    float programWidth = width - kChannelWidth - kCellGap;
-    float scale = programWidth / kVisibleSeconds;
+void GuideGrid::drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float left, float y, float cellWidth,
+                           float programX, float scale, bool focused, float grow)
+{
+    const auto& sizes = style::guideSizes();
+    const float rowHeight = sizes.row_height;
     int64_t windowEnd = windowStart + kVisibleSeconds;
     int64_t t = now();
 
+    bool onNow = airing.is_on_at(t);
+    if (focused) {
+        drawFocusedCell(vg, left - grow, y - grow, cellWidth + grow * 2, rowHeight + grow * 2,
+                        style::programFocused());
+    } else {
+        drawCell(vg, left, y, cellWidth, rowHeight, onNow ? style::programNow() : style::programLater());
+    }
+
+    if (onNow && airing.duration > 0) {
+        // A line at the bottom shows how much of the airing has passed.
+        float nowX = programX + (t - windowStart) * scale;
+        nvgBeginPath(vg);
+        nvgRect(vg, left, y + rowHeight - 3, std::min(nowX, left + cellWidth) - left, 3);
+        nvgFillColor(vg, style::progress());
+        nvgFill(vg);
+    }
+
+    NVGcolor titleColor = focused ? style::textOnFocused() : onNow ? style::text() : style::palette().textLater;
+    // Arrows show that the airing starts before or ends after the time on the screen.
+    float inner = left;
+    float textRight = left + cellWidth - 8;
+    if (style::layout().edge_arrows && cellWidth > 60) {
+        NVGcolor arrowColor = nvgTransRGBAf(titleColor, 0.8f);
+        if (airing.time < windowStart) {
+            drawChevron(vg, left + 14, y + rowHeight / 2, false, arrowColor);
+            inner += 18;
+        }
+        if (airing.ends_at() > windowEnd) {
+            drawChevron(vg, left + cellWidth - 16, y + rowHeight / 2, true, arrowColor);
+            textRight -= 22;
+        }
+    }
+    float textX = inner + 12;
+    auto mark = marks.find(airing.channel + "@" + std::to_string(airing.time));
+    if (mark != marks.end() && cellWidth > 40) {
+        nvgBeginPath(vg);
+        nvgCircle(vg, inner + 18, y + rowHeight / 2, 6);
+        if (mark->second) {
+            nvgStrokeColor(vg, style::recording());
+            nvgStrokeWidth(vg, 2);
+            nvgStroke(vg);
+        } else {
+            nvgFillColor(vg, style::recording());
+            nvgFill(vg);
+        }
+        textX = inner + 32;
+    }
+
+    nvgFontSize(vg, sizes.title_size);
+    nvgFillColor(vg, titleColor);
+    nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+    style::drawFittedText(vg, textX, y + rowHeight / 2, textRight - textX, style::displayTitle(airing));
+}
+
+void GuideGrid::drawPendingFocus(NVGcontext* vg)
+{
+    if (!pendingFocus) {
+        return;
+    }
+    PendingFocus focus = *pendingFocus;
+    pendingFocus.reset();
+    if (focus.row >= rows.size() || focus.airing >= rows[focus.row].airings.size()) {
+        return;
+    }
+    // The cell grows past its neighbors, but not past the program area at the left and the right.
+    constexpr float kGrow = 4;
     nvgSave(vg);
-    nvgIntersectScissor(vg, programX, y, programWidth, kRowHeight);
+    nvgIntersectScissor(vg, focus.programX - kGrow, focus.y - kGrow, focus.programWidth + kGrow * 2,
+                        style::guideSizes().row_height + kGrow * 2);
+    drawAiring(vg, rows[focus.row].airings[focus.airing], focus.left, focus.y, focus.cellWidth, focus.programX,
+               focus.scale, true, kGrow);
+    nvgRestore(vg);
+}
+
+void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float width)
+{
+    const auto& row = rows[index];
+    const auto& sizes = style::guideSizes();
+    const float rowHeight = sizes.row_height;
+    const float cellGap = sizes.cell_gap;
+    bool rowFocused = index == focusRow && this->isFocused();
+
+    // The channel cell. The logo or the name is on the left, and the number is on the right.
+    bool channelFocused = rowFocused && focusColumn < 0;
+    if (channelFocused) {
+        drawFocusedCell(vg, x, y, sizes.channel_width, rowHeight, style::channelCellFocused());
+    } else {
+        drawCell(vg, x, y, sizes.channel_width, rowHeight, style::channelCell());
+    }
+
+    NVGcolor channelText = channelFocused ? style::textOnFocused() : style::text();
+    if (style::layout().channel_cell == twinlead::theme::ChannelCellStyle::NumberName) {
+        // The number on the left and the name on the right, without the logo.
+        nvgFontSize(vg, sizes.channel_number_size);
+        nvgFillColor(vg, channelText);
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+        float bounds[4];
+        float numberWidth = nvgTextBounds(vg, 0, 0, row.channel.number.c_str(), nullptr, bounds);
+        nvgText(vg, x + 14, y + rowHeight / 2, row.channel.number.c_str(), nullptr);
+        nvgFontSize(vg, sizes.channel_number_size * 0.85f);
+        nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+        float nameWidth = sizes.channel_width - numberWidth - 40;
+        float nameBounds[4];
+        float textWidth = nvgTextBounds(vg, 0, 0, row.channel.name.c_str(), nullptr, nameBounds);
+        if (textWidth <= nameWidth) {
+            nvgText(vg, x + sizes.channel_width - 12, y + rowHeight / 2, row.channel.name.c_str(), nullptr);
+        } else {
+            // drawFittedText draws from the left, so start where the cut text ends at the right.
+            nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+            style::drawFittedText(vg, x + sizes.channel_width - 12 - nameWidth, y + rowHeight / 2, nameWidth,
+                                  row.channel.name);
+        }
+    } else {
+        float logoWidth = std::min(110.0f, sizes.channel_width - 90);
+        int logo = ImageCache::instance().texture(ImageCache::sized(row.channel.image, 160, 120));
+        if (logo) {
+            drawImageContain(vg, logo, x + 10, y + 6, logoWidth, rowHeight - 12);
+        } else {
+            nvgFontSize(vg, 18);
+            nvgFillColor(vg, channelText);
+            nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+            style::drawFittedText(vg, x + 12, y + rowHeight / 2, logoWidth + 2, row.channel.name);
+        }
+        nvgFontSize(vg, sizes.channel_number_size);
+        nvgFillColor(vg, channelText);
+        nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
+        nvgText(vg, x + sizes.channel_width - 12, y + rowHeight / 2, row.channel.number.c_str(), nullptr);
+    }
+
+    // The programs.
+    float programX = x + sizes.channel_width + cellGap;
+    float programWidth = width - sizes.channel_width - cellGap;
+    float scale = programWidth / kVisibleSeconds;
+    int64_t windowEnd = windowStart + kVisibleSeconds;
+
+    nvgSave(vg);
+    nvgIntersectScissor(vg, programX, y, programWidth, rowHeight);
 
     if (row.airings.empty()) {
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg, programX, y, programWidth, kRowHeight, kRadius);
-        nvgFillColor(vg, style::programLater());
-        nvgFill(vg);
+        drawCell(vg, programX, y, programWidth, rowHeight, style::programLater());
         nvgFontSize(vg, 20);
         nvgFillColor(vg, style::secondaryText());
         nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-        nvgText(vg, programX + 12, y + kRowHeight / 2, "main/guide/no_data"_i18n.c_str(), nullptr);
+        nvgText(vg, programX + 12, y + rowHeight / 2, "main/guide/no_data"_i18n.c_str(), nullptr);
     }
 
     for (size_t i = 0; i < row.airings.size(); i++) {
@@ -415,48 +630,18 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
         float left = programX + (std::max(airing.time, windowStart) - windowStart) * scale;
         float right = programX + (std::min(airing.ends_at(), windowEnd) - windowStart) * scale;
         // A gap goes after each airing, except at the right edge of the screen.
-        float cellWidth = right - left - (airing.ends_at() < windowEnd ? kCellGap : 0);
+        float cellWidth = right - left - (airing.ends_at() < windowEnd ? cellGap : 0);
         if (cellWidth < 2) {
             continue;
         }
 
         bool focused = rowFocused && (int)i == focusColumn;
-        bool onNow = airing.is_on_at(t);
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg, left, y, cellWidth, kRowHeight, kRadius);
-        nvgFillColor(vg, focused ? style::programFocused() : onNow ? style::programNow() : style::programLater());
-        nvgFill(vg);
-
-        if (onNow && airing.duration > 0) {
-            // A line at the bottom shows how much of the airing has passed.
-            float nowX = programX + (t - windowStart) * scale;
-            nvgBeginPath(vg);
-            nvgRect(vg, left, y + kRowHeight - 3, std::min(nowX, left + cellWidth) - left, 3);
-            nvgFillColor(vg, style::progress());
-            nvgFill(vg);
+        if (focused && style::layout().focus == twinlead::theme::FocusStyle::Glossy) {
+            // The glossy focus is larger than the cell. Draw it after all rows, on top of them.
+            pendingFocus = PendingFocus{index, i, left, y, cellWidth, programX, programWidth, scale};
+            continue;
         }
-
-        float textX = left + 12;
-        auto mark = marks.find(airing.channel + "@" + std::to_string(airing.time));
-        if (mark != marks.end() && cellWidth > 40) {
-            nvgBeginPath(vg);
-            nvgCircle(vg, left + 18, y + kRowHeight / 2, 6);
-            if (mark->second) {
-                nvgStrokeColor(vg, style::recording());
-                nvgStrokeWidth(vg, 2);
-                nvgStroke(vg);
-            } else {
-                nvgFillColor(vg, style::recording());
-                nvgFill(vg);
-            }
-            textX = left + 32;
-        }
-
-        nvgFontSize(vg, 21);
-        nvgFillColor(vg, focused ? style::textOnFocused() : style::text());
-        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
-        style::drawFittedText(vg, textX, y + kRowHeight / 2, cellWidth - 8 - (textX - left),
-                              style::displayTitle(airing));
+        drawAiring(vg, airing, left, y, cellWidth, programX, scale, focused, 0);
     }
 
     nvgRestore(vg);

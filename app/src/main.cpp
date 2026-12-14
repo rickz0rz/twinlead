@@ -29,6 +29,7 @@
 #include "ui/image_cache.hpp"
 #include "ui/style.hpp"
 #include "view/guide_grid.hpp"
+#include "view/guide_header.hpp"
 #include "view/guide_view.hpp"
 #include "view/recordings_list.hpp"
 #include "view/server_view.hpp"
@@ -209,10 +210,17 @@ int main(int argc, char* argv[])
     // + opens the Options menu of the guide, which has "Exit". A global + would close the app at once.
     brls::Application::setGlobalQuit(false);
 
-    twinlead::style::applyTheme(twinlead::style::themeFromName(twinlead::config().theme));
+    std::string themeError = twinlead::style::applyTheme(twinlead::config().theme);
+    if (!themeError.empty()) {
+        brls::sync([themeError]() {
+            brls::Application::notify(brls::getStr("main/theme/error", twinlead::config().theme, themeError));
+        });
+    }
 
+    brls::Application::registerXMLView("ScreenFrame", twinlead::style::ScreenFrame::create);
     brls::Application::registerXMLView("RemoteImage", twinlead::RemoteImage::create);
     brls::Application::registerXMLView("GuideGrid", twinlead::GuideGrid::create);
+    brls::Application::registerXMLView("GuideHeader", twinlead::GuideHeader::create);
     brls::Application::registerXMLView("GuideView", twinlead::GuideView::create);
     brls::Application::registerXMLView("RecordingsList", twinlead::RecordingsList::create);
 

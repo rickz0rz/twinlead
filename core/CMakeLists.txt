@@ -1,6 +1,6 @@
-# The core library of Twinlead: the shared HTTP layer and models, and the clients for Channels DVR,
-# Jellyfin, Plex and the ATSC guide data of HDHomeRun tuners. It does not use Borealis, so it can
-# build and test alone:
+# The core library of Twinlead: the shared HTTP layer, the models and the theme files. It also has
+# the clients for Channels DVR, Jellyfin, Plex and the ATSC guide data of HDHomeRun tuners. It does
+# not use Borealis, so it can build and test alone:
 #   cmake -S core -B build-tests -DTWINLEAD_BUILD_TESTS=ON
 #   cmake --build build-tests && ctest --test-dir build-tests
 
@@ -30,6 +30,7 @@ add_library(twinlead_core STATIC
     src/jellyfin/discovery.cpp
     src/plex/backend.cpp
     src/plex/client.cpp
+    src/theme.cpp
 )
 target_compile_features(twinlead_core PUBLIC cxx_std_17)
 target_include_directories(twinlead_core PUBLIC include PRIVATE ${TWINLEAD_JSON_INCLUDE})
@@ -45,9 +46,13 @@ if (TWINLEAD_BUILD_TESTS)
     FetchContent_MakeAvailable(doctest)
 
     add_executable(twinlead_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
-        tests/jellyfin_tests.cpp tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp)
+        tests/jellyfin_tests.cpp tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp
+        tests/theme_tests.cpp)
     target_link_libraries(twinlead_tests PRIVATE twinlead_core doctest::doctest_with_main)
     target_include_directories(twinlead_tests PRIVATE ${TWINLEAD_JSON_INCLUDE})
+    # The theme tests read the built-in theme files.
+    target_compile_definitions(twinlead_tests PRIVATE
+        TWINLEAD_THEMES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../resources/themes")
     target_compile_definitions(twinlead_tests PRIVATE
         TWINLEAD_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../tests/fixtures")
 

@@ -37,6 +37,11 @@
     "tuning": "Tuning...",
     "open_error": "Couldn't open the channel."
   },
+  "header": {
+    "guide": "guide",
+    "recordings": "recordings",
+    "options": "options"
+  },
   "guide": {
     "loading": "Loading guide...",
     "empty": "There are no channels on your Channels DVR Server.",
@@ -189,7 +194,10 @@
     "purple": "Purple",
     "dark": "Dark",
     "light": "Light",
-    "system": "Match System"
+    "mediacenter7": "Media Center 7",
+    "system": "Match System",
+    "broken": "{} (error)",
+    "error": "Can't use the theme \"{}\": {}"
   },
   "plex": {
     "title": "Sign in to Plex",

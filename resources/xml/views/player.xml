@@ -89,7 +89,7 @@
             padding="12"
             marginRight="24"
             cornerRadius="6"
-            backgroundColor="@theme/twinlead/channel_cell">
+            backgroundColor="@theme/twinlead/logo_background">
 
             <RemoteImage
                 id="player/logo"

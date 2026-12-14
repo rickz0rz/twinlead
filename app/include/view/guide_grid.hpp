@@ -8,6 +8,7 @@
 
 #include <borealis.hpp>
 #include <functional>
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -65,7 +66,26 @@ private:
     int visibleRows();
 
     void drawRuler(NVGcontext* vg, float x, float y, float width);
+    // The vertical tab with the filter name, on the left of the rows.
+    void drawSideTab(NVGcontext* vg, float x, float y, float height);
     void drawRow(NVGcontext* vg, size_t index, float x, float y, float width);
+    // Draws one program cell and its title. grow makes the focused cell larger on each side.
+    void drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float left, float y, float cellWidth,
+                    float programX, float scale, bool focused, float grow);
+    // Draws the glossy focus that drawRow left for the end, so that it is on top of the other cells.
+    void drawPendingFocus(NVGcontext* vg);
+
+    struct PendingFocus {
+        size_t row;
+        size_t airing;
+        float left;
+        float y;
+        float cellWidth;
+        float programX;
+        float programWidth;
+        float scale;
+    };
+    std::optional<PendingFocus> pendingFocus;
 
     std::vector<GuideRow> rows;
     std::string cornerText;

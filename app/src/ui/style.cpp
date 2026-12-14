@@ -1,37 +1,28 @@
 #include "ui/style.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <ctime>
+#include <dirent.h>
+#include <fstream>
+#include <optional>
+#include <sstream>
+
+#include "app_config.hpp"
 
 namespace twinlead::style {
 
 namespace {
 
-const Palette kPurple = {
-    nvgRGB(24, 17, 36),    nvgRGB(118, 94, 166), nvgRGB(222, 208, 250), nvgRGB(68, 39, 116),
-    nvgRGB(44, 30, 72),    nvgRGB(222, 208, 250), nvgRGB(160, 100, 255), nvgRGB(232, 64, 76),
-    nvgRGB(255, 255, 255), nvgRGB(32, 20, 50),   nvgRGB(185, 170, 212), nvgRGB(90, 70, 130),
-    nvgRGB(255, 255, 255), nvgRGB(76, 48, 128),  nvgRGB(128, 128, 30),  nvgRGB(255, 255, 255),
-    nvgRGB(70, 55, 100),   nvgRGB(118, 94, 166), nvgRGB(255, 255, 255), false,
-};
+namespace th = twinlead::theme;
 
-const Palette kDark = {
-    nvgRGB(28, 28, 31),    nvgRGB(72, 72, 80),   nvgRGB(228, 228, 234), nvgRGB(60, 60, 68),
-    nvgRGB(44, 44, 50),    nvgRGB(228, 228, 234), nvgRGB(0, 170, 220),   nvgRGB(232, 64, 76),
-    nvgRGB(255, 255, 255), nvgRGB(24, 24, 28),   nvgRGB(170, 170, 180), nvgRGB(80, 80, 92),
-    nvgRGB(255, 255, 255), nvgRGB(76, 76, 88),   nvgRGB(128, 128, 30),  nvgRGB(255, 255, 255),
-    nvgRGB(64, 64, 72),    nvgRGB(72, 72, 80),   nvgRGB(255, 255, 255), false,
-};
+const char* const kBuiltIn[] = {"purple", "dark", "light", "mediacenter7"};
+constexpr const char* kSystem = "system";
 
-const Palette kLight = {
-    nvgRGB(235, 235, 240), nvgRGB(204, 206, 216), nvgRGB(50, 90, 200),   nvgRGB(214, 220, 236),
-    nvgRGB(250, 250, 252), nvgRGB(50, 90, 200),  nvgRGB(50, 90, 200),   nvgRGB(208, 36, 48),
-    nvgRGB(28, 28, 34),    nvgRGB(255, 255, 255), nvgRGB(96, 96, 108),  nvgRGB(214, 224, 250),
-    nvgRGB(255, 255, 255), nvgRGB(206, 212, 230), nvgRGB(226, 214, 120), nvgRGB(60, 60, 70),
-    nvgRGB(200, 200, 210), nvgRGB(50, 90, 200),  nvgRGB(255, 255, 255), true,
-};
-
-const Palette* g_palette = &kPurple;
+Palette g_palette;
+th::GuideSizes g_sizes;
+th::Layout g_layout;
+std::optional<th::Backdrop> g_backdrop;
 
 // The theme variant of the system, as Borealis read it at start. applyTheme() changes the
 // variant, so keep the first value.
@@ -41,60 +32,275 @@ brls::ThemeVariant systemVariant()
     return variant;
 }
 
+bool isBuiltIn(const std::string& id)
+{
+    for (const char* name : kBuiltIn) {
+        if (id == name) return true;
+    }
+    return false;
+}
+
+std::optional<std::string> readFile(const std::string& path)
+{
+    std::ifstream file(path);
+    if (!file) {
+        return std::nullopt;
+    }
+    std::stringstream text;
+    text << file.rdbuf();
+    return text.str();
+}
+
+std::string builtInPath(const std::string& id) { return std::string(BRLS_ASSET("themes/")) + id + ".json"; }
+
+std::string userPath(const std::string& id) { return userThemeFolder() + "/" + id + ".json"; }
+
+// A user theme can extend a built-in theme.
+std::optional<th::Theme> loadBuiltIn(const std::string& id)
+{
+    if (!isBuiltIn(id)) {
+        return std::nullopt;
+    }
+    auto text = readFile(builtInPath(id));
+    if (!text) {
+        return std::nullopt;
+    }
+    try {
+        return th::parse_theme(*text);
+    } catch (const th::ThemeError& error) {
+        brls::Logger::error("Theme {}: {}", id, error.what());
+        return std::nullopt;
+    }
+}
+
+// Reads the theme with the id. Throws ThemeError when the app cannot use it.
+th::Theme loadTheme(const std::string& id)
+{
+    if (isBuiltIn(id)) {
+        if (auto theme = loadBuiltIn(id)) {
+            return *theme;
+        }
+        throw th::ThemeError("cannot read " + builtInPath(id));
+    }
+    auto text = readFile(userPath(id));
+    if (!text) {
+        throw th::ThemeError("cannot read " + userPath(id));
+    }
+    th::Theme theme = th::parse_theme(*text, loadBuiltIn);
+    if (theme.name.empty()) {
+        theme.name = id;
+    }
+    return theme;
+}
+
+// The ids of the theme files of the user, in the order of the file names.
+std::vector<std::string> userThemeIds()
+{
+    std::vector<std::string> ids;
+    DIR* dir = opendir(userThemeFolder().c_str());
+    if (dir == nullptr) {
+        return ids;
+    }
+    const std::string extension = ".json";
+    while (dirent* entry = readdir(dir)) {
+        std::string name = entry->d_name;
+        if (name.size() <= extension.size() || name[0] == '.' ||
+            name.compare(name.size() - extension.size(), extension.size(), extension) != 0) {
+            continue;
+        }
+        std::string id = name.substr(0, name.size() - extension.size());
+        // The built-in ids and System keep their meaning.
+        if (isBuiltIn(id) || id == kSystem) {
+            brls::Logger::warning("Theme file {}: the name is the name of a built-in theme", name);
+            continue;
+        }
+        ids.push_back(id);
+    }
+    closedir(dir);
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+
+NVGcolor toNvg(const th::Color& c) { return nvgRGBA(c.r, c.g, c.b, c.a); }
+
+Palette toPalette(const th::Theme& theme)
+{
+    const th::Colors& c = theme.colors;
+    Palette p;
+    p.background = toNvg(c.background);
+    p.channelCell = toNvg(c.channel_cell);
+    p.channelCellFocused = toNvg(c.channel_cell_focused);
+    p.programNow = toNvg(c.program_now);
+    p.programLater = toNvg(c.program_later);
+    p.programFocused = toNvg(c.program_focused);
+    p.accent = toNvg(c.accent);
+    p.recording = toNvg(c.recording);
+    p.text = toNvg(c.text);
+    p.textLater = toNvg(c.text_later);
+    p.textOnFocused = toNvg(c.text_on_focused);
+    p.secondaryText = toNvg(c.secondary_text);
+    p.secondaryTextOnFocused = toNvg(c.secondary_text_on_focused);
+    p.timeText = toNvg(c.time_text);
+    p.textOnAccent = toNvg(c.text_on_accent);
+    p.chip = toNvg(c.chip);
+    p.chipNew = toNvg(c.chip_new);
+    p.chipRating = toNvg(c.chip_rating);
+    p.separator = toNvg(c.separator);
+    p.primaryButton = toNvg(c.primary_button);
+    p.primaryButtonText = toNvg(c.primary_button_text);
+    p.cellBorder = toNvg(c.cell_border);
+    p.focusBorder = toNvg(c.focus_border);
+    p.logoBackground = toNvg(c.logo_background);
+    p.menuFocus = toNvg(c.menu_focus);
+    p.menuFocusText = toNvg(c.menu_focus_text);
+    p.light = theme.light;
+    return p;
+}
+
+// The palette before applyTheme() is Purple, the defaults of the theme files.
+const bool g_initialized = [] {
+    g_palette = toPalette(th::Theme{});
+    return true;
+}();
+
 }  // namespace
 
-const Palette& palette() { return *g_palette; }
+const Palette& palette() { return g_palette; }
 
-ThemeChoice themeFromName(const std::string& name)
-{
-    if (name == "dark") return ThemeChoice::Dark;
-    if (name == "light") return ThemeChoice::Light;
-    if (name == "system") return ThemeChoice::System;
-    return ThemeChoice::Purple;
-}
+const th::GuideSizes& guideSizes() { return g_sizes; }
 
-std::string themeName(ThemeChoice choice)
+const th::Layout& layout() { return g_layout; }
+
+void drawBackdrop(NVGcontext* vg, float x, float y, float width, float height)
 {
-    switch (choice) {
-        case ThemeChoice::Dark: return "dark";
-        case ThemeChoice::Light: return "light";
-        case ThemeChoice::System: return "system";
-        default: return "purple";
+    if (!g_backdrop) {
+        return;
+    }
+    const th::Backdrop& b = *g_backdrop;
+    nvgBeginPath(vg);
+    nvgRect(vg, x, y, width, height);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y + height, toNvg(b.top), toNvg(b.bottom)));
+    nvgFill(vg);
+    if (b.glow.a > 0) {
+        float cx = x + width * b.glow_x;
+        float cy = y + height * b.glow_y;
+        float radius = width * b.glow_radius;
+        th::Color clear = b.glow;
+        clear.a = 0;
+        nvgBeginPath(vg);
+        nvgRect(vg, x, y, width, height);
+        nvgFillPaint(vg, nvgRadialGradient(vg, cx, cy, 0, radius, toNvg(b.glow), toNvg(clear)));
+        nvgFill(vg);
     }
 }
 
-std::string themeLabel(ThemeChoice choice) { return brls::getStr("main/theme/" + themeName(choice)); }
-
-void applyTheme(ThemeChoice choice)
+ScreenFrame::ScreenFrame(brls::View* content)
 {
-    brls::ThemeVariant system = systemVariant();
-    switch (choice) {
-        case ThemeChoice::Dark: g_palette = &kDark; break;
-        case ThemeChoice::Light: g_palette = &kLight; break;
-        case ThemeChoice::System: g_palette = system == brls::ThemeVariant::LIGHT ? &kLight : &kDark; break;
-        default: g_palette = &kPurple; break;
+    if (content) {
+        setContentView(content);
     }
-    const Palette& p = *g_palette;
+}
+
+void ScreenFrame::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
+                       brls::FrameContext* ctx)
+{
+    drawBackdrop(vg, x, y, width, height);
+    brls::AppletFrame::draw(vg, x, y, width, height, style, ctx);
+}
+
+std::string userThemeFolder()
+{
+    const std::string& config = twinlead::config().config_path;
+    size_t slash = config.find_last_of('/');
+    return (slash == std::string::npos ? std::string(".") : config.substr(0, slash)) + "/themes";
+}
+
+std::vector<ThemeInfo> themes()
+{
+    std::vector<ThemeInfo> result;
+    for (const char* id : kBuiltIn) {
+        result.push_back({id, themeLabel(id), ""});
+    }
+    for (const auto& id : userThemeIds()) {
+        try {
+            result.push_back({id, loadTheme(id).name, ""});
+        } catch (const th::ThemeError& error) {
+            result.push_back({id, id, error.what()});
+        }
+    }
+    result.push_back({kSystem, themeLabel(kSystem), ""});
+    return result;
+}
+
+std::string themeLabel(const std::string& id)
+{
+    if (isBuiltIn(id) || id == kSystem) {
+        return brls::getStr("main/theme/" + id);
+    }
+    if (!id.empty()) {
+        try {
+            return loadTheme(id).name;
+        } catch (const th::ThemeError&) {
+            return id;
+        }
+    }
+    return brls::getStr("main/theme/purple");
+}
+
+std::string applyTheme(const std::string& id)
+{
+    std::string name = id.empty() ? "purple" : id;
+    if (name == kSystem) {
+        name = systemVariant() == brls::ThemeVariant::LIGHT ? "light" : "dark";
+    }
+    th::Theme theme;
+    std::string problem;
+    try {
+        theme = loadTheme(name);
+    } catch (const th::ThemeError& error) {
+        problem = error.what();
+        brls::Logger::error("Theme {}: {}. The app uses Purple.", name, problem);
+        theme = loadBuiltIn("purple").value_or(th::Theme{});
+    }
+    g_palette = toPalette(theme);
+    g_sizes = theme.guide;
+    g_layout = theme.layout;
+    g_backdrop = theme.backdrop;
+
+    const Palette& p = g_palette;
     auto variant = p.light ? brls::ThemeVariant::LIGHT : brls::ThemeVariant::DARK;
-    auto& theme = p.light ? brls::Theme::getLightTheme() : brls::Theme::getDarkTheme();
-    theme.addColor("brls/background", p.background);
-    theme.addColor("brls/clear", p.background);
-    theme.addColor("brls/accent", p.accent);
-    theme.addColor("brls/highlight/color1", p.accent);
-    theme.addColor("brls/highlight/color2", p.programFocused);
-    theme.addColor("brls/click_pulse", nvgTransRGBA(p.accent, 38));
-    theme.addColor("brls/button/primary_enabled_background", p.primaryButton);
-    theme.addColor("brls/button/primary_enabled_text", p.primaryButtonText);
-    theme.addColor("brls/button/highlight_enabled_text", p.light ? p.accent : p.channelCellFocused);
-    theme.addColor("brls/applet_frame/separator", p.separator);
-    theme.addColor("brls/list/listItem_value_color", p.light ? p.accent : p.channelCellFocused);
-    theme.addColor("twinlead/secondary_text", p.secondaryText);
-    theme.addColor("twinlead/recording", p.recording);
-    theme.addColor("twinlead/channel_cell", p.channelCell);
+    auto& borealis = p.light ? brls::Theme::getLightTheme() : brls::Theme::getDarkTheme();
+    borealis.addColor("brls/background", p.background);
+    borealis.addColor("brls/clear", p.background);
+    borealis.addColor("brls/accent", p.accent);
+    borealis.addColor("brls/highlight/color1", p.accent);
+    borealis.addColor("brls/highlight/color2", p.programFocused);
+    borealis.addColor("brls/click_pulse", nvgTransRGBA(p.accent, 38));
+    borealis.addColor("brls/button/primary_enabled_background", p.primaryButton);
+    borealis.addColor("brls/button/primary_enabled_text", p.primaryButtonText);
+    // A theme can set the focused row of menus. Otherwise set the Borealis colors again, because an
+    // earlier theme can have changed them.
+    NVGcolor focusText = p.light ? p.accent : p.channelCellFocused;
+    if (p.menuFocusText.a > 0) {
+        focusText = p.menuFocusText;
+    }
+    borealis.addColor("brls/highlight/background",
+                      p.menuFocus.a > 0 ? p.menuFocus : p.light ? nvgRGB(252, 255, 248) : nvgRGB(31, 34, 39));
+    borealis.addColor("brls/button/highlight_enabled_text", focusText);
+    borealis.addColor("brls/applet_frame/separator", p.separator);
+    // Borealis draws the selected item of a menu in the value color. With a menu_focus color, use
+    // the text color of the focused row, so that the selected item shows on the focus color.
+    borealis.addColor("brls/list/listItem_value_color",
+                      p.menuFocusText.a > 0 ? p.menuFocusText : p.light ? p.accent : p.channelCellFocused);
+    borealis.addColor("twinlead/secondary_text", p.secondaryText);
+    borealis.addColor("twinlead/recording", p.recording);
+    borealis.addColor("twinlead/channel_cell", p.channelCell);
+    borealis.addColor("twinlead/logo_background", p.logoBackground);
     // The player panels are dark in each theme.
-    theme.addColor("twinlead/osd_text", osdText());
-    theme.addColor("twinlead/osd_secondary_text", nvgRGB(200, 200, 210));
+    borealis.addColor("twinlead/osd_text", osdText());
+    borealis.addColor("twinlead/osd_secondary_text", nvgRGB(200, 200, 210));
     brls::Application::getPlatform()->setThemeVariant(variant);
+    return problem;
 }
 
 static std::string formatLocal(int64_t unixSeconds, const char* format)
@@ -115,6 +321,17 @@ static std::string formatLocal(int64_t unixSeconds, const char* format)
 std::string clockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I:%M %p"); }
 
 std::string shortClockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I:%M"); }
+
+std::string shortDate(int64_t unixSeconds)
+{
+    std::time_t t = (std::time_t)unixSeconds;
+    std::tm local{};
+    localtime_r(&t, &local);
+    char text[32];
+    std::strftime(text, sizeof(text), "%a, %B ", &local);
+    // strftime has no portable flag for a day without a leading zero or space.
+    return std::string(text) + std::to_string(local.tm_mday);
+}
 
 std::string seasonEpisode(const twinlead::Airing& airing)
 {
@@ -189,7 +406,7 @@ void drawFittedText(NVGcontext* vg, float x, float y, float maxWidth, const std:
 
 brls::AppletFrame* screenFrame(brls::View* content)
 {
-    auto* frame = new brls::AppletFrame(content);
+    auto* frame = new ScreenFrame(content);
     frame->setHeaderVisibility(brls::Visibility::GONE);
     frame->setBackgroundColor(background());
     frame->registerAction(brls::getStr("hints/back"), brls::BUTTON_B, [](brls::View*) {

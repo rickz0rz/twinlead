@@ -1,4 +1,5 @@
-// The guide screen: details of the focused program at the top, and the guide grid below.
+// The guide screen: details of the focused program, and the guide grid. The theme puts the
+// details above or below the grid.
 
 #pragma once
 
@@ -38,6 +39,8 @@ private:
     const twinlead::RecordingJob* jobFor(const twinlead::Airing& airing) const;
     void showMessage(const std::string& text);
     void updateHeader();
+    // Moves the details and hides the image, as the theme tells.
+    void applyLayout();
     void watch(size_t row);
     void showDetails(size_t row, const twinlead::Airing& airing);
 
@@ -50,6 +53,8 @@ private:
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
 
+    BRLS_BIND(brls::View, header, "guide/header");
+    BRLS_BIND(brls::Box, details, "guide/details");
     BRLS_BIND(RemoteImage, image, "guide/image");
     BRLS_BIND(brls::Label, title, "guide/title");
     BRLS_BIND(brls::Label, subtitle, "guide/subtitle");

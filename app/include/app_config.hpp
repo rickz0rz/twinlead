@@ -47,7 +47,8 @@ struct AppConfig {
     std::string deinterlace;
     // The mpv "audio-channels" value. An empty value selects the default of the platform.
     std::string audio_channels;
-    // The theme: "purple" (the default), "dark", "light" or "system".
+    // The theme: "purple" (the default), "dark", "light", "system", or the file name of a theme in
+    // the "themes" folder of the configuration, without ".json".
     std::string theme;
     // The channel filter of the guide: a twinlead::filter_id value such as "hd", or
     // "collection:<slug>" for a channel collection. Empty means all channels.

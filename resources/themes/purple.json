@@ -1,0 +1,43 @@
+{
+  "name": "Purple",
+  "light": false,
+  "colors": {
+    "background": "#181124",
+    "channel_cell": "#765EA6",
+    "channel_cell_focused": "#DED0FA",
+    "program_now": "#442774",
+    "program_later": "#2C1E48",
+    "program_focused": "#DED0FA",
+    "accent": "#A064FF",
+    "recording": "#E8404C",
+    "text": "#FFFFFF",
+    "text_later": "#FFFFFF",
+    "text_on_focused": "#201432",
+    "secondary_text": "#B9AAD4",
+    "secondary_text_on_focused": "#5A4682",
+    "time_text": "#B9AAD4",
+    "text_on_accent": "#FFFFFF",
+    "chip": "#4C3080",
+    "chip_new": "#80801E",
+    "chip_rating": "#FFFFFF",
+    "separator": "#463764",
+    "primary_button": "#765EA6",
+    "primary_button_text": "#FFFFFF",
+    "cell_border": "#00000000",
+    "focus_border": "#00000000",
+    "logo_background": "#765EA6",
+    "menu_focus": "#00000000",
+    "menu_focus_text": "#00000000"
+  },
+  "guide": {
+    "row_height": 62,
+    "row_gap": 6,
+    "cell_gap": 6,
+    "channel_width": 200,
+    "corner_radius": 4,
+    "border_width": 0,
+    "title_size": 21,
+    "channel_number_size": 22,
+    "time_size": 20
+  }
+}

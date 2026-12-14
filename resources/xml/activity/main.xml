@@ -1,8 +1,8 @@
-<brls:AppletFrame
+<ScreenFrame
     iconInterpolation="linear"
     headerHidden="true"
     footerHidden="false">
 
     <GuideView />
 
-</brls:AppletFrame>
+</ScreenFrame>

@@ -1,0 +1,60 @@
+{
+  "name": "Media Center 7",
+  "light": false,
+  "colors": {
+    "background": "#0C3275",
+    "channel_cell": "#061638E6",
+    "channel_cell_focused": "#3F6FB0",
+    "program_now": "#16438CB3",
+    "program_later": "#16438C99",
+    "program_focused": "#3F6FB0",
+    "accent": "#4FA3FF",
+    "recording": "#E8404C",
+    "text": "#FFFFFF",
+    "text_later": "#A9BEE0",
+    "text_on_focused": "#FFFFFF",
+    "secondary_text": "#8FB4E8",
+    "secondary_text_on_focused": "#DCE8F8",
+    "time_text": "#FFFFFF",
+    "text_on_accent": "#FFFFFF",
+    "chip": "#1D4A8F",
+    "chip_new": "#6E7F1E",
+    "chip_rating": "#2C5AA8",
+    "separator": "#2C5AA8",
+    "primary_button": "#2F6BC0",
+    "primary_button_text": "#FFFFFF",
+    "cell_border": "#2C5AA8",
+    "focus_border": "#DCE8F8",
+    "logo_background": "#C8D6EC",
+    "menu_focus": "#3F6FB0",
+    "menu_focus_text": "#FFFFFF"
+  },
+  "backdrop": {
+    "top": "#0E3C8C",
+    "bottom": "#082459",
+    "glow": "#3C8CF066",
+    "glow_x": 0.5,
+    "glow_y": 0.3,
+    "glow_radius": 0.7
+  },
+  "guide": {
+    "row_height": 54,
+    "row_gap": 3,
+    "cell_gap": 3,
+    "channel_width": 240,
+    "corner_radius": 0,
+    "border_width": 1,
+    "title_size": 24,
+    "channel_number_size": 22,
+    "time_size": 20
+  },
+  "layout": {
+    "details": "bottom",
+    "details_image": false,
+    "channel_cell": "number_name",
+    "focus": "glossy",
+    "edge_arrows": true,
+    "header": "tabs",
+    "filter": "side"
+  }
+}
