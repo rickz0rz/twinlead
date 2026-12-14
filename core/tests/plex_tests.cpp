@@ -76,7 +76,7 @@ const char* kChannels = R"json({"MediaContainer": {"size": 3, "Channel": [
   {"id": "lineup1-chanA", "gridKey": "lineup1-chanA", "vcn": "4.1", "title": "Network A", "callSign": "WAAA",
    "thumb": "https://images.example/a.png", "language": "en"},
   {"id": "lineup1-chanB", "gridKey": "lineup1-chanB", "vcn": "4.2", "title": "Network B", "callSign": "WAAADT2"},
-  {"id": "lineup1-chanC", "gridKey": "lineup1-chanC", "vcn": "9.1", "title": "Network C", "callSign": "WCCC"}]}})json";
+  {"id": "lineup1-chanC", "gridKey": "lineup1-chanC", "vcn": "009", "title": "Network C", "callSign": "WCCC"}]}})json";
 
 // The episode airs on two channels. The movie starts before the episode on channel A.
 const char* kGrid = R"json({"MediaContainer": {"size": 2, "Metadata": [
@@ -287,6 +287,7 @@ TEST_CASE_FIXTURE(Fixture, "the stream request has the token in a header and not
     CHECK(stream.url.find("X-Plex-Token") == std::string::npos);
     REQUIRE(stream.headers.size() == 1);
     CHECK(stream.headers[0] == "X-Plex-Token: secret-token");
+    CHECK(stream.buffer_seconds > 0);
 }
 
 TEST_CASE_FIXTURE(Fixture, "timeline and stop send the session requests")
@@ -408,6 +409,8 @@ TEST_CASE("the Plex backend shows each channel of the lineup with its airings")
     CHECK(guide[1].airings.empty());
     // No tuner device has channel C, but the guide has an airing for it.
     CHECK(guide[2].channel.hidden);
+    // The lineup number of channel C is "009".
+    CHECK(guide[2].channel.number == "9");
     CHECK(guide[2].airings.size() == 1);
 
     // A second guide request uses the lineup that the backend keeps.
@@ -415,6 +418,36 @@ TEST_CASE("the Plex backend shows each channel of the lineup with its airings")
     backend.guide(1767225600 + 3 * 60 * 60, 3 * 60 * 60);
     REQUIRE(transport->sent.size() == before + 1);
     CHECK(transport->sent.back().url.find("/grid?") != std::string::npos);
+}
+
+TEST_CASE("the Plex backend can keep the zeros at the start of channel numbers")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, kGrid};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::BackendOptions options;
+    options.strip_leading_zeros = false;
+    plex::Backend backend(client, options);
+
+    auto guide = backend.guide(1767225600, 3 * 60 * 60);
+    REQUIRE(guide.size() == 3);
+    CHECK(guide[0].channel.number == "4.1");
+    CHECK(guide[2].channel.number == "009");
+}
+
+TEST_CASE("strip_leading_zeros removes only the zeros at the start of a number")
+{
+    CHECK(plex::strip_leading_zeros("002") == "2");
+    CHECK(plex::strip_leading_zeros("004.1") == "4.1");
+    CHECK(plex::strip_leading_zeros("010") == "10");
+    CHECK(plex::strip_leading_zeros("2") == "2");
+    CHECK(plex::strip_leading_zeros("100") == "100");
+    CHECK(plex::strip_leading_zeros("000") == "0");
+    CHECK(plex::strip_leading_zeros("00.1") == "0.1");
+    CHECK(plex::strip_leading_zeros("0A") == "0A");
+    CHECK(plex::strip_leading_zeros("") == "");
 }
 
 TEST_CASE("the Plex backend tunes a channel, reports the playback and stops the session")

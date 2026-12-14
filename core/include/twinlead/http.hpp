@@ -21,6 +21,10 @@ struct HttpResponse {
 struct StreamRequest {
     std::string url;
     std::vector<std::string> headers;  // For example "X-Plex-Token: <token>".
+    // The seconds of stream that the player keeps before it starts, and before it continues
+    // after the data stops. 0 means the default of the player. A stream that the server makes in
+    // short segments at the live edge needs some seconds, else the audio stops for short times.
+    double buffer_seconds = 0;
 };
 
 class HttpTransport {

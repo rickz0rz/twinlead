@@ -243,9 +243,14 @@ void MpvPlayer::processEvents()
             case kDuration:
                 duration_ = known ? *static_cast<double*>(p->data) : 0;
                 break;
-            case kPausedForCache:
-                buffering_ = known && *static_cast<int*>(p->data);
+            case kPausedForCache: {
+                bool buffering = known && *static_cast<int*>(p->data);
+                if (buffering && !buffering_ && !waitingFirstFrame_) {
+                    brls::Logger::info("mpv: waiting for the stream");
+                }
+                buffering_ = buffering;
                 break;
+            }
             case kIdleActive:
                 idle_ = !known || *static_cast<int*>(p->data);
                 break;
@@ -313,9 +318,10 @@ void MpvPlayer::command(std::initializer_list<const char*> args)
     check(mpv_command_async(mpv, 0, cmd.data()), cmd[0]);
 }
 
-void MpvPlayer::load(const std::string& url, double startSeconds, const std::vector<std::string>& headers)
+void MpvPlayer::load(const std::string& url, double startSeconds, const std::vector<std::string>& headers,
+                     double bufferSeconds)
 {
-    brls::Logger::info("mpv: load {} at {:.0f} s", url, startSeconds);
+    brls::Logger::info("mpv: load {} at {:.0f} s, buffer {:.0f} s", url, startSeconds, bufferSeconds);
     if (mpv) {
         // The option applies to the files that load after it, so set it before each load. An
         // empty list removes the headers of the stream before.
@@ -339,8 +345,20 @@ void MpvPlayer::load(const std::string& url, double startSeconds, const std::vec
     position_ = 0;
     duration_ = 0;
     lastError_.clear();
+    // Options for this file only. mpv sets them again to the global values at the next load.
+    std::vector<std::string> fileOptions;
     if (startSeconds > 0) {
-        std::string options = "start=" + std::to_string(startSeconds);
+        fileOptions.push_back("start=" + std::to_string(startSeconds));
+    }
+    if (bufferSeconds > 0) {
+        fileOptions.push_back("cache-pause-initial=yes");
+        fileOptions.push_back("cache-pause-wait=" + std::to_string(bufferSeconds));
+    }
+    if (!fileOptions.empty()) {
+        std::string options;
+        for (const auto& option : fileOptions) {
+            options += (options.empty() ? "" : ",") + option;
+        }
         // The fourth argument of loadfile changed in mpv 0.38 (an index came before the options).
 #if MPV_CLIENT_API_VERSION >= MPV_MAKE_VERSION(2, 3)
         command({"loadfile", url.c_str(), "replace", "-1", options.c_str()});

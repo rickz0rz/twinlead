@@ -83,13 +83,12 @@ The first version keeps one server. More than one saved server is a possible lat
 
 ### The server screen
 
-The server screen lists the servers that the discovery finds, for all server types. Each row shows the type of the server. "Enter Address" asks for the address first, then tries each server type in this order:
+The first screen is "Choose a Server". It has one item for each server type. Each item opens the screen of that type:
 
-1. Channels DVR: `GET /status`.
-2. Jellyfin and Emby: `GET /System/Info/Public`. The `ProductName` field tells the two apart.
-3. Plex: `GET /identity`.
+- "Channels DVR Server" lists the servers that Bonjour finds. "Enter Address" takes the address of a server.
+- "Plex Media Server" opens the Plex sign-in screen.
 
-After the app knows the type, it starts the sign-in of that type, if necessary.
+A new server type adds one item and one screen. The detail text of an item shows the name of the current server of that type. After the app saves a server, it closes "Choose a Server" and the screens above it.
 
 ### Text in the UI
 

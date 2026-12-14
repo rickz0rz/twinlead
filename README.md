@@ -163,9 +163,11 @@ The fonts of Borealis are the fonts of the Switch, and they belong to Nintendo. 
 
 ## Select the server
 
-At the first start, the app shows the server screen. The screen lists the Channels DVR servers that it finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
+At the first start, the app shows the "Choose a Server" screen. Select the type of server.
 
-For a Plex Media Server with Live TV, select "Sign in to Plex". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
+For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
+
+For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
 
 The app saves the server only when the server answers. To change the server later, press + in the guide and select "Change Server".
 
@@ -189,9 +191,9 @@ The app saves the server in a JSON file:
 }
 ```
 
-For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the Twinlead device.
+For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the Twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `plex_client_id`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `plex_client_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
 The theme is `purple` (the default), `dark`, `light` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 
@@ -245,7 +247,7 @@ In the guide:
 | L, R | Go up or down one page. |
 | Y | Open the Filter menu. |
 | − | Open the recordings. |
-| + | Open the Options menu: get the guide again, change the server, select the theme, or show the About screen. |
+| + | Open the Options menu: get the guide again, change the server, select the theme, or show the About screen. With a Plex server, "Channel Numbers" changes the channel numbers between "2" and "002". |
 | B | Exit the app. The app asks first. |
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.

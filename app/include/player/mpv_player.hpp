@@ -53,7 +53,10 @@ public:
 
     // Opens a stream. headers are more HTTP header lines for the requests of this stream, for
     // example a token. The log shows the URL but not the headers.
-    void load(const std::string& url, double startSeconds = 0, const std::vector<std::string>& headers = {});
+    // bufferSeconds > 0 makes the player wait for that much of the stream before it starts, and
+    // after the data stops. It applies only to this file.
+    void load(const std::string& url, double startSeconds = 0, const std::vector<std::string>& headers = {},
+              double bufferSeconds = 0);
     void stop();
     void setPaused(bool paused);
     void togglePause() { setPaused(!paused_); }

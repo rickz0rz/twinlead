@@ -15,9 +15,18 @@
 
 namespace twinlead::plex {
 
+// Removes the zeros at the start of a channel number, for example "002" to "2" and "004.1" to
+// "4.1". A number that is only zeros keeps one zero. Other text does not change.
+std::string strip_leading_zeros(const std::string& number);
+
+struct BackendOptions {
+    // Plex lineups can have numbers such as "002". When true, the guide shows "2".
+    bool strip_leading_zeros = true;
+};
+
 class Backend : public twinlead::Backend {
 public:
-    explicit Backend(std::shared_ptr<Client> client);
+    explicit Backend(std::shared_ptr<Client> client, BackendOptions options = {});
 
     std::string server_type() const override { return "plex"; }
 
@@ -39,6 +48,7 @@ private:
     std::vector<Lineup> lineups() const;
 
     std::shared_ptr<Client> client_;
+    BackendOptions options_;
     mutable std::mutex mutex_;
     mutable std::vector<Lineup> lineups_;
     mutable std::chrono::steady_clock::time_point lineups_time_;

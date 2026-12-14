@@ -596,6 +596,9 @@ StreamRequest Client::live_stream(const LiveSession& session) const
     StreamRequest stream;
     stream.url = base_url_ + live_path(session) + "&" + client_query(session.playback_session, false);
     stream.headers.push_back("X-Plex-Token: " + token_);
+    // The server makes segments of 1 second while the tuner sends the channel. A player at the
+    // live edge waits for each segment.
+    stream.buffer_seconds = 3;
     return stream;
 }
 

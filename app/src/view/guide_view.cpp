@@ -188,6 +188,18 @@ void GuideView::showOptions()
     actions.push_back([]() { brls::sync([]() { style::pushScreen(new ServerActivity(false)); }); });
     items.push_back(theme);
     actions.push_back([]() { brls::sync([]() { showThemes(); }); });
+    if (config.server_type == "plex") {
+        // Plex lineups can have numbers such as "002". The item shows the current format.
+        items.push_back("main/guide/channel_numbers"_i18n + ": " + (config.plex_channel_zeros ? "002" : "2"));
+        actions.push_back([]() {
+            brls::sync([]() {
+                if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
+                    brls::Application::notify(
+                        brls::getStr("main/server/save_error", twinlead::config().config_path));
+                }
+            });
+        });
+    }
     items.push_back("main/guide/clear_cache"_i18n);
     actions.push_back([]() {
         // Deleting many files on the SD card takes time. A thread deletes them.

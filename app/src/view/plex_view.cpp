@@ -1,4 +1,5 @@
 #include "view/plex_view.hpp"
+#include "view/server_view.hpp"
 
 #include <algorithm>
 
@@ -313,13 +314,7 @@ void PlexSignInView::connect(const twinlead::plex::Server& server)
             if (!twinlead::use_plex_server(result.url, server.name, server.access_token)) {
                 brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
             }
-            // Close this screen and the server screen. Do it on the next frame: the view must not
-            // delete itself during its own action.
-            brls::sync([]() {
-                brls::Application::popActivity(brls::TransitionAnimation::NONE, []() {
-                    brls::Application::popActivity(brls::TransitionAnimation::NONE);
-                });
-            });
+            twinlead::closeServerScreens();
         });
     });
 }

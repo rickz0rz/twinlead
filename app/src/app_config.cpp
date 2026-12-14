@@ -58,6 +58,7 @@ void read_config_file(AppConfig& result)
         result.theme = json.value("theme", "");
         result.guide_filter = json.value("guide_filter", "");
         result.caption_style = json.value("caption_style", "");
+        result.plex_channel_zeros = json.value("plex_channel_zeros", false);
     } catch (const std::exception& error) {
         brls::Logger::error("Cannot read {}: {}", result.config_path, error.what());
     }
@@ -147,7 +148,9 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
     if (config.server_type == "plex") {
         auto client = std::make_shared<twinlead::plex::Client>(config.server_url, config.server_token,
                                                                plex_client_info());
-        return std::make_shared<twinlead::plex::Backend>(client);
+        twinlead::plex::BackendOptions options;
+        options.strip_leading_zeros = !config.plex_channel_zeros;
+        return std::make_shared<twinlead::plex::Backend>(client, options);
     }
     return std::make_shared<twinlead::channelsdvr::Backend>(
         std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
@@ -269,6 +272,18 @@ bool save_caption_style(const std::string& style)
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);
     }
+    return saved;
+}
+
+bool save_plex_channel_zeros(bool keep)
+{
+    g_config.plex_channel_zeros = keep;
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["plex_channel_zeros"] = keep; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    g_backend = make_backend(g_config);
+    g_server_changed.fire();
     return saved;
 }
 

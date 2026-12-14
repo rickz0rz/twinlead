@@ -49,6 +49,9 @@ struct AppConfig {
     // The style of the captions: "outline" (the default, text with a black outline) or
     // "background" (text on black boxes, as on a TV).
     std::string caption_style;
+    // Plex lineups can have channel numbers such as "002". When false (the default), the guide
+    // shows "2", as Channels DVR does. From the "plex_channel_zeros" value.
+    bool plex_channel_zeros = false;
 };
 
 // Reads the configuration. The first source that has a server URL wins:
@@ -89,6 +92,9 @@ bool save_theme(const std::string& theme);
 bool save_guide_filter(const std::string& filter);
 // Writes the caption style to the configuration file.
 bool save_caption_style(const std::string& style);
+// Writes the plex_channel_zeros value, makes the backend again and sends server_changed(), so
+// that the guide gets the channels again.
+bool save_plex_channel_zeros(bool keep);
 
 const AppConfig& config();
 void set_config(AppConfig config);

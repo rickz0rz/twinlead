@@ -89,6 +89,8 @@ Important details from the tests:
 
 `plex::Client::live_stream_url()` gives a URL with the token in its query. Do not write this URL to the log. The app uses `plex::Client::live_stream()` instead. It gives the URL without the token and an `X-Plex-Token` header line. mpv sends the header with the `http-header-fields` option, also for the playlists and the segments of the HLS stream. The app log shows the URL, but not the token.
 
+The server makes segments of 1 second while the tuner sends the channel. A player at the live edge waits for each segment, and the audio stops for short times. `StreamRequest::buffer_seconds` is 3 for a Plex stream. The app then sets the mpv options `cache-pause-initial` and `cache-pause-wait` for that stream only. In a test of 2026-12-13, playback without the buffer had 4 audio underruns in 45 seconds. With the buffer, it had none in 60 seconds. The first frame comes at the same time, but the playback starts 3 seconds later.
+
 ## Server problems
 
 - A Plex Media Server on macOS needs the Local Network permission to read the tuners. Without it, the tune request fails with "Could not tune channel. Please check your tuner or antenna." The server log shows "No route to host" for the tuner address.
@@ -100,7 +102,7 @@ Important details from the tests:
    - `plex::Client` for the DVRs, the channels, the guide, tune, the stream URL, the timeline and stop.
    - Tests with made-up data, and a `--plex` option in `twinlead_probe`.
 2. **App connection.** Done:
-   - The server screen has the item "Sign in to Plex". The sign-in screen shows the PIN code and checks it each 2 seconds. When the code expires, the screen gets a new code.
+   - The "Choose a Server" screen has the item "Plex Media Server". It opens the sign-in screen. The sign-in screen shows the PIN code and checks it each 2 seconds. When the code expires, the screen gets a new code.
    - After the sign-in, the screen lists the servers of the account. The app tries the addresses of the selected server in this order: local, then remote, then the relay. A local `plex.direct` address is followed by the plain `http` address, because some routers do not resolve `plex.direct` names to local addresses. The app uses the first address that answers `GET /livetv/dvrs`.
    - The guide shows each channel of the lineups of all DVRs of the server. The backend keeps the DVRs and their channels for 30 minutes.
    - The player tunes the channel on a background thread, then plays the stream. It sends the timeline each 10 seconds. When the player changes the channel or closes, it sends the timeline with `state=stopped`, then stops the session.

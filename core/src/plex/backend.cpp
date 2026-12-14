@@ -1,5 +1,6 @@
 #include "twinlead/plex/backend.hpp"
 
+#include <cctype>
 #include <map>
 
 namespace twinlead::plex {
@@ -41,7 +42,27 @@ private:
 
 }  // namespace
 
-Backend::Backend(std::shared_ptr<Client> client) : client_(std::move(client)) {}
+std::string strip_leading_zeros(const std::string& number)
+{
+    size_t zeros = 0;
+    while (zeros < number.size() && number[zeros] == '0') {
+        zeros++;
+    }
+    // Keep the last zero before a dot or at the end: "000" is "0", "00.1" is "0.1".
+    if (zeros > 0 && (zeros == number.size() || number[zeros] == '.')) {
+        zeros--;
+    }
+    // Change only a number: "0A" stays "0A".
+    if (zeros == 0 || !std::isdigit(static_cast<unsigned char>(number[zeros]))) {
+        return number;
+    }
+    return number.substr(zeros);
+}
+
+Backend::Backend(std::shared_ptr<Client> client, BackendOptions options)
+    : client_(std::move(client)), options_(options)
+{
+}
 
 std::vector<Backend::Lineup> Backend::lineups() const
 {
@@ -60,6 +81,11 @@ std::vector<Backend::Lineup> Backend::lineups() const
         }
         Lineup lineup;
         lineup.channels = client_->channels(dvr);
+        if (options_.strip_leading_zeros) {
+            for (auto& channel : lineup.channels) {
+                channel.number = strip_leading_zeros(channel.number);
+            }
+        }
         lineup.dvr = std::move(dvr);
         result.push_back(std::move(lineup));
     }

@@ -50,6 +50,7 @@
     "no_data": "No Guide Data",
     "options": "Options",
     "change_server": "Change Server",
+    "channel_numbers": "Channel Numbers",
     "clear_cache": "Clear Image Cache",
     "cache_cleared": "Cleared the image cache.",
     "about": "About",
@@ -151,8 +152,13 @@
     "not_supported": "Twinlead can't show the recordings of this server yet."
   },
   "server": {
-    "title": "Channels DVR Server",
-    "intro": "Pick a server on your network or enter its address. You can change this later from the guide's Options menu (+).",
+    "title": "Choose a Server",
+    "intro": "Choose the type of server. You can change this later from the guide's Options menu (+).",
+    "channels": "Channels DVR Server",
+    "channels_detail": "Find a server on your network",
+    "channels_intro": "Pick a server on your network or enter its address.",
+    "plex": "Plex Media Server",
+    "plex_detail": "Sign in with your Plex account",
     "searching": "Looking for servers...",
     "found": "Servers on your network",
     "none": "No servers found. Make sure Channels DVR Server is running on the same network, or enter its address.",
@@ -163,9 +169,7 @@
     "connecting": "Connecting to {}...",
     "error": "Couldn't reach Channels DVR Server at {}.",
     "save_error": "Couldn't save the server settings to {}",
-    "exit": "Exit",
-    "plex": "Sign in to Plex",
-    "plex_detail": "Live TV from a Plex Media Server"
+    "exit": "Exit"
   },
   "about": {
     "version": "Version {}",

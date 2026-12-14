@@ -268,7 +268,8 @@ void PlayerView::openChannel(size_t index)
             }
             this->liveStream = stream;
             this->nextReportTime = 0;
-            MpvPlayer::instance().load(stream->request().url, 0, stream->request().headers);
+            MpvPlayer::instance().load(stream->request().url, 0, stream->request().headers,
+                                       stream->request().buffer_seconds);
         });
     });
 }

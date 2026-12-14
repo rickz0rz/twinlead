@@ -1,5 +1,8 @@
 #include "view/server_view.hpp"
 
+#include <functional>
+#include <memory>
+
 #include "app_config.hpp"
 #include "ui/style.hpp"
 #include "view/plex_view.hpp"
@@ -23,7 +26,7 @@ brls::Label* makeLabel(const std::string& text, float size, NVGcolor color)
 
 }  // namespace
 
-ServerView::ServerView(bool firstRun) : firstRun(firstRun)
+ServerView::ServerView(bool firstRun)
 {
     this->setAxis(brls::Axis::COLUMN);
     this->setPadding(40, 80, 30, 80);
@@ -31,6 +34,85 @@ ServerView::ServerView(bool firstRun) : firstRun(firstRun)
 
     this->addView(makeLabel("main/server/title"_i18n, 32, style::text()));
     auto* intro = makeLabel("main/server/intro"_i18n, 20, style::secondaryText());
+    intro->setMarginTop(10);
+    intro->setMarginBottom(24);
+    this->addView(intro);
+
+    // The detail text of the type of the current server shows its name.
+    const auto& config = twinlead::config();
+    std::string current;
+    if (!config.server_url.empty()) {
+        current = "main/server/current"_i18n + ": " + (config.server_name.empty() ? config.server_url : config.server_name);
+    }
+    bool plexCurrent = config.server_type == "plex";
+
+    auto* channels = new brls::DetailCell();
+    channels->setText("main/server/channels"_i18n);
+    channels->setDetailText(!current.empty() && !plexCurrent ? current : "main/server/channels_detail"_i18n);
+    channels->registerClickAction([](brls::View*) {
+        style::pushScreen(new ChannelsServerActivity());
+        return true;
+    });
+    auto* plex = new brls::DetailCell();
+    plex->setText("main/server/plex"_i18n);
+    plex->setDetailText(!current.empty() && plexCurrent ? current : "main/server/plex_detail"_i18n);
+    plex->registerClickAction([](brls::View*) {
+        style::pushScreen(new PlexSignInActivity());
+        return true;
+    });
+    this->addView(channels);
+    this->addView(plex);
+
+    if (firstRun) {
+        // There is no screen to go back to, so + closes the app. ServerActivity disables B.
+        this->registerAction("main/server/exit"_i18n, brls::BUTTON_START, [](brls::View*) {
+            brls::Application::quit();
+            return true;
+        });
+    }
+}
+
+brls::View* ServerActivity::createContentView()
+{
+    auto* frame = style::screenFrame(new ServerView(firstRun));
+    if (firstRun) {
+        // Replace the Back action of the frame: without a server, there is no screen to go back to.
+        frame->registerAction("", brls::BUTTON_B, [](brls::View*) { return true; }, true);
+    }
+    return frame;
+}
+
+void closeServerScreens()
+{
+    // Do it on the next frame: a view must not delete itself during its own action.
+    brls::sync([]() {
+        auto stack = brls::Application::getActivitiesStack();
+        size_t count = 0;
+        for (size_t i = 0; i < stack.size(); i++) {
+            if (dynamic_cast<ServerActivity*>(stack[i])) {
+                count = stack.size() - i;
+                break;
+            }
+        }
+        auto pop = std::make_shared<std::function<void(size_t)>>();
+        *pop = [pop](size_t remaining) {
+            if (remaining == 0) {
+                return;
+            }
+            brls::Application::popActivity(brls::TransitionAnimation::NONE, [pop, remaining]() { (*pop)(remaining - 1); });
+        };
+        (*pop)(count);
+    });
+}
+
+ChannelsServerView::ChannelsServerView()
+{
+    this->setAxis(brls::Axis::COLUMN);
+    this->setPadding(40, 80, 30, 80);
+    this->setGrow(1);
+
+    this->addView(makeLabel("main/server/channels"_i18n, 32, style::text()));
+    auto* intro = makeLabel("main/server/channels_intro"_i18n, 20, style::secondaryText());
     intro->setMarginTop(10);
     this->addView(intro);
     status = makeLabel("", 20, style::text());
@@ -47,8 +129,6 @@ ServerView::ServerView(bool firstRun) : firstRun(firstRun)
     enterCell = addCell("main/server/enter"_i18n, "", [this]() { enterAddress(); });
     content->addView(enterCell);
     content->addView(addCell("main/server/search"_i18n, "", [this]() { search(); }));
-    content->addView(addCell("main/server/plex"_i18n, "main/server/plex_detail"_i18n,
-                             []() { style::pushScreen(new PlexSignInActivity()); }));
     scroll->setContentView(content);
     this->addView(scroll);
 
@@ -56,18 +136,11 @@ ServerView::ServerView(bool firstRun) : firstRun(firstRun)
         search();
         return true;
     });
-    if (firstRun) {
-        // There is no screen to go back to, so + closes the app. ServerActivity disables B.
-        this->registerAction("main/server/exit"_i18n, brls::BUTTON_START, [](brls::View*) {
-            brls::Application::quit();
-            return true;
-        });
-    }
 
     search();
 }
 
-brls::DetailCell* ServerView::addCell(const std::string& title, const std::string& detail, std::function<void()> action)
+brls::DetailCell* ChannelsServerView::addCell(const std::string& title, const std::string& detail, std::function<void()> action)
 {
     auto* cell = new brls::DetailCell();
     cell->setText(title);
@@ -81,9 +154,9 @@ brls::DetailCell* ServerView::addCell(const std::string& title, const std::strin
     return cell;
 }
 
-void ServerView::setStatus(const std::string& text) { status->setText(text); }
+void ChannelsServerView::setStatus(const std::string& text) { status->setText(text); }
 
-void ServerView::search()
+void ChannelsServerView::search()
 {
     if (busy) {
         return;
@@ -115,10 +188,11 @@ void ServerView::search()
     });
 }
 
-void ServerView::showServers(const std::vector<twinlead::channelsdvr::DiscoveredServer>& servers)
+void ChannelsServerView::showServers(const std::vector<twinlead::channelsdvr::DiscoveredServer>& servers)
 {
     // The focus can be on a server cell only when the search started from Y. Move it first.
     brls::View* focus = brls::Application::getCurrentFocus();
+    bool focusOnEnter = focus == enterCell;
     bool focusInList = false;
     for (brls::View* view = focus; view; view = view->getParent()) {
         if (view == list) {
@@ -145,13 +219,13 @@ void ServerView::showServers(const std::vector<twinlead::channelsdvr::Discovered
     } else {
         setStatus("main/server/found"_i18n);
     }
-    // At the first start, put the focus on the first server.
-    if (!servers.empty() && (firstRun || focusInList)) {
+    // When the person did not move the focus, put it on the first server.
+    if (!servers.empty() && (focusOnEnter || focusInList)) {
         brls::Application::giveFocus(list->getChildren().front());
     }
 }
 
-void ServerView::enterAddress()
+void ChannelsServerView::enterAddress()
 {
     std::string initial = twinlead::config().server_url;
     brls::Application::getImeManager()->openForText(
@@ -165,7 +239,7 @@ void ServerView::enterAddress()
         "main/server/enter"_i18n, "main/server/enter_hint"_i18n, 128, initial);
 }
 
-void ServerView::connect(const std::string& url, const std::string& name)
+void ChannelsServerView::connect(const std::string& url, const std::string& name)
 {
     if (busy) {
         return;
@@ -194,19 +268,11 @@ void ServerView::connect(const std::string& url, const std::string& name)
             if (!twinlead::use_server(url, name)) {
                 brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
             }
-            brls::Application::popActivity(brls::TransitionAnimation::NONE);
+            closeServerScreens();
         });
     });
 }
 
-brls::View* ServerActivity::createContentView()
-{
-    auto* frame = style::screenFrame(new ServerView(firstRun));
-    if (firstRun) {
-        // Replace the Back action of the frame: without a server, there is no screen to go back to.
-        frame->registerAction("", brls::BUTTON_B, [](brls::View*) { return true; }, true);
-    }
-    return frame;
-}
+brls::View* ChannelsServerActivity::createContentView() { return style::screenFrame(new ChannelsServerView()); }
 
 }  // namespace twinlead
