@@ -3,6 +3,9 @@
 # Each push and pull request: run the tests of the client library, and build the Switch NRO. The
 # NRO links an FFmpeg with the patches in patches/ffmpeg (see scripts/build-switch-ffmpeg.sh).
 # Each push and pull request also builds the Linux AppImage (see packaging/linux).
+# The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub
+# container registry, and makes a new container only when its Dockerfile changes (see
+# scripts/ci-image.sh).
 # A tag "v<version>" (for example v0.1.0) also makes a GitHub release with the NRO and the AppImage.
 # The tag must have the same version as CMakeLists.txt. A tag with a suffix (for example
 # v0.3.0-beta.1) makes a pre-release.
@@ -42,17 +45,21 @@ jobs:
   switch:
     name: Switch NRO
     runs-on: ubuntu-latest
-    container: devkitpro/devkita64:latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
 
-      - name: Install dependencies
-        run: |
-          # switch-libmpv needs switch-libjpeg-turbo, but does not install it.
-          dkp-pacman -Syu --noconfirm --needed switch-curl switch-glfw switch-libmpv switch-libjpeg-turbo \
-            switch-ffmpeg dkp-toolchain-vars
+      # The build runs in the container of packaging/switch/Dockerfile. The container has the
+      # libraries of devkitPro, so this job does not download packages from devkitPro.
+      - name: Get the build container
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PUSH_IMAGE: ${{ github.event_name != 'pull_request' }}
+        run: scripts/ci-image.sh twinlead-switch packaging/switch
 
       # The patched FFmpeg takes some minutes to build. The cache keeps it until the script or a
       # patch changes.
@@ -63,12 +70,14 @@ jobs:
           key: ffmpeg-switch-${{ hashFiles('scripts/build-switch-ffmpeg.sh', 'patches/ffmpeg/*.patch') }}
 
       - name: Build the patched FFmpeg
-        run: DEVKITPRO=/opt/devkitpro scripts/build-switch-ffmpeg.sh
+        run: |
+          docker run --rm -v "$PWD":/src -w /src -e DEVKITPRO=/opt/devkitpro twinlead-switch \
+            scripts/build-switch-ffmpeg.sh
 
       - name: Build
         run: |
-          cmake -B build_switch -DPLATFORM_SWITCH=ON
-          cmake --build build_switch -j"$(nproc)" --target twinlead.nro
+          docker run --rm -v "$PWD":/src -w /src twinlead-switch bash -c \
+            "cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch -j$(nproc) --target twinlead.nro"
 
       - name: Package
         run: |
@@ -88,6 +97,9 @@ jobs:
   linux:
     name: Linux AppImage
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
       - uses: actions/checkout@v7
         with:
@@ -95,8 +107,11 @@ jobs:
 
       # The build runs in the container of packaging/linux/Dockerfile (Ubuntu 22.04), so the
       # AppImage also runs on Linux systems with an older glibc.
-      - name: Make the build container
-        run: docker build -t twinlead-linux packaging/linux
+      - name: Get the build container
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          PUSH_IMAGE: ${{ github.event_name != 'pull_request' }}
+        run: scripts/ci-image.sh twinlead-linux packaging/linux
 
       # FFmpeg, libplacebo and libmpv take some minutes to build. The cache keeps them until the
       # script, a patch or the container changes.

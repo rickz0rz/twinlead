@@ -120,6 +120,18 @@ cmake --build build_switch -j
 
 The result is `build_switch/twinlead.nro`. Copy it to `sdmc:/switch/twinlead/` on the SD card.
 
+### Build for the Switch in Docker
+
+You can also build in the container that CI uses. The container has devkitPro and the libraries, so you do not install them.
+
+```sh
+docker build -t twinlead-switch packaging/switch
+docker run --rm -v "$PWD":/src -w /src -e DEVKITPRO=/opt/devkitpro twinlead-switch scripts/build-switch-ffmpeg.sh
+docker run --rm -v "$PWD":/src -w /src twinlead-switch bash -c "cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch -j"
+```
+
+CI keeps the Switch and Linux containers in the GitHub container registry. CI makes a new container only when its Dockerfile changes. To get newer devkitPro packages, change the date in `packaging/switch/Dockerfile`.
+
 The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `branding/twinlead-icon-1024.png`.
 
 ## Build for Linux and the Steam Deck
@@ -361,6 +373,7 @@ GitHub Actions builds the app with `.github/workflows/build.yml`:
 
 - Each push and pull request runs the tests of the client library, builds the Switch NRO and builds the Linux AppImage. The NRO, the zip and the AppImage are artifacts of the run.
 - A tag `v<version>` also makes a GitHub release with `twinlead.nro`, `twinlead.zip` and `twinlead-x86_64.AppImage`.
+- The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub container registry. A run downloads the container and does not install packages. CI makes a new container only when its Dockerfile changes.
 
 To make a release:
 
