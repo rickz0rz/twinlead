@@ -11,6 +11,11 @@ twinlead is a TV guide and player for Channels DVR on the Nintendo Switch, the S
 
 twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), Plex, Inc. and the Jellyfin project did not make it and do not support it. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
 
+<p align="center">
+  <img src="docs/screenshots/guide-purple.png" alt="The guide in the Purple theme" width="49%">
+  <img src="docs/screenshots/guide-mc7.png" alt="The guide in the Media Center 7 theme" width="49%">
+</p>
+
 ## Features
 
 - The guide of the server, with filters for HD channels, favorites, categories and channel collections.
@@ -20,6 +25,11 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 - Built-in themes, and themes that you make.
 
 With a Jellyfin or Plex server, the app has the guide and live TV only.
+
+<p align="center">
+  <img src="docs/screenshots/details.png" alt="The details of a program, with the recording buttons" width="49%">
+  <img src="docs/screenshots/player.png" alt="The player with the time bar and the program information" width="49%">
+</p>
 
 ## Install on the Switch
 

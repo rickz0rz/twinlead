@@ -18,6 +18,7 @@ This document is for people who change the code of twinlead. To build the app, s
 | `library/borealis/` | Borealis, as a git submodule. |
 | `docs/channels-dvr-api.md` | The endpoints of the Channels DVR API. |
 | `docs/design/` | Design documents for changes that are not implemented yet. |
+| `docs/screenshots/` | Screenshots for the README. They show made-up channels and programs from a test server, not a real lineup. |
 
 ## Profiles
 
