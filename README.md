@@ -1,4 +1,9 @@
-<img src="branding/twinlead-logo-color-on-light.svg" alt="Twinlead" width="320">
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="branding/twinlead-logo-color-on-dark.svg">
+    <img src="branding/twinlead-logo-color-on-light.svg" alt="Twinlead" width="320">
+  </picture>
+</p>
 
 # Twinlead
 
