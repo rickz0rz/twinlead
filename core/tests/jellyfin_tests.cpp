@@ -389,7 +389,7 @@ TEST_CASE("the Jellyfin backend lists the recordings by series")
                                                      "user-1", transport);
     jellyfin::Backend backend(client);
     auto recordings = backend.recordings();
-    REQUIRE(recordings);
+    REQUIRE((recordings != nullptr));
     CHECK_FALSE(recordings->can_delete());
 
     auto list = recordings->list();

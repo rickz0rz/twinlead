@@ -556,7 +556,7 @@ TEST_CASE("the Plex backend lists only the DVR recordings of the show and movie 
     auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
     plex::Backend backend(client);
     auto recordings = backend.recordings();
-    REQUIRE(recordings);
+    REQUIRE((recordings != nullptr));
     CHECK_FALSE(recordings->can_delete());
 
     auto list = recordings->list();
@@ -646,7 +646,7 @@ TEST_CASE("the Channels DVR backend gives the recordings of the DVR")
     auto client = std::make_shared<channelsdvr::Client>("http://192.0.2.10:8089", transport);
     channelsdvr::Backend backend(client);
     auto recordings = backend.recordings();
-    REQUIRE(recordings);
+    REQUIRE((recordings != nullptr));
     CHECK(recordings->can_delete());
 
     Episode episode;
