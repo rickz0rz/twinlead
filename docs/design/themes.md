@@ -105,7 +105,7 @@ With `"details": "bottom"`, the grid puts the space that no full row fits in abo
 The core library reads the files (`core/src/theme.cpp`). It gives an error for bad JSON, an unknown key, a bad value, or an `extends` with no built-in theme.
 
 - In the theme menu, a file with an error shows "(error)" after its name. When a person selects it, the app shows the error.
-- When the theme in `config.json` has an error at start, the app uses Purple and shows the error.
+- When the theme in `config.json` has an error at start, the app uses Dark and shows the error.
 
 ## Scope
 

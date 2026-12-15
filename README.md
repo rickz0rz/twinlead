@@ -12,7 +12,7 @@ twinlead is a TV guide and player for Channels DVR on the Nintendo Switch, the S
 twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), Plex, Inc. and the Jellyfin project did not make it and do not support it. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
 
 <p align="center">
-  <img src="docs/screenshots/guide-purple.png" alt="The guide in the Purple theme" width="49%">
+  <img src="docs/screenshots/guide-dark.png" alt="The guide in the Dark theme" width="49%">
   <img src="docs/screenshots/guide-mc7.png" alt="The guide in the Media Center 7 theme" width="49%">
 </p>
 
@@ -170,7 +170,7 @@ The app saves the server in a JSON file:
 {
   "server_url": "http://192.0.2.10:8089",
   "server_name": "Living Room",
-  "theme": "purple",
+  "theme": "dark",
   "guide_filter": "hd",
   "caption_style": "outline",
   "log_file": "sdmc:/config/twinlead/twinlead.log"
@@ -183,7 +183,7 @@ For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, 
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
-The theme is `purple` (the default), `dark`, `light`, `mediacenter7` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
+The theme is `dark` (the default), `light`, `purple`, `mediacenter7` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 
 ### Custom themes
 

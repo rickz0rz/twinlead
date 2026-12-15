@@ -16,7 +16,7 @@ namespace {
 
 namespace th = twinlead::theme;
 
-const char* const kBuiltIn[] = {"purple", "dark", "light", "mediacenter7"};
+const char* const kBuiltIn[] = {"dark", "light", "purple", "mediacenter7"};
 constexpr const char* kSystem = "system";
 
 Palette g_palette;
@@ -253,12 +253,12 @@ std::string themeLabel(const std::string& id)
             return id;
         }
     }
-    return brls::getStr("main/theme/purple");
+    return brls::getStr("main/theme/dark");
 }
 
 std::string applyTheme(const std::string& id)
 {
-    std::string name = id.empty() ? "purple" : id;
+    std::string name = id.empty() ? "dark" : id;
     if (name == kSystem) {
         name = systemVariant() == brls::ThemeVariant::LIGHT ? "light" : "dark";
     }
@@ -268,8 +268,8 @@ std::string applyTheme(const std::string& id)
         theme = loadTheme(name);
     } catch (const th::ThemeError& error) {
         problem = error.what();
-        brls::Logger::error("Theme {}: {}. The app uses Purple.", name, problem);
-        theme = loadBuiltIn("purple").value_or(th::Theme{});
+        brls::Logger::error("Theme {}: {}. The app uses Dark.", name, problem);
+        theme = loadBuiltIn("dark").value_or(th::Theme{});
     }
     g_palette = toPalette(theme);
     g_sizes = theme.guide;

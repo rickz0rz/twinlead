@@ -87,7 +87,7 @@ void showThemes()
     auto list = style::themes();
     std::vector<std::string> items;
     size_t current = 0;
-    std::string configured = twinlead::config().theme.empty() ? "purple" : twinlead::config().theme;
+    std::string configured = twinlead::config().theme.empty() ? "dark" : twinlead::config().theme;
     for (size_t i = 0; i < list.size(); i++) {
         items.push_back(list[i].error.empty() ? list[i].label
                                               : brls::getStr("main/theme/broken", list[i].label));
