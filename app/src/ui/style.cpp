@@ -458,6 +458,12 @@ void popScreen()
     });
 }
 
+void setOptionalText(brls::Label* label, const std::string& text)
+{
+    label->setText(text);
+    label->setVisibility(text.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+}
+
 void addChip(brls::Box* box, const std::string& text, NVGcolor background, NVGcolor textColor)
 {
     auto* chip = new brls::Box(brls::Axis::ROW);

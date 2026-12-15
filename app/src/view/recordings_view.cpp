@@ -225,7 +225,7 @@ void RecordingsView::updateHeader()
             image->setUrl("");
             title->setText(entry.show.name);
             subtitle->setText(brls::getStr("main/recordings/upcoming_count", entry.show.number_unwatched));
-            summary->setText("main/recordings/upcoming_hint"_i18n);
+            style::setOptionalText(summary, "main/recordings/upcoming_hint"_i18n);
             return;
         }
         const twinlead::Airing& airing = *job->airing;
@@ -241,7 +241,7 @@ void RecordingsView::updateHeader()
         if (!airing.content_rating.empty()) {
             style::addChip(chips, airing.content_rating, style::chipRating(), style::textOnFocused());
         }
-        summary->setText(shortSummary(airing.summary));
+        style::setOptionalText(summary, shortSummary(airing.summary));
         return;
     }
 
@@ -257,7 +257,7 @@ void RecordingsView::updateHeader()
         for (size_t i = 0; i < entry.show.genres.size() && i < 4; i++) {
             style::addChip(chips, entry.show.genres[i], style::chip(), style::text());
         }
-        summary->setText(shortSummary(entry.show.summary));
+        style::setOptionalText(summary, shortSummary(entry.show.summary));
         return;
     }
 
@@ -277,7 +277,7 @@ void RecordingsView::updateHeader()
     if (!episode->content_rating.empty()) {
         style::addChip(chips, episode->content_rating, style::chipRating(), style::textOnFocused());
     }
-    summary->setText(shortSummary(episode->summary));
+    style::setOptionalText(summary, shortSummary(episode->summary));
 }
 
 void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)

@@ -155,6 +155,10 @@ private:
     NVGcontext* vg;
 };
 
+// Sets the text of a label that can be empty. An empty label is removed from the layout:
+// Borealis gives an empty label all the free height, and the views above it then overlap.
+void setOptionalText(brls::Label* label, const std::string& text);
+
 // Adds a small rounded label ("chip") with the text to the box.
 void addChip(brls::Box* box, const std::string& text, NVGcolor background, NVGcolor textColor);
 

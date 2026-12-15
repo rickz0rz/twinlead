@@ -564,7 +564,7 @@ void GuideView::updateHeader()
         title->setText("");
         subtitle->setText("");
         chips->clearViews();
-        summary->setText("");
+        style::setOptionalText(summary, "");
         return;
     }
     size_t row = grid->focusedRowIndex();
@@ -579,7 +579,7 @@ void GuideView::updateHeader()
         image->setUrl("");
         title->setText(channel.name);
         subtitle->setText(channel.number);
-        summary->setText("");
+        style::setOptionalText(summary, "");
         return;
     }
 
@@ -611,7 +611,7 @@ void GuideView::updateHeader()
     if (!airing->content_rating.empty()) {
         style::addChip(chips, airing->content_rating, style::chipRating(), style::textOnFocused());
     }
-    summary->setText(shortSummary(airing->summary));
+    style::setOptionalText(summary, shortSummary(airing->summary));
 }
 
 void GuideView::watch(size_t row)
