@@ -16,6 +16,7 @@ set(TWINLEAD_JSON_INCLUDE "${CMAKE_CURRENT_SOURCE_DIR}/../library/borealis/libra
 find_package(CURL REQUIRED)
 
 add_library(twinlead_core STATIC
+    src/backend.cpp
     src/curl_transport.cpp
     src/guide_filter.cpp
     src/http.cpp

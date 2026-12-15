@@ -18,10 +18,12 @@ public:
     std::vector<ChannelCollection> channel_collections() const override;
     // Sends no request. The server tunes a tuner when the player opens the URL.
     std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const override;
+    std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
 private:
     std::shared_ptr<Client> client_;
+    std::shared_ptr<twinlead::Recordings> recordings_;
 };
 
 }  // namespace twinlead::channelsdvr

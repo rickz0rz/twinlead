@@ -108,7 +108,17 @@ The server makes segments of 1 second while the tuner sends the channel. A playe
    - The player tunes the channel on a background thread, then plays the stream. It sends the timeline each 10 seconds. When the player changes the channel or closes, it sends the timeline with `state=stopped`, then stops the session.
    - The recordings, the recording buttons and the favorites are not shown for a Plex server.
    - Test on 2026-12-13 with the macOS build and the remote address of the test server: the guide had 352 channels after 1.6 seconds. The first frame came 2 seconds after the tune. A channel change freed the first tuner in less than 1 second. After the player closed, all tuners were free.
-3. **Recordings.** List the recordings of the DVR library. Schedule recordings and series with `/media/subscriptions`. Mark items as watched with `/:/scrobble`.
+3. **Recordings.** The list, playback and the watch state are done:
+   - Plex has no list of recordings. A recording is a usual library item. The DVR puts it in the TV show or movie library that the user selected. Its media has `"origin": "dvr"`, and `mediaGrabStatus` is `inprogress` while the recording continues.
+   - The server cannot filter for `origin`. Thus the client reads all the episodes (`type=4`) of each show library and all the movies (`type=1`) of each movie library, in pages of 200 items, and keeps the items from the DVR.
+   - The episodes of a show are in one entry, with the rating key of the show as its id. The movies of a library are in one entry with the name of the library.
+   - The player opens the file of the media part (`/library/parts/...`) with the token in a header line.
+   - The player saves the position with `/:/progress` and marks an item as watched with `/:/scrobble`. "Mark Unwatched" sends `/:/unscrobble`.
+   - The server ignores a position near the start. In a test on 2026-12-14, it kept a position of 120 seconds and ignored a position of 30 seconds. `/:/unscrobble` removed the position and the watch state.
+   - Test on 2026-12-14 with the macOS build and the remote address of the test server: the first frame of a recording came 310 ms after the load.
+   - The images come from the photo transcoder of the server in the size of the view. The image cache sends the token in a header line to the server of the configuration only. The URLs and the disk cache do not contain the token.
+   - Not done: the upcoming recordings, the recording buttons (`/media/subscriptions`), the delete of a recording and the commercial markers.
+   - The recording buttons must use the words of the Plex apps. "Pass" and "Series Pass" are words of Channels DVR. A text key can have a variant for one server type, for example `add_pass@plex`. The app uses the variant for that server type, and the usual key for the other server types.
 4. **Captions.** Make sure that the copied stream keeps the ATSC captions (A/53) for the caption option of the player.
 
 ## Open questions
@@ -116,4 +126,4 @@ The server makes segments of 1 second while the tuner sends the channel. A playe
 - **Sign-in:** keep the PIN sign-in, or move to the Ed25519 sign-in?
 - **Shared servers:** do the requests work with the token of a friend's server, and does Live TV need Plex Pass on that server?
 - **Captions:** are the captions in the copied stream? The test segment of 2 seconds was too short to show them.
-- **Recordings:** the format of the recording list and of the subscription requests.
+- **Recordings:** the format of the subscription requests. Can the app delete a recording only when the server allows the delete of media?

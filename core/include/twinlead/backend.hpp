@@ -1,7 +1,7 @@
 // The interface between the app and one server. Each server type has its own implementation,
 // for example twinlead::channelsdvr::Backend and twinlead::plex::Backend.
 //
-// The interface has the guide and live TV. The other features (recordings, the recording
+// The interface has the guide, live TV and the recordings. The other features (the recording
 // schedule, favorites and channel collections) are only in Channels DVR now. The app gets them
 // from channels_dvr(). Refer to docs/design/server-backends.md.
 //
@@ -48,6 +48,35 @@ private:
     StreamRequest request_;
 };
 
+// The recorded shows and their episodes. Episode::show_id is the Show::id of the episode.
+struct RecordingList {
+    std::vector<Show> shows;
+    std::vector<Episode> episodes;
+};
+
+// The recordings of a server: the list, the streams and the watch state.
+class Recordings {
+public:
+    virtual ~Recordings() = default;
+
+    virtual RecordingList list() const = 0;
+
+    // The stream of a recording, with the HTTP headers that the server needs. Sends no request.
+    virtual StreamRequest stream(const Episode& episode) const = 0;
+
+    // Saves the resume position of a recording. duration_seconds is the length of the recording.
+    virtual void set_position(const std::string& episode_id, int seconds, int duration_seconds) const = 0;
+
+    // Marks a recording as watched or unwatched. Unwatched also sets the position to the start.
+    virtual void set_watched(const std::string& episode_id, bool watched) const = 0;
+
+    // True when delete_recording() is available.
+    virtual bool can_delete() const { return false; }
+
+    // Deletes a recording. Throws std::logic_error when can_delete() is false.
+    virtual void delete_recording(const std::string& episode_id) const;
+};
+
 class Backend {
 public:
     virtual ~Backend() = default;
@@ -65,6 +94,9 @@ public:
     // Opens a live channel of the guide. For some server types, this tunes a tuner. Throws an
     // exception when the server cannot open the channel.
     virtual std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const = 0;
+
+    // The recordings of the server. Null when the app cannot show the recordings of the server.
+    virtual std::shared_ptr<Recordings> recordings() const { return nullptr; }
 
     // The Channels DVR client, for the features that only Channels DVR has in the app now.
     // Null for the other server types.

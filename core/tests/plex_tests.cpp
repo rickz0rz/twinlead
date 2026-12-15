@@ -514,3 +514,147 @@ TEST_CASE("the Channels DVR backend gives the stream URL of the channel number")
     CHECK_FALSE(stream->needs_reports());
     CHECK(transport->sent.empty());
 }
+
+namespace {
+
+const char* kSections = R"json({"MediaContainer": {"size": 3, "Directory": [
+  {"key": "1", "type": "movie", "title": "Films"},
+  {"key": "2", "type": "show", "title": "Series"},
+  {"key": "3", "type": "artist", "title": "Music"}]}})json";
+
+// Two recorded episodes of one show, and one episode that is a file, not a recording.
+const char* kSeriesEpisodes = R"json({"MediaContainer": {"size": 3, "totalSize": 3, "Metadata": [
+  {"ratingKey": "501", "type": "episode", "title": "First Light", "grandparentTitle": "Example Show",
+   "grandparentRatingKey": "500", "grandparentThumb": "/library/metadata/500/thumb/1",
+   "thumb": "/library/metadata/501/thumb/1", "parentIndex": 3, "index": 7, "summary": "An episode.",
+   "contentRating": "TV-PG", "duration": 3600000, "viewOffset": 600000, "addedAt": 1767225600,
+   "originallyAvailableAt": "2026-01-01", "Genre": [{"tag": "Drama"}],
+   "Media": [{"origin": "dvr", "mediaGrabStatus": "complete",
+              "Part": [{"key": "/library/parts/601/1767225600/file.ts"}]}]},
+  {"ratingKey": "502", "type": "episode", "title": "Example Show", "grandparentTitle": "Example Show",
+   "grandparentRatingKey": "500", "thumb": "/library/metadata/502/thumb/1", "parentIndex": 3, "index": 8,
+   "duration": 3600000, "viewCount": 1, "addedAt": 1767312000,
+   "Media": [{"origin": "dvr", "mediaGrabStatus": "inprogress",
+              "Part": [{"key": "/library/parts/602/1767312000/file.ts"}]}]},
+  {"ratingKey": "503", "type": "episode", "title": "A File", "grandparentTitle": "Other Show",
+   "grandparentRatingKey": "510", "duration": 1800000,
+   "Media": [{"Part": [{"key": "/library/parts/603/1/file.mkv"}]}]}]}})json";
+
+const char* kFilms = R"json({"MediaContainer": {"size": 1, "totalSize": 1, "Metadata": [
+  {"ratingKey": "701", "type": "movie", "title": "Example Movie", "thumb": "/library/metadata/701/thumb/1",
+   "art": "/library/metadata/701/art/1", "duration": 5400000, "addedAt": 1767398400,
+   "Media": [{"origin": "dvr", "Part": [{"key": "/library/parts/801/1767398400/file.ts"}]}]}]}})json";
+
+}  // namespace
+
+TEST_CASE("the Plex backend lists only the DVR recordings of the show and movie libraries")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /library/sections"] = {200, kSections};
+    transport->routes["GET /library/sections/1/all"] = {200, kFilms};
+    transport->routes["GET /library/sections/2/all"] = {200, kSeriesEpisodes};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK_FALSE(recordings->can_delete());
+
+    auto list = recordings->list();
+    // The music section gets no request.
+    for (const auto& sent : transport->sent) {
+        CHECK(sent.url.find("/library/sections/3") == std::string::npos);
+        CHECK(sent.url.find("secret-token") == std::string::npos);
+    }
+    CHECK(transport->sent.at(1).url.find("/library/sections/1/all?type=1&") != std::string::npos);
+    CHECK(transport->sent.at(2).url.find("/library/sections/2/all?type=4&") != std::string::npos);
+
+    REQUIRE(list.shows.size() == 2);
+    REQUIRE(list.episodes.size() == 3);
+
+    const auto& films = list.shows[0];
+    CHECK(films.id == "section/1");
+    CHECK(films.name == "Films");
+    CHECK(films.episode_count == 1);
+    const auto& movie = list.episodes[0];
+    CHECK(movie.show_id == "section/1");
+    CHECK(movie.title == "Example Movie");
+    CHECK(movie.episode_title.empty());
+    CHECK(movie.image_url.find("url=%2Flibrary%2Fmetadata%2F701%2Fart%2F1") != std::string::npos);
+
+    const auto& show = list.shows[1];
+    CHECK(show.id == "500");
+    CHECK(show.name == "Example Show");
+    CHECK(show.episode_count == 2);
+    CHECK(show.number_unwatched == 1);
+    CHECK(show.last_recorded_at_ms == 1767312000000);
+    CHECK(show.image_url ==
+          "http://192.0.2.10:32400/photo/:/transcode?width=480&height=360&minSize=1&upscale=1"
+          "&url=%2Flibrary%2Fmetadata%2F500%2Fthumb%2F1");
+
+    const auto& first = list.episodes[1];
+    CHECK(first.id == "501");
+    CHECK(first.show_id == "500");
+    CHECK(first.title == "Example Show");
+    CHECK(first.episode_title == "First Light");
+    CHECK(first.season_number == 3);
+    CHECK(first.episode_number == 7);
+    CHECK(first.duration == 3600);
+    CHECK(first.playback_time == 600);
+    CHECK_FALSE(first.watched);
+    CHECK(first.completed);
+    CHECK(first.genres == std::vector<std::string>{"Drama"});
+    CHECK(first.created_at_ms == 1767225600000);
+    CHECK(first.media_key == "/library/parts/601/1767225600/file.ts");
+
+    const auto& second = list.episodes[2];
+    CHECK(second.episode_title.empty());
+    CHECK(second.watched);
+    CHECK_FALSE(second.completed);
+
+    auto stream = recordings->stream(first);
+    CHECK(stream.url == "http://192.0.2.10:32400/library/parts/601/1767225600/file.ts");
+    CHECK(stream.headers == std::vector<std::string>{"X-Plex-Token: secret-token"});
+}
+
+TEST_CASE("the Plex backend saves the position and the watch state of a recording")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /:/progress"] = {200, ""};
+    transport->routes["GET /:/scrobble"] = {200, ""};
+    transport->routes["GET /:/unscrobble"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    auto recordings = backend.recordings();
+
+    recordings->set_position("501", 95, 3600);
+    CHECK(transport->sent.back().url ==
+          "http://192.0.2.10:32400/:/progress?key=501&identifier=com.plexapp.plugins.library&time=95000&state=stopped");
+    recordings->set_watched("501", true);
+    CHECK(transport->sent.back().url ==
+          "http://192.0.2.10:32400/:/scrobble?key=501&identifier=com.plexapp.plugins.library");
+    recordings->set_watched("501", false);
+    CHECK(transport->sent.back().url ==
+          "http://192.0.2.10:32400/:/unscrobble?key=501&identifier=com.plexapp.plugins.library");
+    CHECK_THROWS_AS(recordings->delete_recording("501"), std::logic_error);
+}
+
+TEST_CASE("the Channels DVR backend gives the recordings of the DVR")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["PUT /dvr/files/42/unwatch"] = {200, "{}"};
+    transport->routes["PUT /dvr/files/42/playback_time/0"] = {200, "{}"};
+    auto client = std::make_shared<channelsdvr::Client>("http://192.0.2.10:8089", transport);
+    channelsdvr::Backend backend(client);
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK(recordings->can_delete());
+
+    Episode episode;
+    episode.id = "42";
+    CHECK(recordings->stream(episode).url == client->recording_stream_url("42"));
+
+    recordings->set_watched("42", false);
+    REQUIRE(transport->sent.size() == 2);
+    CHECK(transport->sent[0].url == "http://192.0.2.10:8089/dvr/files/42/unwatch");
+    CHECK(transport->sent[1].url == "http://192.0.2.10:8089/dvr/files/42/playback_time/0");
+}

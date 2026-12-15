@@ -10,6 +10,7 @@
 #include <sys/stat.h>
 
 #include "platform/profile.hpp"
+#include "ui/image_cache.hpp"
 #include "twinlead/channelsdvr/backend.hpp"
 #include "twinlead/jellyfin/backend.hpp"
 #include "twinlead/plex/backend.hpp"
@@ -165,12 +166,28 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
         std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
 }
 
+// Keeps the backend. The images of a Plex library need the token. Images from other servers do
+// not get it.
+void set_backend(std::shared_ptr<twinlead::Backend> backend)
+{
+    g_backend = std::move(backend);
+    if (g_backend && g_config.server_type == "plex") {
+        std::string prefix = g_config.server_url;
+        while (!prefix.empty() && prefix.back() == '/') {
+            prefix.pop_back();
+        }
+        ImageCache::setServerHeaders(prefix + "/", {"X-Plex-Token: " + g_config.server_token});
+    } else {
+        ImageCache::setServerHeaders("", {});
+    }
+}
+
 // Uses the server of g_config and writes it to the configuration file.
 bool change_server()
 {
     brls::Logger::info("Use the {} server {}", g_config.server_type.empty() ? "channels" : g_config.server_type,
                        g_config.server_url);
-    g_backend = make_backend(g_config);
+    set_backend(make_backend(g_config));
     bool saved = save_server(g_config);
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);
@@ -215,7 +232,9 @@ AppConfig load_config(int argc, char* argv[])
 
 std::shared_ptr<twinlead::Backend> backend() { return g_backend; }
 
-void start_backend() { g_backend = make_backend(g_config); }
+void start_backend() { set_backend(make_backend(g_config)); }
+
+std::shared_ptr<twinlead::Recordings> recordings() { return g_backend ? g_backend->recordings() : nullptr; }
 
 std::shared_ptr<twinlead::channelsdvr::Client> client() { return g_backend ? g_backend->channels_dvr() : nullptr; }
 
@@ -336,7 +355,7 @@ bool save_plex_channel_zeros(bool keep)
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);
     }
-    g_backend = make_backend(g_config);
+    set_backend(make_backend(g_config));
     g_server_changed.fire();
     return saved;
 }

@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "twinlead/backend.hpp"
 #include "twinlead/http.hpp"
 #include "twinlead/models.hpp"
 
@@ -149,6 +150,13 @@ enum class PlayState {
     Stopped,
 };
 
+// GET /library/sections: a library of the server.
+struct LibrarySection {
+    std::string key;
+    std::string type;  // For example "show" or "movie".
+    std::string title;
+};
+
 // A client for one Plex Media Server.
 class Client {
 public:
@@ -194,6 +202,28 @@ public:
 
     // Stops the session and frees the tuner.
     void stop(const LiveSession& session) const;
+
+    std::vector<LibrarySection> library_sections() const;
+
+    // Adds the DVR recordings of a "show" or "movie" section to the list. A recording is an item
+    // with media from the DVR (origin "dvr"). The server cannot filter for this, so the client
+    // reads all the items of the section in pages. The episodes of a TV show get the rating key
+    // of the show as Episode::show_id. All the movies of a section get one Show, with the title
+    // of the section.
+    void add_recordings(const LibrarySection& section, RecordingList& list) const;
+
+    // The URL of a server image (a "thumb" or "art" path), made smaller by the server. The URL
+    // has no token: send the X-Plex-Token header. This method sends no request.
+    std::string image_url(const std::string& path, int width, int height) const;
+
+    // The stream of a media file (Episode::media_key). The token is in a header line.
+    StreamRequest media_stream(const std::string& media_key) const;
+
+    // Saves the resume position of a library item.
+    void set_progress(const std::string& rating_key, int64_t time_ms) const;
+
+    // Marks a library item as watched or unwatched.
+    void set_watched(const std::string& rating_key, bool watched) const;
 
 private:
     std::vector<std::string> headers(const std::string& playback_session = "") const;

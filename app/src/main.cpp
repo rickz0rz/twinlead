@@ -231,7 +231,7 @@ int main(int argc, char* argv[])
     }
     if (const auto& url = twinlead::config().play_url; !url.empty()) {
         twinlead::PlayQueue queue;
-        queue.items.push_back({url, "", url, false, 0});
+        queue.items.push_back({url, "", url, {}, false, 0});
         brls::Application::pushActivity(new twinlead::PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);
     }
 

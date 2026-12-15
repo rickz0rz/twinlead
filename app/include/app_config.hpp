@@ -74,9 +74,13 @@ std::shared_ptr<twinlead::Backend> backend();
 // Makes the backend of the server of the configuration. Call it after set_config().
 void start_backend();
 
+// The recordings of the backend. It is null when no server is configured, and for a server type
+// that has no recordings in the app.
+std::shared_ptr<twinlead::Recordings> recordings();
+
 // The Channels DVR client of the backend. It is null when no server is configured, and for a
-// server that is not a Channels DVR server. The recordings, the recording schedule, favorites
-// and channel collections use it.
+// server that is not a Channels DVR server. The recording schedule, favorites and channel
+// collections use it.
 std::shared_ptr<twinlead::channelsdvr::Client> client();
 
 // The X-Plex-* values of this installation. The first call makes the client identifier and writes

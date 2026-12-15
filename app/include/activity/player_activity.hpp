@@ -21,6 +21,8 @@ struct PlayItem {
     // The stream. For a live channel of the guide, the URL is empty and the player opens the
     // channel with the backend.
     std::string url;
+    // HTTP header lines for the stream, for example the token of a Plex server.
+    std::vector<std::string> headers;
     bool live = false;
     double startSeconds = 0;  // The resume position of a recording.
     std::string channelLabel;  // For example "2.1  WAAA". Empty for a recording.

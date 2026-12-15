@@ -213,7 +213,7 @@ void PlayerView::play(size_t index)
         MpvPlayer::instance().stop();
         openChannel(index);
     } else {
-        MpvPlayer::instance().load(item.url, item.startSeconds);
+        MpvPlayer::instance().load(item.url, item.startSeconds, item.headers);
     }
     shownAiringTime = -1;
     lastPosition = -1;
@@ -741,11 +741,11 @@ void PlayerView::saveProgress(bool force, std::function<void()> then)
         }
     };
     const auto& item = queue.items[queue.index];
-    auto client = twinlead::client();
+    auto recordings = twinlead::recordings();
     auto& player = MpvPlayer::instance();
     double position = player.position();
     double length = player.duration();
-    if (item.live || item.fileId.empty() || !client || (!ended && (position <= 0 || player.loading()))) {
+    if (item.live || item.fileId.empty() || !recordings || (!ended && (position <= 0 || player.loading()))) {
         finish();
         return;
     }
@@ -768,13 +768,14 @@ void PlayerView::saveProgress(bool force, std::function<void()> then)
 
     std::string fileId = item.fileId;
     int seconds = (int)position;
-    brls::async([client, fileId, seconds, sendWatched, then]() {
+    int duration = (int)length;
+    brls::async([recordings, fileId, seconds, duration, sendWatched, then]() {
         try {
             if (sendWatched) {
-                client->set_watched(fileId, true);
+                recordings->set_watched(fileId, true);
                 brls::Logger::info("Recording {}: watched", fileId);
             } else {
-                client->set_playback_time(fileId, seconds);
+                recordings->set_position(fileId, seconds, duration);
                 brls::Logger::debug("Recording {}: position {} s", fileId, seconds);
             }
         } catch (const std::exception& e) {

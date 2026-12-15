@@ -44,6 +44,11 @@ public:
     // the network has few sessions, and a download can make the stream wait.
     void setPaused(bool paused);
 
+    // Header lines for the images of one server, for example the token of a Plex server. A URL
+    // that starts with prefix gets the lines. The URLs and the disk cache do not contain them. An
+    // empty prefix removes the lines. It is safe to call before the cache exists.
+    static void setServerHeaders(const std::string& prefix, std::vector<std::string> headers);
+
 private:
     ImageCache();
     static void* workerEntry(void* self);

@@ -628,4 +628,183 @@ void Client::stop(const LiveSession& session) const
     }
 }
 
+std::vector<LibrarySection> Client::library_sections() const
+{
+    const std::string path = "/library/sections";
+    auto document = parse_body(request("GET", path), path);
+    std::vector<LibrarySection> sections;
+    for (const auto& item : list(container(document), "Directory")) {
+        sections.push_back({text(item, "key"), text(item, "type"), text(item, "title")});
+    }
+    return sections;
+}
+
+namespace {
+
+// The number of items in one page of a library request.
+constexpr int kPageSize = 200;
+// The library type numbers of the "type" filter.
+constexpr int kTypeMovie = 1;
+constexpr int kTypeEpisode = 4;
+// The identifier of the library for the watch state requests.
+constexpr const char* kLibraryIdentifier = "com.plexapp.plugins.library";
+
+// The DVR media of an item, or null when the item is not a recording.
+const json* dvr_media(const json& item)
+{
+    for (const auto& media : list(item, "Media")) {
+        if (text(media, "origin") == "dvr") {
+            return &media;
+        }
+    }
+    return nullptr;
+}
+
+std::vector<std::string> tags(const json& item, const char* key)
+{
+    std::vector<std::string> result;
+    for (const auto& entry : list(item, key)) {
+        auto tag = text(entry, "tag");
+        if (!tag.empty()) {
+            result.push_back(tag);
+        }
+    }
+    return result;
+}
+
+}  // namespace
+
+void Client::add_recordings(const LibrarySection& section, RecordingList& recordings) const
+{
+    bool movies = section.type == "movie";
+    if (!movies && section.type != "show") {
+        return;
+    }
+    std::map<std::string, size_t> show_index;
+    for (size_t i = 0; i < recordings.shows.size(); i++) {
+        show_index[recordings.shows[i].id] = i;
+    }
+    const std::string movies_id = "section/" + section.key;
+
+    int64_t start = 0;
+    while (true) {
+        std::string path = "/library/sections/" + encode(section.key) +
+                           "/all?type=" + std::to_string(movies ? kTypeMovie : kTypeEpisode) +
+                           "&X-Plex-Container-Start=" + std::to_string(start) +
+                           "&X-Plex-Container-Size=" + std::to_string(kPageSize);
+        auto document = parse_body(request("GET", path), path_only(path));
+        const auto& page = container(document);
+        const auto& items = list(page, "Metadata");
+        for (const auto& item : items) {
+            const json* media = dvr_media(item);
+            if (media == nullptr) {
+                continue;
+            }
+            Episode episode;
+            episode.id = text(item, "ratingKey");
+            if (movies) {
+                episode.show_id = movies_id;
+                episode.title = text(item, "title");
+            } else {
+                episode.show_id = text(item, "grandparentRatingKey");
+                episode.title = text(item, "grandparentTitle");
+                episode.episode_title = text(item, "title");
+                // Plex uses the show title when the episode has no title of its own.
+                if (episode.episode_title == episode.title) {
+                    episode.episode_title.clear();
+                }
+                if (item.contains("parentIndex")) {
+                    episode.season_number = (int)number(item, "parentIndex");
+                }
+                if (item.contains("index")) {
+                    episode.episode_number = (int)number(item, "index");
+                }
+            }
+            episode.summary = text(item, "summary");
+            episode.full_summary = episode.summary;
+            episode.content_rating = text(item, "contentRating");
+            // A movie "thumb" is a poster. The header shows a wide image, so a movie uses its "art".
+            std::string image = movies && !text(item, "art").empty() ? text(item, "art") : text(item, "thumb");
+            episode.image_url = image_url(image, 480, 270);
+            episode.duration = number(item, "duration") / 1000.0;
+            episode.playback_time = number(item, "viewOffset") / 1000.0;
+            episode.watched = number(item, "viewCount") > 0;
+            episode.original_air_date = text(item, "originallyAvailableAt");
+            episode.genres = tags(item, "Genre");
+            episode.created_at_ms = number(item, "addedAt") * 1000;
+            auto grab = text(*media, "mediaGrabStatus");
+            episode.completed = grab.empty() || grab == "complete";
+            episode.processed = true;
+            const auto& parts = list(*media, "Part");
+            if (!parts.empty()) {
+                episode.media_key = text(parts[0], "key");
+            }
+            if (episode.id.empty() || episode.show_id.empty() || episode.media_key.empty()) {
+                continue;
+            }
+
+            auto known = show_index.find(episode.show_id);
+            if (known == show_index.end()) {
+                Show show;
+                show.id = episode.show_id;
+                if (movies) {
+                    show.name = section.title;
+                    show.image_url = image_url(text(item, "thumb"), 480, 360);
+                } else {
+                    show.name = episode.title;
+                    show.image_url = image_url(text(item, "grandparentThumb"), 480, 360);
+                }
+                show.created_at_ms = episode.created_at_ms;
+                recordings.shows.push_back(std::move(show));
+                known = show_index.emplace(episode.show_id, recordings.shows.size() - 1).first;
+            }
+            Show& show = recordings.shows[known->second];
+            show.episode_count++;
+            if (!episode.watched) {
+                show.number_unwatched++;
+            }
+            show.last_recorded_at_ms = std::max(show.last_recorded_at_ms, episode.created_at_ms);
+            show.created_at_ms = std::min(show.created_at_ms, episode.created_at_ms);
+            recordings.episodes.push_back(std::move(episode));
+        }
+        start += (int64_t)items.size();
+        int64_t total = number(page, "totalSize", start);
+        if (items.empty() || start >= total) {
+            break;
+        }
+    }
+}
+
+std::string Client::image_url(const std::string& path, int width, int height) const
+{
+    if (path.empty()) {
+        return {};
+    }
+    if (path.rfind("http://", 0) == 0 || path.rfind("https://", 0) == 0) {
+        return path;
+    }
+    return base_url_ + "/photo/:/transcode?width=" + std::to_string(width) + "&height=" + std::to_string(height) +
+           "&minSize=1&upscale=1&url=" + encode(path);
+}
+
+StreamRequest Client::media_stream(const std::string& media_key) const
+{
+    StreamRequest stream;
+    stream.url = base_url_ + media_key;
+    stream.headers.push_back("X-Plex-Token: " + token_);
+    return stream;
+}
+
+void Client::set_progress(const std::string& rating_key, int64_t time_ms) const
+{
+    request("GET", "/:/progress?key=" + encode(rating_key) + "&identifier=" + kLibraryIdentifier +
+                       "&time=" + std::to_string(time_ms < 0 ? 0 : time_ms) + "&state=stopped");
+}
+
+void Client::set_watched(const std::string& rating_key, bool watched) const
+{
+    request("GET", std::string(watched ? "/:/scrobble" : "/:/unscrobble") + "?key=" + encode(rating_key) +
+                       "&identifier=" + kLibraryIdentifier);
+}
+
 }  // namespace twinlead::plex

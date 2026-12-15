@@ -86,7 +86,7 @@ std::vector<RecordedShow> makeUpcoming(std::vector<twinlead::RecordingJob> jobs)
     return result;
 }
 
-PlayItem makeItem(const twinlead::channelsdvr::Client& client, const twinlead::Episode& episode, const std::string& logo)
+PlayItem makeItem(const twinlead::Recordings& recordings, const twinlead::Episode& episode, const std::string& logo)
 {
     PlayItem item;
     item.logo = logo;
@@ -100,7 +100,9 @@ PlayItem makeItem(const twinlead::channelsdvr::Client& client, const twinlead::E
     for (size_t i = 0; i < parts.size(); i++) {
         if (!parts[i].empty()) item.subtitle += (item.subtitle.empty() ? "" : "      ") + parts[i];
     }
-    item.url = client.recording_stream_url(episode.id);
+    auto stream = recordings.stream(episode);
+    item.url = stream.url;
+    item.headers = stream.headers;
     item.live = false;
     if (watchedFraction(episode) > 0 && episode.playback_time < episode.duration - kResumeEndMarginSeconds) {
         item.startSeconds = episode.playback_time;
@@ -142,29 +144,32 @@ void RecordingsView::showMessage(const std::string& text)
 
 void RecordingsView::load()
 {
-    auto client = twinlead::client();
-    if (!client) {
-        // A Plex server has no recordings in the app yet.
+    auto recordings = twinlead::recordings();
+    if (!recordings) {
+        // For example a Jellyfin server: it has no recordings in the app yet.
         showMessage(twinlead::backend() ? "main/recordings/not_supported"_i18n : "main/guide/no_server"_i18n);
         return;
     }
+    // Only a Channels DVR server has the recording jobs and the channel list.
+    auto client = twinlead::client();
     if (list->getShows().empty()) {
         showMessage("main/recordings/loading"_i18n);
     }
 
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
-    brls::async([ASYNC_TOKEN, client, needNames]() {
+    brls::async([ASYNC_TOKEN, recordings, client, needNames]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
         std::string error;
         try {
-            shows = makeShows(client->shows(), client->episodes());
+            auto found = recordings->list();
+            shows = makeShows(std::move(found.shows), std::move(found.episodes));
         } catch (const std::exception& e) {
             error = e.what();
         }
         // The recordings work without the jobs and the channel names.
-        if (error.empty()) {
+        if (error.empty() && client) {
             try {
                 auto upcoming = makeUpcoming(client->recording_jobs());
                 shows.insert(shows.begin(), std::make_move_iterator(upcoming.begin()),
@@ -277,9 +282,9 @@ void RecordingsView::updateHeader()
 
 void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
 {
-    auto client = twinlead::client();
+    auto recordings = twinlead::recordings();
     const auto& shows = list->getShows();
-    if (!client || showIndex >= shows.size()) {
+    if (!recordings || showIndex >= shows.size()) {
         return;
     }
     const auto& episodes = shows[showIndex].episodes;
@@ -291,7 +296,7 @@ void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
     const auto& episode = episodes[episodeIndex];
     auto known = channelsByNumber.find(episode.channel);
     PlayQueue queue;
-    queue.items.push_back(makeItem(*client, episode, known != channelsByNumber.end() ? known->second.logo_url : ""));
+    queue.items.push_back(makeItem(*recordings, episode, known != channelsByNumber.end() ? known->second.logo_url : ""));
     if (fromStart) {
         queue.items[0].startSeconds = 0;
     }
@@ -350,8 +355,14 @@ void RecordingsView::showOptions()
         return;
     }
     const twinlead::Episode* episode = list->focusedEpisode();
+    auto recordings = twinlead::recordings();
+    bool canDelete = recordings && recordings->can_delete();
 
     if (!episode) {
+        if (!canDelete) {
+            // The only action for a show is a delete.
+            return;
+        }
         // The show column has the focus: actions for the whole show.
         std::vector<std::string> watchedIds;
         for (const auto& item : entry.episodes) {
@@ -386,8 +397,10 @@ void RecordingsView::showOptions()
     }
     std::vector<std::string> items = {
         watched ? "main/recordings/mark_unwatched"_i18n : "main/recordings/mark_watched"_i18n,
-        "main/recordings/delete"_i18n,
     };
+    if (canDelete) {
+        items.push_back("main/recordings/delete"_i18n);
+    }
     auto* dropdown = new brls::Dropdown("main/guide/options"_i18n, items, [this, fileId, watched, name](int selected) {
         if (selected == 0) {
             setWatched(fileId, !watched);
@@ -411,17 +424,17 @@ void RecordingsView::confirmDelete(const std::string& question, std::vector<std:
 
 void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
 {
-    auto client = twinlead::client();
-    if (!client) {
+    auto recordings = twinlead::recordings();
+    if (!recordings) {
         return;
     }
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, fileIds]() {
+    brls::async([ASYNC_TOKEN, recordings, fileIds]() {
         std::string error;
         size_t deleted = 0;
         for (const auto& id : fileIds) {
             try {
-                client->delete_recording(id);
+                recordings->delete_recording(id);
                 brls::Logger::info("Recording {}: deleted (moved to the trash)", id);
                 deleted++;
             } catch (const std::exception& e) {
@@ -443,19 +456,16 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
 
 void RecordingsView::setWatched(const std::string& fileId, bool watched)
 {
-    auto client = twinlead::client();
-    if (!client) {
+    auto recordings = twinlead::recordings();
+    if (!recordings) {
         return;
     }
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, fileId, watched]() {
+    brls::async([ASYNC_TOKEN, recordings, fileId, watched]() {
         std::string error;
         try {
-            client->set_watched(fileId, watched);
             // "Not watched" also starts the recording again from the start.
-            if (!watched) {
-                client->set_playback_time(fileId, 0);
-            }
+            recordings->set_watched(fileId, watched);
         } catch (const std::exception& e) {
             error = e.what();
         }

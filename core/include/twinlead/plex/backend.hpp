@@ -37,6 +37,9 @@ public:
     // player stops to read the stream for some minutes. Throws TuneError when no tuner is free.
     std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
 
+    // The DVR recordings in the TV show and movie libraries. Delete is not available.
+    std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
+
 private:
     struct Lineup {
         Dvr dvr;
@@ -49,6 +52,7 @@ private:
 
     std::shared_ptr<Client> client_;
     BackendOptions options_;
+    std::shared_ptr<twinlead::Recordings> recordings_;
     mutable std::mutex mutex_;
     mutable std::vector<Lineup> lineups_;
     mutable std::chrono::steady_clock::time_point lineups_time_;

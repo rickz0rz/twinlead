@@ -215,6 +215,31 @@ std::string ImageCache::sized(const std::string& url, int width, int height)
     return result + "?w=" + std::to_string(width) + "&h=" + std::to_string(height) + fit;
 }
 
+namespace {
+
+// The rule of setServerHeaders().
+std::mutex g_headerMutex;
+std::string g_headerPrefix;
+std::vector<std::string> g_serverHeaders;
+
+std::vector<std::string> headersFor(const std::string& url)
+{
+    std::lock_guard<std::mutex> lock(g_headerMutex);
+    if (!g_headerPrefix.empty() && url.rfind(g_headerPrefix, 0) == 0) {
+        return g_serverHeaders;
+    }
+    return {};
+}
+
+}  // namespace
+
+void ImageCache::setServerHeaders(const std::string& prefix, std::vector<std::string> headers)
+{
+    std::lock_guard<std::mutex> lock(g_headerMutex);
+    g_headerPrefix = prefix;
+    g_serverHeaders = std::move(headers);
+}
+
 void ImageCache::setPaused(bool value)
 {
     {
@@ -275,6 +300,7 @@ void ImageCache::worker()
     }
     while (true) {
         std::string url;
+        std::vector<std::string> headers;
         {
             std::unique_lock<std::mutex> lock(mutex);
             wake.wait(lock, [this]() { return stopping || (!queue.empty() && !paused); });
@@ -285,6 +311,7 @@ void ImageCache::worker()
             url = queue.back();
             queue.pop_back();
         }
+        headers = headersFor(url);
 
         auto image = std::make_shared<ImagePixels>();
         int width = 0;
@@ -305,7 +332,8 @@ void ImageCache::worker()
 
         if (image->rgba.empty() || stale) {
             try {
-                auto response = transport.get(address);
+                auto response = headers.empty() ? transport.get(address)
+                                                : transport.send_with_headers("GET", address, headers);
                 if (response.status >= 200 && response.status < 300) {
                     ImagePixels downloaded = decode(response.body, width, height, address, shrunk);
                     if (!downloaded.rgba.empty()) {

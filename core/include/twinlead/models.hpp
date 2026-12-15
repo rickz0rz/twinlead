@@ -83,6 +83,9 @@ struct Episode {
     std::string content_rating;
     std::string image_url;
     std::string thumbnail_url;  // An absolute URI on the server.
+    // The path of the media file on a Plex server, for example "/library/parts/1/2/file.ts".
+    // Empty for Channels DVR, where the id gives the file.
+    std::string media_key;
     double duration = 0;        // Seconds.
     double playback_time = 0;   // The resume position, in seconds.
     std::string original_air_date;

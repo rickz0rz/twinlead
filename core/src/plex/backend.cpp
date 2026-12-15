@@ -40,6 +40,37 @@ private:
     LiveSession session_;
 };
 
+// The DVR recordings in the TV show and movie libraries of the server.
+class PlexRecordings : public twinlead::Recordings {
+public:
+    explicit PlexRecordings(std::shared_ptr<Client> client) : client_(std::move(client)) {}
+
+    RecordingList list() const override
+    {
+        RecordingList recordings;
+        for (const auto& section : client_->library_sections()) {
+            client_->add_recordings(section, recordings);
+        }
+        return recordings;
+    }
+
+    StreamRequest stream(const Episode& episode) const override { return client_->media_stream(episode.media_key); }
+
+    void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
+    {
+        (void)duration_seconds;
+        client_->set_progress(episode_id, (int64_t)seconds * 1000);
+    }
+
+    void set_watched(const std::string& episode_id, bool watched) const override
+    {
+        client_->set_watched(episode_id, watched);
+    }
+
+private:
+    std::shared_ptr<Client> client_;
+};
+
 }  // namespace
 
 std::string strip_leading_zeros(const std::string& number)
@@ -60,7 +91,7 @@ std::string strip_leading_zeros(const std::string& number)
 }
 
 Backend::Backend(std::shared_ptr<Client> client, BackendOptions options)
-    : client_(std::move(client)), options_(options)
+    : client_(std::move(client)), options_(options), recordings_(std::make_shared<PlexRecordings>(client_))
 {
 }
 
