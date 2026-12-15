@@ -24,7 +24,7 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 - Recordings, with the saved watch position and commercial skip.
 - Built-in themes, and themes that you make.
 
-With a Plex server, the app has the guide, live TV and the recordings, but not the recording buttons. With a Jellyfin server, the app has the guide and live TV only.
+With a Plex or Jellyfin server, the app has the guide, live TV and the recordings, but not the recording buttons.
 
 <p align="center">
   <img src="docs/screenshots/details.png" alt="The details of a program, with the recording buttons" width="49%">
@@ -55,7 +55,7 @@ At the first start, the app shows the "Choose a Server" screen. Select the type 
 
 For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
-For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide and live TV. It does not have the recordings, the recording buttons or the favorites.
+For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV and the recordings. It does not have the recording buttons, the upcoming recordings or the favorites, and it cannot delete a recording.
 
 For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV and the recordings. It does not have the recording buttons, the upcoming recordings or the favorites, and it cannot delete a recording.
 

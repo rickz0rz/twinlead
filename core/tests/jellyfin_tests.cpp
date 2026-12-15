@@ -353,3 +353,115 @@ TEST_CASE("the stream closes also when the stop report fails, and a refused chan
     transport->routes["POST /Items/chan-a/PlaybackInfo"] = {200, R"({"ErrorCode": "NoCompatibleStream"})"};
     CHECK_THROWS_AS(client->open("chan-a"), jellyfin::TuneError);
 }
+
+namespace {
+
+// A recording that continues, a completed recording that the server named after its file, a
+// second episode of the same series, and a movie.
+const char* kRecordings = R"json({"TotalRecordCount": 4, "Items": [
+  {"Id": "rec-1", "Type": "Recording", "Name": "Example Show", "SeriesName": "Example Show",
+   "SeriesId": "series-1", "SeriesPrimaryImageTag": "tag-s1", "Status": "InProgress",
+   "ParentIndexNumber": 2026, "IndexNumber": 101, "DateCreated": "2026-01-02T00:00:00.0000000Z",
+   "StartDate": "2026-01-02T00:00:00.0000000Z", "EndDate": "2026-01-02T00:30:00.0000000Z",
+   "ChannelName": "WAAA", "ImageTags": {"Primary": "tag-r1"},
+   "UserData": {"PlaybackPositionTicks": 0, "Played": false},
+   "MediaSources": [{"Id": "source-r1", "Protocol": "File", "Container": "ts"}]},
+  {"Id": "rec-2", "Type": "Episode", "Name": "Example Show S2026E100", "SeriesName": "Example Show",
+   "SeriesId": "series-1", "ParentIndexNumber": 2026, "IndexNumber": 100, "RunTimeTicks": 18000000000,
+   "DateCreated": "2026-01-01T00:00:00.0000000Z", "ImageTags": {},
+   "UserData": {"PlaybackPositionTicks": 6000000000, "Played": false},
+   "MediaSources": [{"Id": "source-r2"}]},
+  {"Id": "rec-3", "Type": "Episode", "Name": "The Pilot", "SeriesName": "Example Show",
+   "SeriesId": "series-1", "ParentIndexNumber": 2, "IndexNumber": 5, "RunTimeTicks": 18000000000,
+   "Overview": "An example episode.", "OfficialRating": "TV-PG", "Genres": ["Comedy"],
+   "DateCreated": "2025-12-31T00:00:00.0000000Z", "UserData": {"Played": true},
+   "MediaSources": [{"Id": "source-r3"}]},
+  {"Id": "rec-4", "Type": "Movie", "Name": "Example Movie", "IsMovie": true, "RunTimeTicks": 72000000000,
+   "DateCreated": "2026-01-03T00:00:00.0000000Z", "MediaSources": [{"Id": "source-r4"}]}]})json";
+
+}  // namespace
+
+TEST_CASE("the Jellyfin backend lists the recordings by series")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Recordings"] = {200, kRecordings};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token",
+                                                     "user-1", transport);
+    jellyfin::Backend backend(client);
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK_FALSE(recordings->can_delete());
+
+    auto list = recordings->list();
+    const auto& sent = transport->sent.at(0);
+    CHECK(sent.url.find("/LiveTv/Recordings?userId=user-1&") != std::string::npos);
+    CHECK(sent.url.find("secret-token") == std::string::npos);
+    CHECK(sent.header("Authorization").find("Token=\"secret-token\"") != std::string::npos);
+
+    REQUIRE(list.shows.size() == 2);
+    REQUIRE(list.episodes.size() == 4);
+    const auto& show = list.shows[0];
+    CHECK(show.id == "series-1");
+    CHECK(show.name == "Example Show");
+    CHECK(show.episode_count == 3);
+    CHECK(show.number_unwatched == 2);
+    CHECK(show.image_url == "http://192.0.2.10:8096/Items/series-1/Images/Primary?tag=tag-s1&maxWidth=480");
+    CHECK(list.shows[1].id == "item/rec-4");
+    CHECK(list.shows[1].name == "Example Movie");
+
+    const auto& recording = list.episodes[0];
+    CHECK(recording.show_id == "series-1");
+    CHECK(recording.title == "Example Show");
+    CHECK(recording.episode_title.empty());
+    CHECK_FALSE(recording.season_number);
+    CHECK_FALSE(recording.completed);
+    CHECK(recording.duration == 1800);
+    CHECK(recording.channel == "WAAA");
+    CHECK(recording.media_key == "source-r1");
+    CHECK(recording.created_at_ms == 1767312000000);
+
+    // The name of the file is not an episode title.
+    const auto& renamed = list.episodes[1];
+    CHECK(renamed.episode_title.empty());
+    CHECK(renamed.completed);
+    CHECK(renamed.duration == 1800);
+    CHECK(renamed.playback_time == 600);
+    CHECK(renamed.image_url.empty());
+
+    const auto& pilot = list.episodes[2];
+    CHECK(pilot.episode_title == "The Pilot");
+    CHECK(pilot.season_number == 2);
+    CHECK(pilot.episode_number == 5);
+    CHECK(pilot.watched);
+    CHECK(pilot.genres == std::vector<std::string>{"Comedy"});
+
+    auto stream = recordings->stream(recording);
+    CHECK(stream.url == "http://192.0.2.10:8096/Videos/rec-1/stream?static=true&mediaSourceId=source-r1");
+    REQUIRE(stream.headers.size() == 1);
+    CHECK(stream.headers[0].find("Token=\"secret-token\"") != std::string::npos);
+}
+
+TEST_CASE("the Jellyfin backend saves the position and the played state of a recording")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["POST /UserItems/rec-1/UserData"] = {200, "{}"};
+    transport->routes["POST /UserPlayedItems/rec-1"] = {200, "{}"};
+    transport->routes["DELETE /UserPlayedItems/rec-1"] = {200, "{}"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token",
+                                                     "user-1", transport);
+    jellyfin::Backend backend(client);
+    auto recordings = backend.recordings();
+
+    recordings->set_position("rec-1", 95, 1800);
+    CHECK(transport->sent.back().url == "http://192.0.2.10:8096/UserItems/rec-1/UserData?userId=user-1");
+    CHECK(transport->sent.back().body == R"({"PlaybackPositionTicks":950000000})");
+
+    recordings->set_watched("rec-1", true);
+    CHECK(transport->sent.back().method == "POST");
+    CHECK(transport->sent.back().url == "http://192.0.2.10:8096/UserPlayedItems/rec-1?userId=user-1");
+
+    recordings->set_watched("rec-1", false);
+    REQUIRE(transport->sent.size() == 4);
+    CHECK(transport->sent[2].method == "DELETE");
+    CHECK(transport->sent[3].body == R"({"PlaybackPositionTicks":0})");
+}

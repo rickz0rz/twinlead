@@ -37,9 +37,40 @@ private:
     bool started_ = false;
 };
 
+// The recordings of the user.
+class JellyfinRecordings : public twinlead::Recordings {
+public:
+    explicit JellyfinRecordings(std::shared_ptr<Client> client) : client_(std::move(client)) {}
+
+    RecordingList list() const override { return client_->recordings(); }
+
+    StreamRequest stream(const Episode& episode) const override { return client_->recording_stream(episode); }
+
+    void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
+    {
+        (void)duration_seconds;
+        client_->set_position(episode_id, (int64_t)seconds * 1000);
+    }
+
+    void set_watched(const std::string& episode_id, bool watched) const override
+    {
+        client_->set_played(episode_id, watched);
+        if (!watched) {
+            // "Not played" keeps a position that the item had before.
+            client_->set_position(episode_id, 0);
+        }
+    }
+
+private:
+    std::shared_ptr<Client> client_;
+};
+
 }  // namespace
 
-Backend::Backend(std::shared_ptr<Client> client) : client_(std::move(client)) {}
+Backend::Backend(std::shared_ptr<Client> client)
+    : client_(std::move(client)), recordings_(std::make_shared<JellyfinRecordings>(client_))
+{
+}
 
 std::vector<GuideChannelInfo> Backend::channels() const
 {

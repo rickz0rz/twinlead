@@ -1,6 +1,6 @@
 # Jellyfin backend
 
-Status: steps 1 and 2 are implemented.
+Status: steps 1 and 2 are implemented. Step 3 is partly implemented.
 
 This document describes how twinlead uses the Live TV API of a Jellyfin server. [server-backends.md](server-backends.md) describes the backend interface. The results come from a test with Jellyfin 12.4.0 on 2026-12-13. The server had two HDHomeRun devices and an XMLTV guide.
 
@@ -56,5 +56,12 @@ The config file keeps `server_token` and `server_user` (the user identifier).
 
 1. **Core library:** `jellyfin::Client`, `jellyfin::Backend` and discovery, with tests. Done.
 2. **App:** the item "Jellyfin" on "Choose a Server", the server list, the Quick Connect screen, the password sign-in, the guide and live TV. Done. The password sign-in is not tested in the app yet.
-3. **Recordings and timers:** `/LiveTv/Recordings` and `/LiveTv/Timers`. Not started.
+3. **Recordings and timers:** the list, playback and the watch state are done. The timers are not started.
+   - `GET /LiveTv/Recordings` gives the recordings of the user. The episodes of a series are in one entry, with the `SeriesId`. A movie or a program without a series has an entry of its own.
+   - While a recording continues, it has the type `Recording`, `Status` is `InProgress`, and it has no `RunTimeTicks`. The app uses `StartDate` and `EndDate` for its length. After the recording, the server reads the file again: the type becomes `Episode`, and `Name` becomes the file name, for example "Show S2026E1214". The app does not show such a name as the episode title.
+   - The player opens `/Videos/<id>/stream?static=true` with the token in the `Authorization` header.
+   - The player saves the position with `POST /UserItems/<id>/UserData` (`PlaybackPositionTicks`). `POST /UserPlayedItems/<id>` marks an item as played and removes the position. `DELETE` on the same path marks it as not played.
+   - The images of a recording need no token.
+   - Test on 2026-12-14 with Jellyfin 12.4.0 and the macOS build: a timer recorded 56 seconds of a channel. The app showed it, played it (first frame after 397 ms), marked it as watched near the end, and marked it as not watched from the Options menu. A timer on a channel that the tuner cannot receive failed with "Unable to find host to play channel", and the server tried again each minute until the timer was deleted.
+   - Not done: the timers (the recording buttons and the upcoming recordings), and the delete of a recording.
 4. **Favorites:** `UserData.IsFavorite` of a channel, and `POST /Users/<user>/FavoriteItems/<id>`. Not started.

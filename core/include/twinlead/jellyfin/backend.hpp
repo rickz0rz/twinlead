@@ -28,12 +28,16 @@ public:
     // when no tuner is free.
     std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
 
+    // The recordings of the user. Delete is not available.
+    std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
+
 private:
     // The backend keeps the channels for some minutes, because the guide asks for them each time
     // it gets more hours.
     std::vector<GuideChannelInfo> channels() const;
 
     std::shared_ptr<Client> client_;
+    std::shared_ptr<twinlead::Recordings> recordings_;
     mutable std::mutex mutex_;
     mutable std::vector<GuideChannelInfo> channels_;
     mutable std::chrono::steady_clock::time_point channels_time_;

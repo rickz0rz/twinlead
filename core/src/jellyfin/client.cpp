@@ -478,4 +478,147 @@ void Client::close(const LiveSession& session) const
     }
 }
 
+namespace {
+
+// Only the letters and the digits, in lower case.
+std::string simple_text(const std::string& value)
+{
+    std::string result;
+    for (unsigned char c : value) {
+        if (std::isalnum(c)) {
+            result += (char)std::tolower(c);
+        }
+    }
+    return result;
+}
+
+}  // namespace
+
+RecordingList Client::recordings() const
+{
+    std::string path = "/LiveTv/Recordings?userId=" + encode(user_id_) +
+                       "&fields=Overview,Genres,DateCreated,MediaSources&enableUserData=true&enableImages=true";
+    auto body = parse_body(request("GET", path), "/LiveTv/Recordings");
+
+    RecordingList result;
+    std::map<std::string, size_t> show_index;
+    auto image = [this](const std::string& item_id, const std::string& tag, int width) -> std::string {
+        if (item_id.empty() || tag.empty()) {
+            return {};
+        }
+        return base_url_ + "/Items/" + encode(item_id) + "/Images/Primary?tag=" + encode(tag) +
+               "&maxWidth=" + std::to_string(width);
+    };
+
+    for (const auto& item : list(body, "Items")) {
+        Episode episode;
+        episode.id = text(item, "Id");
+        const auto& sources = list(item, "MediaSources");
+        if (episode.id.empty() || sources.empty()) {
+            continue;
+        }
+        episode.media_key = text(sources[0], "Id");
+
+        std::string name = text(item, "Name");
+        std::string series = text(item, "SeriesName");
+        std::string series_id = text(item, "SeriesId");
+        bool movie = flag(item, "IsMovie") || text(item, "Type") == "Movie";
+        episode.title = series.empty() ? name : series;
+        episode.episode_title = text(item, "EpisodeTitle");
+        // After the recording, the server can name the item after its file, for example
+        // "Show Name S2026E1214". Such a name is not an episode title.
+        if (episode.episode_title.empty() && !series.empty() &&
+            simple_text(name).rfind(simple_text(series), 0) != 0) {
+            episode.episode_title = name;
+        }
+        auto season = number(item, "ParentIndexNumber");
+        auto index = number(item, "IndexNumber");
+        if (season && *season > 0 && *season < kFirstYearSeason) {
+            episode.season_number = (int)*season;
+            if (index && *index > 0) {
+                episode.episode_number = (int)*index;
+            }
+        }
+        episode.summary = text(item, "Overview");
+        episode.full_summary = episode.summary;
+        episode.content_rating = text(item, "OfficialRating");
+        for (const auto& genre : list(item, "Genres")) {
+            if (genre.is_string()) {
+                episode.genres.push_back(genre.get<std::string>());
+            }
+        }
+        episode.channel = text(item, "ChannelName");
+        episode.image_url = image(episode.id, text(member(item, "ImageTags"), "Primary"), 480);
+        episode.created_at_ms = parse_utc_time(text(item, "DateCreated")) * 1000;
+        episode.original_air_date = text(item, "PremiereDate").substr(0, 10);
+
+        auto ticks = number(item, "RunTimeTicks");
+        if (ticks && *ticks > 0) {
+            episode.duration = *ticks / (kTicksPerMillisecond * 1000.0);
+        } else {
+            // A recording that continues has no run time yet.
+            int64_t start = parse_utc_time(text(item, "StartDate"));
+            int64_t end = parse_utc_time(text(item, "EndDate"));
+            if (start > 0 && end > start) {
+                episode.duration = (double)(end - start);
+            }
+        }
+        const auto& user = member(item, "UserData");
+        episode.playback_time = number(user, "PlaybackPositionTicks").value_or(0) / (kTicksPerMillisecond * 1000.0);
+        episode.watched = flag(user, "Played");
+        episode.completed = text(item, "Status") != "InProgress";
+        episode.processed = true;
+
+        if (movie || series_id.empty()) {
+            episode.show_id = "item/" + episode.id;
+        } else {
+            episode.show_id = series_id;
+        }
+        auto known = show_index.find(episode.show_id);
+        if (known == show_index.end()) {
+            Show show;
+            show.id = episode.show_id;
+            show.name = episode.title;
+            show.image_url = image(series_id, text(item, "SeriesPrimaryImageTag"), 480);
+            if (show.image_url.empty()) {
+                show.image_url = episode.image_url;
+            }
+            show.created_at_ms = episode.created_at_ms;
+            result.shows.push_back(std::move(show));
+            known = show_index.emplace(episode.show_id, result.shows.size() - 1).first;
+        }
+        Show& show = result.shows[known->second];
+        show.episode_count++;
+        if (!episode.watched) {
+            show.number_unwatched++;
+        }
+        show.last_recorded_at_ms = std::max(show.last_recorded_at_ms, episode.created_at_ms);
+        show.created_at_ms = std::min(show.created_at_ms, episode.created_at_ms);
+        result.episodes.push_back(std::move(episode));
+    }
+    return result;
+}
+
+StreamRequest Client::recording_stream(const Episode& episode) const
+{
+    StreamRequest stream;
+    stream.url = base_url_ + "/Videos/" + escape_segment(episode.id) + "/stream?static=true";
+    if (!episode.media_key.empty()) {
+        stream.url += "&mediaSourceId=" + encode(episode.media_key);
+    }
+    stream.headers.push_back(authorization());
+    return stream;
+}
+
+void Client::set_position(const std::string& item_id, int64_t position_ms) const
+{
+    json payload = {{"PlaybackPositionTicks", (position_ms < 0 ? 0 : position_ms) * kTicksPerMillisecond}};
+    request("POST", "/UserItems/" + escape_segment(item_id) + "/UserData?userId=" + encode(user_id_), payload.dump());
+}
+
+void Client::set_played(const std::string& item_id, bool played) const
+{
+    request(played ? "POST" : "DELETE", "/UserPlayedItems/" + escape_segment(item_id) + "?userId=" + encode(user_id_));
+}
+
 }  // namespace twinlead::jellyfin

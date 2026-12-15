@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "twinlead/backend.hpp"
 #include "twinlead/http.hpp"
 #include "twinlead/models.hpp"
 
@@ -116,6 +117,17 @@ public:
     void report(const LiveSession& session, PlayState state, int64_t position_ms) const;
     // Stops the playback session and closes the live stream, so the tuner becomes free.
     void close(const LiveSession& session) const;
+
+    // The recordings of the user. The episodes of a series get the series identifier as
+    // Episode::show_id. Each movie and each program without a series gets a Show of its own.
+    // Episode::media_key is the media source identifier.
+    RecordingList recordings() const;
+    // The file of a recording, with the token in a header line. This method sends no request.
+    StreamRequest recording_stream(const Episode& episode) const;
+    // Saves the resume position of an item for the user.
+    void set_position(const std::string& item_id, int64_t position_ms) const;
+    // Marks an item as played or not played for the user. "Played" also removes the position.
+    void set_played(const std::string& item_id, bool played) const;
 
 private:
     std::string authorization() const;
