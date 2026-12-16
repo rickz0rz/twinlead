@@ -27,7 +27,7 @@ include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 project(twinlead C CXX)
 set(VERSION_MAJOR "0")
 set(VERSION_MINOR "6")
-set(VERSION_ALTER "0")
+set(VERSION_ALTER "1")
 set(PROJECT_AUTHOR "rickz0rz")
 # The icon of the Switch menu, a 256x256 JPEG made from branding/twinlead-icon-1024.png.
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
