@@ -12,7 +12,7 @@ This document is for people who change the code of twinlead. To build the app, s
 | `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
 | `packaging/linux/` | The build container, the AppImage script and the desktop entry of the Linux build. |
-| `scripts/` | Scripts for the build: the fonts and the patched FFmpeg. |
+| `scripts/` | Scripts for the build: the fonts and the patched FFmpeg. Also the demo server with made-up data for screenshots and tests (`scripts/demo-server`). |
 | `branding/` | The twinlead logo and icon, as SVG files. The icons and the logos in `resources/` are made from them. |
 | `tests/fixtures/` | JSON responses from a real server, for the tests. |
 | `library/borealis/` | Borealis, as a git submodule. |
