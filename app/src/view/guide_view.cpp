@@ -206,7 +206,10 @@ void GuideView::applyLayout()
         if (root) {
             root->removeView(details, false);
             root->addView(details);
-            details->setMarginTop(16);
+            // The classic details are 4 units nearer to the grid. With the sizes of Media Center
+            // XP, a fifth row then fits.
+            bool classic = layout.details_style == twinlead::theme::DetailsStyle::Classic && layout.details_image;
+            details->setMarginTop(classic ? 12 : 16);
             // Without the image, the text needs less height. The grid gets the rest.
             if (!layout.details_image || layout.details_style == twinlead::theme::DetailsStyle::Classic) {
                 details->setHeight(160);
