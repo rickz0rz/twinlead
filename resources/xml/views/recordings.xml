@@ -6,6 +6,13 @@
     paddingRight="40"
     paddingTop="26">
 
+    <GuideHeader
+        id="recordings/header"
+        width="auto"
+        height="56"
+        marginBottom="14"
+        visibility="gone" />
+
     <brls:Box
         width="auto"
         height="196"

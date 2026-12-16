@@ -39,8 +39,7 @@
   },
   "header": {
     "guide": "guide",
-    "recordings": "recordings",
-    "options": "options"
+    "recordings": "recordings"
   },
   "guide": {
     "loading": "Loading guide...",

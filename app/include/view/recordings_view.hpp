@@ -7,6 +7,7 @@
 #include <unordered_map>
 
 #include "ui/image_cache.hpp"
+#include "view/guide_header.hpp"
 #include "view/recordings_list.hpp"
 
 namespace twinlead {
@@ -40,6 +41,7 @@ private:
     // the player.
     std::unordered_map<std::string, twinlead::Channel> channelsByNumber;
 
+    BRLS_BIND(GuideHeader, header, "recordings/header");
     BRLS_BIND(RemoteImage, image, "recordings/image");
     BRLS_BIND(brls::Label, title, "recordings/title");
     BRLS_BIND(brls::Label, subtitle, "recordings/subtitle");

@@ -52,15 +52,14 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
     clockLook.shadow = true;
     style::drawText(vg, x + width, middle, width, clock, clockLook);
 
-    // The names of the screens, after the logo. The guide is the current screen, so it is larger.
+    // The names of the screens, after the logo. The current screen is larger.
     struct Tab {
         std::string text;
         bool current;
     };
     const Tab tabs[] = {
-        {"main/header/guide"_i18n, true},
-        {"main/header/recordings"_i18n, false},
-        {"main/header/options"_i18n, false},
+        {"main/header/guide"_i18n, current == GuideHeader::Tab::Guide},
+        {"main/header/recordings"_i18n, current == GuideHeader::Tab::Recordings},
     };
     // Thin: large lowercase names on one baseline. Caps: capital letters on one baseline, the
     // current one bold. Standard: small names, centered on the height.

@@ -256,11 +256,11 @@ GuideGrid::GuideGrid()
     this->registerAction("", brls::BUTTON_NAV_DOWN, [this](brls::View*) { moveRow(1); return true; }, true, true);
     this->registerAction("", brls::BUTTON_NAV_LEFT, [this](brls::View*) { moveColumn(-1); return true; }, true, true);
     this->registerAction("", brls::BUTTON_NAV_RIGHT, [this](brls::View*) { moveColumn(1); return true; }, true, true);
-    this->registerAction("main/guide/page_up"_i18n, brls::BUTTON_LB, [this](brls::View*) {
+    this->registerAction("main/guide/page_up"_i18n, brls::BUTTON_LT, [this](brls::View*) {
         moveRow(-visibleRows());
         return true;
     }, true, true);
-    this->registerAction("main/guide/page_down"_i18n, brls::BUTTON_RB, [this](brls::View*) {
+    this->registerAction("main/guide/page_down"_i18n, brls::BUTTON_RT, [this](brls::View*) {
         moveRow(visibleRows());
         return true;
     }, true, true);

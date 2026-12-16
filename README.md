@@ -75,6 +75,7 @@ On a computer, use these keys for the buttons of the Switch. A game controller a
 | + | = (or + on the keypad) |
 | − | - (or - on the keypad) |
 | X, Y, L, R | X, Y, L, R |
+| ZL, ZR | Q, E |
 | D-pad | Arrow keys |
 
 The keys for +, −, X, Y, L and R do not operate in the text dialog, for example when you enter a server address.
@@ -86,9 +87,9 @@ In the guide:
 | D-pad | Move in the guide. Left from the first program goes to the channel. |
 | A | On a channel: show the channel screen. On a program: show its details. |
 | X | Watch the channel of the focused row. |
-| L, R | Go up or down one page. |
+| ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
-| − | Open the recordings. |
+| −, R | Open the recordings. |
 | + | Open the Options menu: get the guide again, change the server, select the theme, or show the About screen. With a Plex server, "Channel Numbers" changes the channel numbers between "2" and "002". |
 | B | Exit the app. The app asks first. |
 
@@ -134,10 +135,10 @@ The first entry is "Upcoming" when the server has scheduled recordings. It lists
 | D-pad | Move in the list. Right goes from a show to its episodes. |
 | A | On a show: go to its episodes. On an episode: play it from the saved position. |
 | X | Play the episode from the start. |
-| L, R | Go up or down one page. |
+| ZL, ZR | Go up or down one page. |
 | Y | Get the recordings again. |
 | + | Open the Options menu. On an episode: mark it as watched or unwatched, or move it to the trash. On a show: move its watched episodes to the trash. |
-| B | Go back to the guide. |
+| B, L | Go back to the guide. |
 
 In the player:
 

@@ -134,7 +134,7 @@ Dialogs and menus use the `background` color, because Borealis draws them.
 | `tab_style` | `"standard"` | The names of the screens in the `"tabs"` header. `"standard"`: small bold names. `"thin"`: large lowercase names. `"caps"`: capital letters, and the current screen larger. |
 | `details_style` | `"standard"` | `"classic"`, with the details image: a 4:3 picture with the `details_frame` and the channel number. The picture starts 27 units into the margin of the screen. The text starts above the program cells: the title, then the description, then the time line. |
 | `progress_bars` | `true` | A line at the bottom of each airing that is on now. The line shows how much of the airing has passed. |
-| `header` | `"none"` | `"tabs"`: a header above the guide with the logo, the names of the screens and a clock. The names show the screens that the guide opens with the - and + buttons. They do not take the focus. |
+| `header` | `"none"` | `"tabs"`: a header above the guide and the recordings with the logo, the tabs and a clock. The tabs are the guide and the recordings, and the current screen is the selected tab. L and R change the tab. The tabs do not take the focus. |
 | `filter` | `"corner"` | `"corner"`: the filter name above the channels. `"side"`: the filter name in a vertical tab on the left of the grid, and the date above the channels. |
 
 With `"details": "bottom"`, the grid puts the space that no full row fits in above the times. Thus the details are directly below the last row.

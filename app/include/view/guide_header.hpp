@@ -1,6 +1,7 @@
-// The header of the guide in a theme with "header": "tabs": the logo, the names of the screens
-// and a clock. The names show the screens that the guide opens: the guide itself, the recordings
-// (the - button) and the options (the + button). The header does not take the focus.
+// The header of the guide and the recordings screens in a theme with "header": "tabs": the logo,
+// the tabs and a clock. The tabs are the two screens. The current screen is the selected tab. The
+// L and R buttons (and the - button on the guide) change the screen. The header does not take
+// the focus.
 
 #pragma once
 
@@ -14,10 +15,14 @@ public:
     ~GuideHeader() override;
     static brls::View* create() { return new GuideHeader(); }
 
+    enum class Tab { Guide, Recordings };
+    void setCurrent(Tab tab) { current = tab; }
+
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
 
 private:
+    Tab current = Tab::Guide;
     int logo = 0;
     int logoWidth = 0;
     int logoHeight = 0;

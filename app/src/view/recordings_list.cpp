@@ -83,11 +83,11 @@ RecordingsList::RecordingsList()
         }
         return true;
     }, true, true);
-    this->registerAction("main/guide/page_up"_i18n, brls::BUTTON_LB, [this](brls::View*) {
+    this->registerAction("main/guide/page_up"_i18n, brls::BUTTON_LT, [this](brls::View*) {
         move(-visibleRows());
         return true;
     }, true, true);
-    this->registerAction("main/guide/page_down"_i18n, brls::BUTTON_RB, [this](brls::View*) {
+    this->registerAction("main/guide/page_down"_i18n, brls::BUTTON_RT, [this](brls::View*) {
         move(visibleRows());
         return true;
     }, true, true);
