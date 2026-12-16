@@ -325,6 +325,12 @@ bool use_jellyfin_server(const std::string& url, const std::string& name, const 
 
 brls::VoidEvent* server_changed() { return &g_server_changed; }
 
+brls::VoidEvent* guide_refresh_requested()
+{
+    static brls::VoidEvent event;
+    return &event;
+}
+
 const AppConfig& config() { return g_config; }
 void set_config(AppConfig config) { g_config = std::move(config); }
 

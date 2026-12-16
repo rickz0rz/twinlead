@@ -8,6 +8,7 @@
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "view/settings_view.hpp"
 
 using namespace brls::literals;
 
@@ -130,9 +131,14 @@ RecordingsView::RecordingsView()
         showOptions();
         return true;
     });
-    // L goes to the guide tab, the tab on the left of this one. B does the same.
+    // L goes to the guide tab, the tab on the left of this one. B does the same. R goes to the
+    // settings tab.
     this->registerAction("main/guide/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
         style::popScreen();
+        return true;
+    });
+    this->registerAction("main/settings/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
+        style::pushScreen(new SettingsActivity());
         return true;
     });
     if (style::layout().header == twinlead::theme::HeaderStyle::Tabs) {
@@ -140,8 +146,15 @@ RecordingsView::RecordingsView()
         header->setVisibility(brls::Visibility::VISIBLE);
     }
 
+    serverChanged = twinlead::server_changed()->subscribe([this]() {
+        channelsByNumber.clear();
+        list->setShows({});
+        this->load();
+    });
     load();
 }
+
+RecordingsView::~RecordingsView() { twinlead::server_changed()->unsubscribe(serverChanged); }
 
 void RecordingsView::showMessage(const std::string& text)
 {

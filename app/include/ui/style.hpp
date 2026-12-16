@@ -137,6 +137,8 @@ void pushScreen(brls::Activity* activity);
 
 // Closes the top screen at once. Then the content of the screen below fades in.
 void popScreen();
+// Closes the given number of screens at once, for example to go from the settings to the guide.
+void popScreens(size_t count);
 
 // Applies the alpha of a view to all drawing in a custom draw function, until the end of the scope.
 // Borealis colors apply the alpha with View::a(). Direct NanoVG colors do not, so without this a

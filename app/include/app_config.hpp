@@ -103,6 +103,9 @@ bool use_jellyfin_server(const std::string& url, const std::string& name, const 
 // Sent after use_server() changes the server.
 brls::VoidEvent* server_changed();
 
+// Sent when the person asks for the guide again, from the settings.
+brls::VoidEvent* guide_refresh_requested();
+
 // Writes the theme to the configuration file. Returns false when the app cannot write the file.
 bool save_theme(const std::string& theme);
 // Writes the channel filter of the guide to the configuration file.

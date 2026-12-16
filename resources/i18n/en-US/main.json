@@ -41,14 +41,15 @@
   },
   "header": {
     "guide": "guide",
-    "recordings": "library"
+    "recordings": "library",
+    "settings": "settings"
   },
   "guide": {
     "title": "Guide",
     "loading": "Loading guide...",
     "empty": "There are no channels on your server.",
     "error": "There was a problem loading the guide from your server.",
-    "no_server": "You're not connected to a server yet. Press + and choose Change Server.",
+    "no_server": "You're not connected to a server yet. Choose a server in Settings.",
     "refresh": "Refresh Guide",
     "details": "Select",
     "watch": "Watch",
@@ -60,7 +61,6 @@
     "channel_numbers": "Channel Numbers",
     "clear_cache": "Clear Image Cache",
     "cache_cleared": "Cleared the image cache.",
-    "about": "About",
     "favorite_added": "Added {} to Favorites.",
     "favorite_removed": "Removed {} from Favorites.",
     "favorite_error": "Couldn't change Favorites on your server."
@@ -161,7 +161,7 @@
   },
   "server": {
     "title": "Choose a Server",
-    "intro": "Choose the type of server. You can change this later from the guide's Options menu (+).",
+    "intro": "Choose the type of server. You can change this later in Settings.",
     "channels": "Channels DVR Server",
     "channels_detail": "Find a server on your network",
     "channels_intro": "Pick a server on your network or enter its address.",
@@ -191,6 +191,9 @@
     "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json.",
     "unofficial_plex": "twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
     "unofficial_jellyfin": "twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
+  },
+  "settings": {
+    "title": "Settings"
   },
   "theme": {
     "title": "Theme",

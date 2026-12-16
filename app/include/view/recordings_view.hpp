@@ -15,6 +15,7 @@ namespace twinlead {
 class RecordingsView : public brls::Box {
 public:
     RecordingsView();
+    ~RecordingsView() override;
     static brls::View* create() { return new RecordingsView(); }
 
 private:
@@ -37,6 +38,8 @@ private:
 
     // Expires when the view is deleted. Callbacks that can come later check it.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
+    // The settings tab can change the server while this screen is open below it.
+    brls::VoidEvent::Subscription serverChanged;
     // The channels by number: the names for the program details of a job, and the logos for
     // the player.
     std::unordered_map<std::string, twinlead::Channel> channelsByNumber;

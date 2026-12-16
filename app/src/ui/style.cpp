@@ -648,9 +648,18 @@ void pushScreen(brls::Activity* activity)
     fadeInContent(activity);
 }
 
-void popScreen()
+void popScreen() { popScreens(1); }
+
+void popScreens(size_t count)
 {
-    brls::Application::popActivity(brls::TransitionAnimation::NONE, []() {
+    if (count == 0) {
+        return;
+    }
+    brls::Application::popActivity(brls::TransitionAnimation::NONE, [count]() {
+        if (count > 1) {
+            popScreens(count - 1);
+            return;
+        }
         auto stack = brls::Application::getActivitiesStack();
         if (!stack.empty()) {
             fadeInContent(stack.back());

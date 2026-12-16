@@ -60,7 +60,7 @@ For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jell
 
 For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV and the recordings. It does not have the recording buttons, the upcoming recordings or the favorites, and it cannot delete a recording.
 
-The app saves the server only when the server answers. To change the server later, press + in the guide and select "Change Server".
+The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
 
 On macOS, the search needs the Local Network permission. macOS asks for it the first time the app searches. If the app starts from a terminal, macOS asks for the permission of the terminal app.
 
@@ -89,8 +89,7 @@ In the guide:
 | X | Watch the channel of the focused row. |
 | ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
-| −, R | Open the library. |
-| + | Open the Options menu: get the guide again, change the server, select the theme, or show the About screen. With a Plex server, "Channel Numbers" changes the channel numbers between "2" and "002". |
+| −, R | Open the library. Press R again to open the settings. |
 | B | Exit the app. The app asks first. |
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
@@ -134,11 +133,26 @@ The first entry is "Upcoming" when the server has scheduled recordings. It lists
 |---|---|
 | D-pad | Move in the list. Right goes from a show to its episodes. |
 | A | On a show: go to its episodes. On an episode: play it from the saved position. |
-| X | Play the episode from the start. |
+| X | Play the episode from the start. This button is available only on an episode with a saved position. |
 | ZL, ZR | Go up or down one page. |
 | Y | Get the recordings again. |
 | + | Open the Options menu. On an episode: mark it as watched or unwatched, or move it to the trash. On a show: move its watched episodes to the trash. |
 | B, L | Go back to the guide. |
+| R | Open the settings. |
+
+In the settings:
+
+The settings are on the left. The About text is on the right: the version, the notices, the project page, and the type, name and address of the server.
+
+| Setting | Function |
+|---|---|
+| Change Server | Select another server. |
+| Theme | Select the theme. |
+| Refresh Guide | Get the guide again from the server, then go back to the guide. |
+| Channel Numbers | Only with a Plex server: show the channel numbers as "2" or "002". |
+| Clear Image Cache | Delete the saved images. |
+
+L goes back to the library. B goes back to the guide.
 
 In the player:
 
@@ -185,7 +199,7 @@ For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, 
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
-The theme is `dark` (the default), `light`, `purple`, `mediacenter7`, `mediacenterxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
+The theme is `dark` (the default), `light`, `purple`, `mediacenter7`, `mediacenterxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, go to the settings and select "Theme". The player always has dark panels, because they show on the video.
 
 ### Custom themes
 
@@ -223,7 +237,7 @@ The app keeps each image at the size that it shows. It makes a large image small
 
 A Gracenote image stays in the cache until the cache is full. A new Gracenote image gets a new URL, so a file in the cache does not become incorrect. An image from another server can change, so the app downloads it again after 7 days. When the download fails, the app shows the old image.
 
-When the files use more than 100 MB, the app deletes the oldest files at start. To delete all the files, press + in the guide and select "Clear Image Cache".
+When the files use more than 100 MB, the app deletes the oldest files at start. To delete all the files, go to the settings and select "Clear Image Cache".
 
 ## Build from source
 

@@ -11,11 +11,8 @@
 #include "activity/player_activity.hpp"
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
-#include "ui/disk_cache.hpp"
 #include "ui/style.hpp"
 #include "view/recordings_view.hpp"
-#include "view/about_view.hpp"
-#include "view/server_view.hpp"
 
 using namespace brls::literals;
 
@@ -52,70 +49,6 @@ std::vector<GuideRow> makeRows(std::vector<twinlead::GuideChannel> guide)
         return channelNumberLess(a.channel.number, b.channel.number);
     });
     return rows;
-}
-
-// Makes the guide screen again with the new theme. Wait until the menus have closed: Borealis
-// gives the focus back to the old screen when a menu closes.
-void rebuildWithTheme(const std::string& id, int tries = 0)
-{
-    auto stack = brls::Application::getActivitiesStack();
-    if (stack.size() > 1 && tries < 600) {
-        brls::sync([id, tries]() { rebuildWithTheme(id, tries + 1); });
-        return;
-    }
-    if (stack.empty()) {
-        return;
-    }
-    std::string error = style::applyTheme(id);
-    if (!error.empty()) {
-        brls::Application::notify(brls::getStr("main/theme/error", id, error));
-    }
-    brls::Activity* root = stack.front();
-    brls::View* content = root->createContentView();
-    // Move the focus to the new screen before the old screen is deleted. giveFocus() calls the
-    // view that has the focus.
-    brls::Application::giveFocus(content);
-    root->setContentView(content);
-    content->willAppear(true);
-}
-
-// The theme menu. A new theme rebuilds the screens, because Borealis views keep the colors that
-// they got when they were made. The current theme also rebuilds them, so a person who edits a
-// theme file can see the changes without a restart.
-void showThemes()
-{
-    auto list = style::themes();
-    std::vector<std::string> items;
-    size_t current = 0;
-    std::string configured = twinlead::config().theme.empty() ? "dark" : twinlead::config().theme;
-    for (size_t i = 0; i < list.size(); i++) {
-        items.push_back(list[i].error.empty() ? list[i].label
-                                              : brls::getStr("main/theme/broken", list[i].label));
-        if (list[i].id == configured) {
-            current = i;
-        }
-    }
-    auto* dropdown = new brls::Dropdown(
-        "main/theme/title"_i18n, items,
-        [list](int selected) {
-            if (selected < 0 || selected >= (int)list.size()) return;
-            const auto& theme = list[selected];
-            if (!theme.error.empty()) {
-                brls::Logger::error("Theme {}: {}", theme.id, theme.error);
-                std::string message = brls::getStr("main/theme/error", theme.id, theme.error);
-                brls::sync([message]() { brls::Application::notify(message); });
-                return;
-            }
-            if (theme.id != twinlead::config().theme && !twinlead::save_theme(theme.id)) {
-                std::string message = brls::getStr("main/server/save_error", twinlead::config().config_path);
-                brls::sync([message]() { brls::Application::notify(message); });
-            }
-            brls::Logger::info("Theme: {}", theme.id);
-            std::string id = theme.id;
-            brls::sync([id]() { rebuildWithTheme(id); });
-        },
-        (int)current);
-    brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
 }  // namespace
@@ -163,10 +96,6 @@ GuideView::GuideView()
         style::pushScreen(new RecordingsActivity());
         return true;
     });
-    this->registerAction("main/guide/options"_i18n, brls::BUTTON_START, [this](brls::View*) {
-        showOptions();
-        return true;
-    });
     // B on the guide exits the app. The app asks first. This replaces the dialog of Borealis, which
     // has an "OK" button.
     this->registerAction("hints/exit"_i18n, brls::BUTTON_B, [](brls::View*) {
@@ -178,6 +107,7 @@ GuideView::GuideView()
     });
 
     // A new server has other channels: load the guide again.
+    refreshRequested = twinlead::guide_refresh_requested()->subscribe([this]() { this->load(); });
     serverChanged = twinlead::server_changed()->subscribe([this]() {
         allRows.clear();
         collections.clear();
@@ -255,55 +185,10 @@ void GuideView::applyClassicDetails()
     column->addView(summary, 1);
 }
 
-GuideView::~GuideView() { twinlead::server_changed()->unsubscribe(serverChanged); }
-
-void GuideView::showOptions()
+GuideView::~GuideView()
 {
-    const auto& config = twinlead::config();
-    std::string server = "main/guide/change_server"_i18n;
-    if (!config.server_url.empty()) {
-        server += ": " + (config.server_name.empty() ? config.server_url : config.server_name);
-    }
-    std::string theme = "main/theme/title"_i18n + ": " + style::themeLabel(config.theme);
-    std::vector<std::string> items;
-    std::vector<std::function<void()>> actions;
-    // The guide is the first screen, so it exists while the menu is open. A new screen opens after
-    // this menu closes. B on the guide exits the app, so the menu has no Exit item.
-    items.push_back("main/guide/refresh"_i18n);
-    actions.push_back([this]() { this->load(); });
-    items.push_back(server);
-    actions.push_back([]() { brls::sync([]() { style::pushScreen(new ServerActivity(false)); }); });
-    items.push_back(theme);
-    actions.push_back([]() { brls::sync([]() { showThemes(); }); });
-    if (config.server_type == "plex") {
-        // Plex lineups can have numbers such as "002". The item shows the current format.
-        items.push_back("main/guide/channel_numbers"_i18n + ": " + (config.plex_channel_zeros ? "002" : "2"));
-        actions.push_back([]() {
-            brls::sync([]() {
-                if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
-                    brls::Application::notify(
-                        brls::getStr("main/server/save_error", twinlead::config().config_path));
-                }
-            });
-        });
-    }
-    items.push_back("main/guide/clear_cache"_i18n);
-    actions.push_back([]() {
-        // Deleting many files on the SD card takes time. A thread deletes them.
-        brls::async([]() {
-            DiskCache::instance().clear();
-            brls::sync([]() { brls::Application::notify("main/guide/cache_cleared"_i18n); });
-        });
-    });
-    items.push_back("main/guide/about"_i18n);
-    actions.push_back([]() { brls::sync([]() { style::pushScreen(new AboutActivity()); }); });
-
-    auto* dropdown = new brls::Dropdown("main/guide/options"_i18n, items, [actions](int selected) {
-        if (selected >= 0 && selected < (int)actions.size()) {
-            actions[selected]();
-        }
-    });
-    brls::Application::pushActivity(new brls::Activity(dropdown));
+    twinlead::server_changed()->unsubscribe(serverChanged);
+    twinlead::guide_refresh_requested()->unsubscribe(refreshRequested);
 }
 
 namespace {

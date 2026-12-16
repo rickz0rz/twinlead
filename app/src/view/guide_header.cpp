@@ -60,6 +60,7 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
     const Tab tabs[] = {
         {"main/header/guide"_i18n, current == GuideHeader::Tab::Guide},
         {"main/header/recordings"_i18n, current == GuideHeader::Tab::Recordings},
+        {"main/header/settings"_i18n, current == GuideHeader::Tab::Settings},
     };
     // Thin: large lowercase names on one baseline. Caps: capital letters on one baseline, the
     // current one bold. Standard: small names, centered on the height.

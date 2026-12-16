@@ -17,9 +17,6 @@ public:
     static brls::View* create() { return new GuideView(); }
 
 private:
-    // The Options menu (+): get the guide again, change the server or the theme, or show the
-    // About screen.
-    void showOptions();
     // Opens the channel screen of a row. It can change the favorites and the collections.
     void showChannel(size_t row);
     // The Filter menu (Y): the channel filters and the channel collections of the server.
@@ -52,6 +49,7 @@ private:
     int64_t loadedUntil = 0;
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
+    brls::VoidEvent::Subscription refreshRequested;
 
     void applyClassicDetails();
 
