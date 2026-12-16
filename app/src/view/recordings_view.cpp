@@ -132,11 +132,11 @@ RecordingsView::RecordingsView()
         showOptions();
         return true;
     });
-    // L goes to the guide tab, the tab on the left of this one.
-    this->registerAction("main/header/guide"_i18n, brls::BUTTON_LB, [](brls::View*) {
+    // L goes to the guide tab, the tab on the left of this one. B does the same.
+    this->registerAction("main/guide/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
         style::popScreen();
         return true;
-    }, true);
+    });
     if (style::layout().header == twinlead::theme::HeaderStyle::Tabs) {
         header->setCurrent(GuideHeader::Tab::Recordings);
         header->setVisibility(brls::Visibility::VISIBLE);
@@ -493,7 +493,8 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
 
 brls::View* RecordingsActivity::createContentView()
 {
-    return style::screenFrame(new RecordingsView());
+    // L also goes back to the guide, and its hint shows. With a B hint too, the hints do not fit.
+    return style::screenFrame(new RecordingsView(), false);
 }
 
 }  // namespace twinlead

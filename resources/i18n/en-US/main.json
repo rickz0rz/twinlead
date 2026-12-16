@@ -42,6 +42,7 @@
     "recordings": "recordings"
   },
   "guide": {
+    "title": "Guide",
     "loading": "Loading guide...",
     "empty": "There are no channels on your Channels DVR Server.",
     "error": "There was a problem loading the guide from Channels DVR Server.",

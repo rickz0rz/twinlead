@@ -126,8 +126,9 @@ std::string displayTitle(const twinlead::Airing& airing);
 inline std::string countKey(const std::string& key, size_t count) { return count == 1 ? key + "_one" : key; }
 
 // Makes the frame of a full screen: no header, and the background of the theme. B closes the
-// screen with popScreen.
-brls::AppletFrame* screenFrame(brls::View* content);
+// screen with popScreen. Without backHint, the hints do not show B, for a screen that shows
+// another button that also goes back.
+brls::AppletFrame* screenFrame(brls::View* content, bool backHint = true);
 
 // Opens a full screen that screenFrame made. The new screen replaces the old screen at once, and
 // then its content fades in. The fade of Borealis shows the old screen below the new screen until

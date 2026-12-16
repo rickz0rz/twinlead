@@ -153,15 +153,16 @@ GuideView::GuideView()
         showFilters();
         return true;
     });
+    // R goes to the recordings tab, the tab on the right of this one. The - button does the same.
+    // Only R has a hint, so that the hints do not show "Recordings" two times.
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_BACK, [](brls::View*) {
         style::pushScreen(new RecordingsActivity());
         return true;
-    });
-    // R goes to the recordings tab, the tab on the right of this one.
+    }, true);
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
         style::pushScreen(new RecordingsActivity());
         return true;
-    }, true);
+    });
     this->registerAction("main/guide/options"_i18n, brls::BUTTON_START, [this](brls::View*) {
         showOptions();
         return true;

@@ -602,15 +602,27 @@ void drawText(NVGcontext* vg, float x, float y, float maxWidth, const std::strin
     nvgFontDilate(vg, 0);
 }
 
-brls::AppletFrame* screenFrame(brls::View* content)
+brls::AppletFrame* screenFrame(brls::View* content, bool backHint)
 {
     auto* frame = new ScreenFrame(content);
     frame->setHeaderVisibility(brls::Visibility::GONE);
     frame->setBackgroundColor(background());
+    if (!backHint) {
+        // Remove the B action of Borealis. The hints show the first B action that is not hidden.
+        std::vector<brls::ActionIdentifier> back;
+        for (const auto& action : frame->getActions()) {
+            if (action->getType() == brls::ACTION_GAMEPAD && action->getButton() == brls::BUTTON_B) {
+                back.push_back(action->getIdentifier());
+            }
+        }
+        for (auto identifier : back) {
+            frame->unregisterAction(identifier);
+        }
+    }
     frame->registerAction(brls::getStr("hints/back"), brls::BUTTON_B, [](brls::View*) {
         popScreen();
         return true;
-    });
+    }, !backHint);
     return frame;
 }
 
