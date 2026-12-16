@@ -37,6 +37,13 @@ double watchedFraction(const twinlead::Episode& episode)
     return std::clamp(episode.playback_time / episode.duration, 0.0, 1.0);
 }
 
+bool resumesPlay(const twinlead::Episode& episode)
+{
+    // Do not continue a recording that is this near to its end. Start it again.
+    constexpr double kResumeEndMarginSeconds = 60;
+    return watchedFraction(episode) > 0 && episode.playback_time < episode.duration - kResumeEndMarginSeconds;
+}
+
 std::string shortSeasonEpisode(const twinlead::Episode& episode)
 {
     std::string text;
@@ -105,7 +112,8 @@ RecordingsList::RecordingsList()
         return true;
     });
     this->registerAction("main/recordings/from_start"_i18n, brls::BUTTON_X, [this](brls::View*) {
-        if (episodeColumn && onPlay && focusedEpisode()) {
+        const auto* episode = focusedEpisode();
+        if (episodeColumn && onPlay && episode && resumesPlay(*episode)) {
             onPlay(showIndex, episodeIndex, true);
         }
         return true;
@@ -213,10 +221,12 @@ void RecordingsList::move(int delta)
 
 void RecordingsList::focusChanged()
 {
-    // In "Upcoming", A opens the details of a job, and X does nothing.
+    // In "Upcoming", A opens the details of a job. X is available only on an episode that Play
+    // continues from its saved position.
     bool upcoming = showIndex < shows.size() && shows[showIndex].upcoming;
     this->updateActionHint(brls::BUTTON_A, upcoming ? "main/recordings/details"_i18n : "main/recordings/play"_i18n);
-    this->setActionAvailable(brls::BUTTON_X, !upcoming);
+    const auto* episode = focusedEpisode();
+    this->setActionAvailable(brls::BUTTON_X, !upcoming && episode && resumesPlay(*episode));
     brls::Application::getGlobalHintsUpdateEvent()->fire();
     if (onFocusChange) {
         onFocusChange();

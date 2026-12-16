@@ -26,7 +26,7 @@ A theme file is a JSON object with these keys. All keys are optional.
 | `backdrop` | A gradient behind all screens. See the backdrop keys. |
 | `layout` | The arrangement of the guide screen. See the layout keys. |
 | `comment` | Text that the app ignores. |
-| `xbox` | An object of settings for the Xbox app (twinlead-xbox). Both apps ignore its contents, but it must be an object. Thus one theme file can work in the two apps. |
+| `xbox` | An object of settings for the Xbox and Windows app (twinlead-xbox). Both apps ignore its contents, but it must be an object. Thus one theme file can work in the two apps. |
 
 Without `extends`, the values start from the Purple theme. An unknown key is an error, so that a spelling error does not go unseen.
 

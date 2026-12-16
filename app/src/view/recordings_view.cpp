@@ -15,8 +15,6 @@ namespace twinlead {
 namespace {
 
 constexpr size_t kMaxSummary = 260;
-// Do not continue a recording that is this near to its end. Start it again.
-constexpr double kResumeEndMarginSeconds = 60;
 
 std::string shortSummary(const std::string& text)
 {
@@ -104,7 +102,7 @@ PlayItem makeItem(const twinlead::Recordings& recordings, const twinlead::Episod
     item.url = stream.url;
     item.headers = stream.headers;
     item.live = false;
-    if (watchedFraction(episode) > 0 && episode.playback_time < episode.duration - kResumeEndMarginSeconds) {
+    if (resumesPlay(episode)) {
         item.startSeconds = episode.playback_time;
     }
     item.image = episode.image_url.empty() ? episode.thumbnail_url : ImageCache::sized(episode.image_url, 480, 270);

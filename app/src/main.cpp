@@ -1,4 +1,5 @@
-// twinlead: an unofficial client for Channels DVR.
+// twinlead: an unofficial app for the live TV and the recordings of Channels DVR, Plex and
+// Jellyfin servers.
 //
 // Arguments:
 //   -s <url>  The server URL, for example http://192.0.2.10:8089. Without it, the app uses the

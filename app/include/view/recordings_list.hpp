@@ -66,6 +66,9 @@ private:
 
 // The fraction of the episode that was watched, from 0 to 1. 0 when there is no saved position.
 double watchedFraction(const twinlead::Episode& episode);
+// True when Play continues the episode from its saved position. Play starts a recording again when
+// the position is less than one minute from its end.
+bool resumesPlay(const twinlead::Episode& episode);
 // "S2 E5", "E5" or "".
 std::string shortSeasonEpisode(const twinlead::Episode& episode);
 // "Dec 4" from the recording time.
