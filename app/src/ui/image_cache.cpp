@@ -419,6 +419,29 @@ void RemoteImage::draw(NVGcontext* vg, float x, float y, float width, float heig
     } else if (texture) {
         drawImageCover(vg, texture, x, y, width, height, cornerRadius, getAlpha());
     }
+    if (frameColor.a > 0 && frameWidth > 0) {
+        nvgBeginPath(vg);
+        nvgRect(vg, x + frameWidth / 2, y + frameWidth / 2, width - frameWidth, height - frameWidth);
+        nvgStrokeColor(vg, nvgTransRGBAf(frameColor, frameColor.a * getAlpha()));
+        nvgStrokeWidth(vg, frameWidth);
+        nvgStroke(vg);
+    }
+    if (!badge.empty()) {
+        nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
+        nvgFontSize(vg, 24);
+        float bounds[4];
+        float textWidth = nvgTextBounds(vg, 0, 0, badge.c_str(), nullptr, bounds);
+        float inset = frameWidth;
+        float badgeWidth = std::max(40.0f, textWidth + 16);
+        float badgeHeight = 31;
+        nvgBeginPath(vg);
+        nvgRect(vg, x + inset, y + height - inset - badgeHeight, badgeWidth, badgeHeight);
+        nvgFillColor(vg, badgeBackground);
+        nvgFill(vg);
+        nvgFillColor(vg, badgeText);
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgText(vg, x + inset + badgeWidth / 2, y + height - inset - badgeHeight / 2 - 0.5f, badge.c_str(), nullptr);
+    }
 }
 
 void drawImageCover(NVGcontext* vg, int texture, float x, float y, float width, float height, float radius,

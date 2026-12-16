@@ -53,6 +53,8 @@ private:
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
 
+    void applyClassicDetails();
+
     BRLS_BIND(brls::View, header, "guide/header");
     BRLS_BIND(brls::Box, details, "guide/details");
     BRLS_BIND(RemoteImage, image, "guide/image");

@@ -86,6 +86,19 @@ public:
     // With contain, the image shows in full inside the view, for example a channel logo. Without
     // it, the image fills the view. In XML: fit="contain" or fit="cover".
     void setContain(bool value) { contain = value; }
+    // A frame on the edge of the view, also without an image. A clear color: no frame.
+    void setFrame(NVGcolor color, float width)
+    {
+        frameColor = color;
+        frameWidth = width;
+    }
+    // A small label in the bottom left corner, for example a channel number. Empty: no label.
+    void setBadge(const std::string& text, NVGcolor background, NVGcolor textColor)
+    {
+        badge = text;
+        badgeBackground = background;
+        badgeText = textColor;
+    }
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
     static brls::View* create() { return new RemoteImage(); }
@@ -94,6 +107,11 @@ private:
     std::string url;
     float cornerRadius = 6;
     bool contain = false;
+    NVGcolor frameColor = nvgRGBA(0, 0, 0, 0);
+    float frameWidth = 0;
+    std::string badge;
+    NVGcolor badgeBackground;
+    NVGcolor badgeText;
 };
 
 // Draws a texture that fills the rectangle and keeps its aspect ratio ("cover").

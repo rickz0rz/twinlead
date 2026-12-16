@@ -166,4 +166,19 @@ void addChip(brls::Box* box, const std::string& text, NVGcolor background, NVGco
 // Set the font, the size and the alignment before the call.
 void drawFittedText(NVGcontext* vg, float x, float y, float maxWidth, const std::string& text);
 
+// The colors of the theme, also the effects that the palette does not have.
+const twinlead::theme::Colors& themeColors();
+NVGcolor toNvg(const twinlead::theme::Color& color);
+
+// How drawText draws a text.
+struct TextLook {
+    NVGcolor color;
+    bool shadow = false;  // The text shadow of the theme, when the text is light.
+    bool bold = false;
+    bool fade = false;    // A text that is too long fades out at the end, without "...".
+};
+
+// Draws one line of text from (x, y) with the current font, size and alignment, cut to maxWidth.
+void drawText(NVGcontext* vg, float x, float y, float maxWidth, const std::string& text, const TextLook& look);
+
 }  // namespace twinlead::style

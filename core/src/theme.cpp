@@ -52,6 +52,18 @@ const ColorField kColorFields[] = {
     {"logo_background", &Colors::logo_background},
     {"menu_focus", &Colors::menu_focus},
     {"menu_focus_text", &Colors::menu_focus_text},
+    {"channel_cell_end", &Colors::channel_cell_end},
+    {"program_now_end", &Colors::program_now_end},
+    {"program_later_end", &Colors::program_later_end},
+    {"program_focused_end", &Colors::program_focused_end},
+    {"cell_highlight", &Colors::cell_highlight},
+    {"focus_rim", &Colors::focus_rim},
+    {"focus_inner_edge", &Colors::focus_inner_edge},
+    {"edge_point_tint", &Colors::edge_point_tint},
+    {"text_shadow", &Colors::text_shadow},
+    {"hd_badge", &Colors::hd_badge},
+    {"hd_badge_text", &Colors::hd_badge_text},
+    {"details_frame", &Colors::details_frame},
 };
 
 // A size key, and the range of values that the guide can show.
@@ -72,6 +84,9 @@ const SizeField kSizeFields[] = {
     {"title_size", &GuideSizes::title_size, 10, 60},
     {"channel_number_size", &GuideSizes::channel_number_size, 10, 60},
     {"time_size", &GuideSizes::time_size, 10, 60},
+    {"focus_radius", &GuideSizes::focus_radius, 0, 40},
+    {"text_shadow_blur", &GuideSizes::text_shadow_blur, 0, 20},
+    {"text_shadow_offset", &GuideSizes::text_shadow_offset, -10, 10},
 };
 
 std::string format_number(float value)
@@ -142,6 +157,176 @@ float read_fraction(const nlohmann::json& value, const std::string& key, float m
     return value.get<float>();
 }
 
+const nlohmann::json& require_object(const nlohmann::json& value, const std::string& name)
+{
+    if (!value.is_object()) {
+        throw ThemeError(name + " must be an object");
+    }
+    return value;
+}
+
+float read_number(const nlohmann::json& value, const std::string& name, float min, float max)
+{
+    if (!value.is_number() || value.get<float>() < min || value.get<float>() > max) {
+        throw ThemeError(name + " must be a number from " + format_number(min) + " to " + format_number(max));
+    }
+    return value.get<float>();
+}
+
+// [x, y], each from min to max.
+Point read_point(const nlohmann::json& value, const std::string& name, float min, float max)
+{
+    if (!value.is_array() || value.size() != 2) {
+        throw ThemeError(name + " must be [x, y]");
+    }
+    return Point{read_number(value[0], name, min, max), read_number(value[1], name, min, max)};
+}
+
+std::vector<GradientStop> read_stops(const nlohmann::json& value)
+{
+    const std::string name = "backdrop \"gradient\" \"stops\"";
+    if (!value.is_array() || value.size() < 2) {
+        throw ThemeError(name + " must be a list of two or more stops");
+    }
+    std::vector<GradientStop> stops;
+    for (const auto& item : value) {
+        require_object(item, "a gradient stop");
+        GradientStop stop;
+        bool hasColor = false;
+        for (const auto& [key, field] : item.items()) {
+            if (key == "at") {
+                stop.at = read_number(field, "gradient stop \"at\"", 0, 1);
+            } else if (key == "color") {
+                stop.color = read_color(field, "gradient stop");
+                hasColor = true;
+            } else {
+                throw ThemeError("unknown gradient stop key \"" + key + "\"");
+            }
+        }
+        if (!hasColor) {
+            throw ThemeError("a gradient stop needs a \"color\"");
+        }
+        if (!stops.empty() && stop.at < stops.back().at) {
+            throw ThemeError(name + " must go up in \"at\"");
+        }
+        stops.push_back(stop);
+    }
+    return stops;
+}
+
+void read_gradient(const nlohmann::json& json, Backdrop& backdrop)
+{
+    require_object(json, "backdrop \"gradient\"");
+    for (const auto& [key, value] : json.items()) {
+        if (key == "from") {
+            backdrop.gradient_from = read_point(value, "gradient \"from\"", -1, 2);
+        } else if (key == "to") {
+            backdrop.gradient_to = read_point(value, "gradient \"to\"", -1, 2);
+        } else if (key == "stops") {
+            backdrop.gradient = read_stops(value);
+        } else {
+            throw ThemeError("unknown gradient key \"" + key + "\"");
+        }
+    }
+    if (backdrop.gradient.empty()) {
+        throw ThemeError("backdrop \"gradient\" needs \"stops\"");
+    }
+}
+
+Glow read_glow(const nlohmann::json& json)
+{
+    require_object(json, "a glow");
+    Glow glow;
+    bool hasColor = false;
+    bool hasSize = false;
+    for (const auto& [key, value] : json.items()) {
+        if (key == "color") {
+            glow.color = read_color(value, "glow");
+            hasColor = true;
+        } else if (key == "center") {
+            glow.center = read_point(value, "glow \"center\"", -1, 2);
+        } else if (key == "size") {
+            glow.size = read_point(value, "glow \"size\"", 0, 3);
+            hasSize = true;
+        } else if (key == "drift") {
+            require_object(value, "glow \"drift\"");
+            for (const auto& [driftKey, driftValue] : value.items()) {
+                if (driftKey == "to") {
+                    glow.drift_to = read_point(driftValue, "drift \"to\"", -1, 2);
+                } else if (driftKey == "seconds") {
+                    glow.drift_seconds = read_number(driftValue, "drift \"seconds\"", 1, 3600);
+                } else {
+                    throw ThemeError("unknown drift key \"" + driftKey + "\"");
+                }
+            }
+            if (!glow.drift_to || glow.drift_seconds <= 0) {
+                throw ThemeError("glow \"drift\" needs \"to\" and \"seconds\"");
+            }
+        } else {
+            throw ThemeError("unknown glow key \"" + key + "\"");
+        }
+    }
+    if (!hasColor || !hasSize) {
+        throw ThemeError("a glow needs a \"color\" and a \"size\"");
+    }
+    return glow;
+}
+
+Vignette read_vignette(const nlohmann::json& json)
+{
+    require_object(json, "backdrop \"vignette\"");
+    Vignette vignette;
+    bool hasColor = false;
+    for (const auto& [key, value] : json.items()) {
+        if (key == "center") {
+            vignette.center = read_point(value, "vignette \"center\"", -1, 2);
+        } else if (key == "radius") {
+            vignette.radius = read_point(value, "vignette \"radius\"", 0.01f, 3);
+        } else if (key == "start") {
+            vignette.start = read_number(value, "vignette \"start\"", 0, 0.99f);
+        } else if (key == "color") {
+            vignette.color = read_color(value, "vignette");
+            hasColor = true;
+        } else {
+            throw ThemeError("unknown vignette key \"" + key + "\"");
+        }
+    }
+    if (!hasColor) {
+        throw ThemeError("backdrop \"vignette\" needs a \"color\"");
+    }
+    return vignette;
+}
+
+Watermark read_watermark(const nlohmann::json& json)
+{
+    require_object(json, "backdrop \"watermark\"");
+    Watermark watermark;
+    bool hasColor = false;
+    for (const auto& [key, value] : json.items()) {
+        if (key == "text") {
+            if (!value.is_string()) {
+                throw ThemeError("watermark \"text\" must be text");
+            }
+            watermark.text = value.get<std::string>();
+        } else if (key == "size") {
+            watermark.size = read_number(value, "watermark \"size\"", 10, 400);
+        } else if (key == "color") {
+            watermark.color = read_color(value, "watermark");
+            hasColor = true;
+        } else if (key == "offset") {
+            Point offset = read_point(value, "watermark \"offset\"", -400, 1280);
+            watermark.offset_x = offset.x;
+            watermark.offset_y = offset.y;
+        } else {
+            throw ThemeError("unknown watermark key \"" + key + "\"");
+        }
+    }
+    if (watermark.text.empty() || !hasColor) {
+        throw ThemeError("backdrop \"watermark\" needs \"text\" and a \"color\"");
+    }
+    return watermark;
+}
+
 // A backdrop starts from the background color, so that a file can give only a glow.
 Backdrop read_backdrop(const nlohmann::json& json, const std::optional<Backdrop>& base, const Color& background)
 {
@@ -164,6 +349,20 @@ Backdrop read_backdrop(const nlohmann::json& json, const std::optional<Backdrop>
             backdrop.glow_radius = read_fraction(value, key, 2);
         } else if (key == "glow_height") {
             backdrop.glow_height = read_fraction(value, key, 2);
+        } else if (key == "gradient") {
+            read_gradient(value, backdrop);
+        } else if (key == "glows") {
+            if (!value.is_array()) {
+                throw ThemeError("backdrop \"glows\" must be a list");
+            }
+            backdrop.glows.clear();
+            for (const auto& item : value) {
+                backdrop.glows.push_back(read_glow(item));
+            }
+        } else if (key == "vignette") {
+            backdrop.vignette = read_vignette(value);
+        } else if (key == "watermark") {
+            backdrop.watermark = read_watermark(value);
         } else {
             throw ThemeError("unknown backdrop key \"" + key + "\"");
         }
@@ -212,7 +411,32 @@ void read_layout(const nlohmann::json& json, Layout& layout)
             layout.focus =
                 read_choice<FocusStyle>(value, key, {{"fill", FocusStyle::Fill}, {"glossy", FocusStyle::Glossy}});
         } else if (key == "edge_arrows") {
-            layout.edge_arrows = read_bool(value, key);
+            // The first name of edge_marks.
+            layout.edge_marks = read_bool(value, key) ? EdgeMarks::Glyphs : EdgeMarks::None;
+        } else if (key == "edge_marks") {
+            layout.edge_marks = read_choice<EdgeMarks>(
+                value, key, {{"none", EdgeMarks::None}, {"glyphs", EdgeMarks::Glyphs}, {"points", EdgeMarks::Points}});
+        } else if (key == "title_align") {
+            layout.title_align =
+                read_choice<TitleAlign>(value, key, {{"left", TitleAlign::Left}, {"center", TitleAlign::Center}});
+        } else if (key == "strong_titles") {
+            layout.strong_titles = read_bool(value, key);
+        } else if (key == "fade_titles") {
+            layout.fade_titles = read_bool(value, key);
+        } else if (key == "hd_badges") {
+            layout.hd_badges = read_bool(value, key);
+        } else if (key == "channel_name_column") {
+            layout.channel_name_column = read_bool(value, key);
+        } else if (key == "channel_cell_border") {
+            layout.channel_cell_border = read_bool(value, key);
+        } else if (key == "corner_date") {
+            layout.corner_date = read_bool(value, key);
+        } else if (key == "tab_style") {
+            layout.tab_style = read_choice<TabStyle>(
+                value, key, {{"standard", TabStyle::Standard}, {"thin", TabStyle::Thin}, {"caps", TabStyle::Caps}});
+        } else if (key == "details_style") {
+            layout.details_style = read_choice<DetailsStyle>(
+                value, key, {{"standard", DetailsStyle::Standard}, {"classic", DetailsStyle::Classic}});
         } else if (key == "progress_bars") {
             layout.progress_bars = read_bool(value, key);
         } else if (key == "header") {
@@ -309,6 +533,11 @@ Theme parse_theme(const std::string& text, const ThemeLookup& lookup)
     for (const auto& [key, value] : json.items()) {
         if (key == "extends" || key == "comment") {
             continue;
+        } else if (key == "xbox") {
+            // Settings for the Xbox app. This app does not use them.
+            if (!value.is_object()) {
+                throw ThemeError("\"xbox\" must be an object");
+            }
         } else if (key == "name") {
             if (!value.is_string()) {
                 throw ThemeError("\"name\" must be text");

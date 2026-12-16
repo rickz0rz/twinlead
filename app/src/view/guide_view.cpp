@@ -197,6 +197,9 @@ void GuideView::applyLayout()
             }
         }
     }
+    if (layout.details_style == twinlead::theme::DetailsStyle::Classic && layout.details_image) {
+        applyClassicDetails();
+    }
     if (layout.details == twinlead::theme::DetailsPosition::Bottom) {
         // Move the details from the top of the screen to below the grid.
         auto* root = dynamic_cast<brls::Box*>(details->getParent());
@@ -205,11 +208,42 @@ void GuideView::applyLayout()
             root->addView(details);
             details->setMarginTop(16);
             // Without the image, the text needs less height. The grid gets the rest.
-            if (!layout.details_image) {
+            if (!layout.details_image || layout.details_style == twinlead::theme::DetailsStyle::Classic) {
                 details->setHeight(160);
             }
         }
     }
+}
+
+// The classic details: a 4:3 picture with a frame, which starts in the margin of the screen. The
+// text starts above the airings of the grid: the title, the description, then the time line.
+void GuideView::applyClassicDetails()
+{
+    constexpr float kPictureWidth = 213;
+    constexpr float kPictureHeight = 160;
+    constexpr float kPictureOutset = 27;
+    const auto& sizes = style::guideSizes();
+    image->setWidth(kPictureWidth);
+    image->setHeight(kPictureHeight);
+    image->setMarginLeft(-kPictureOutset);
+    image->setCornerRadius(0);
+    image->setFrame(style::toNvg(style::themeColors().details_frame), 5);
+    auto* column = dynamic_cast<brls::Box*>(title->getParent()->getParent());
+    if (!column) {
+        return;
+    }
+    column->setMarginLeft(sizes.channel_width + 12 - (kPictureWidth - kPictureOutset));
+    column->setMarginTop(8);
+    title->setFontSize(29);
+    summary->setFontSize(21);
+    summary->setLineHeight(29.0f / 21);
+    summary->setMarginTop(3);
+    subtitle->setFontSize(21);
+    subtitle->setMarginTop(8);
+    chips->setMarginTop(6);
+    // The description goes after the title.
+    column->removeView(summary, false);
+    column->addView(summary, 1);
 }
 
 GuideView::~GuideView() { twinlead::server_changed()->unsubscribe(serverChanged); }
@@ -575,6 +609,10 @@ void GuideView::updateHeader()
     }
 
     chips->clearViews();
+    if (style::layout().details_style == twinlead::theme::DetailsStyle::Classic) {
+        // The picture shows the channel number.
+        image->setBadge(channel.number, style::channelCell(), nvgRGB(255, 255, 255));
+    }
     if (airing == nullptr) {
         image->setUrl("");
         title->setText(channel.name);

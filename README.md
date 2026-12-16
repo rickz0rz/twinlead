@@ -12,8 +12,9 @@ twinlead is a TV guide and player for Channels DVR on the Nintendo Switch, the S
 twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), Plex, Inc. and the Jellyfin project did not make it and do not support it. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
 
 <p align="center">
-  <img src="docs/screenshots/guide-dark.png" alt="The guide in the Dark theme" width="49%">
-  <img src="docs/screenshots/guide-mc7.png" alt="The guide in the Media Center 7 theme" width="49%">
+  <img src="docs/screenshots/guide-dark.png" alt="The guide in the Dark theme" width="32%">
+  <img src="docs/screenshots/guide-mc7.png" alt="The guide in the Media Center 7 theme" width="32%">
+  <img src="docs/screenshots/guide-mcxp.png" alt="The guide in the Media Center XP theme" width="32%">
 </p>
 
 ## Features
@@ -183,7 +184,7 @@ For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, 
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
 
-The theme is `dark` (the default), `light`, `purple`, `mediacenter7` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
+The theme is `dark` (the default), `light`, `purple`, `mediacenter7`, `mediacenterxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, press + in the guide and select "Theme". The player always has dark panels, because they show on the video.
 
 ### Custom themes
 
@@ -207,7 +208,7 @@ The file name without `.json` is the id of the theme. The theme menu shows the `
 }
 ```
 
-Colors are `#RRGGBB` or `#RRGGBBAA`. A theme can also set a backdrop gradient and the arrangement of the guide. The built-in themes in [`resources/themes`](resources/themes) show all the keys. `mediacenter7.json` uses each option. [`docs/design/themes.md`](docs/design/themes.md) gives the full format. When a theme file has an error, the theme menu shows "(error)" after its name. Select it to see the error. To see the changes to a theme file, select the theme again in the theme menu.
+Colors are `#RRGGBB` or `#RRGGBBAA`. A theme can also set a backdrop with gradients, moving glows and faint text, effects on the guide cells, and the arrangement of the guide. The built-in themes in [`resources/themes`](resources/themes) show all the keys. `mediacenter7.json` and `mediacenterxp.json` use most of the options. [`docs/design/themes.md`](docs/design/themes.md) gives the full format. When a theme file has an error, the theme menu shows "(error)" after its name. Select it to see the error. To see the changes to a theme file, select the theme again in the theme menu.
 
 ### Image cache
 

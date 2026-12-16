@@ -64,6 +64,60 @@ struct Colors {
     Color logo_background{118, 94, 166};  // The box behind a channel logo, outside the guide.
     Color menu_focus{0, 0, 0, 0};         // The focused row of menus and lists. Clear: the Borealis color.
     Color menu_focus_text{0, 0, 0, 0};    // The text of the focused row. Clear: the color that the app picks.
+
+    // The effects below are off when their color is clear.
+    // The second color of a gradient. The channel cells change from the left to the right, and the
+    // airings from the top to the bottom.
+    Color channel_cell_end{0, 0, 0, 0};
+    Color program_now_end{0, 0, 0, 0};
+    Color program_later_end{0, 0, 0, 0};
+    Color program_focused_end{0, 0, 0, 0};
+    Color cell_highlight{0, 0, 0, 0};    // A line of light at the top of the airings that are not focused.
+    Color focus_rim{0, 0, 0, 0};         // A 2-unit edge on the focused airing.
+    Color focus_inner_edge{0, 0, 0, 0};  // A 3-unit edge in the focus rim.
+    Color edge_point_tint{0, 0, 0, 0};   // The area next to the point of an airing, with the "points" edge marks.
+    Color text_shadow{0, 0, 0, 0};       // A shadow under the light text of the guide.
+    Color hd_badge{190, 210, 235, 150};  // The HD badge, with the hd_badges layout.
+    Color hd_badge_text{10, 30, 70};
+    Color details_frame{0, 0, 0, 0};     // A 5-unit frame on the picture, with the classic details.
+};
+
+// A color at a position of a gradient, from 0 to 1.
+struct GradientStop {
+    float at = 0;
+    Color color;
+};
+
+// A point or a size as fractions of the width and the height of the screen.
+struct Point {
+    float x = 0;
+    float y = 0;
+};
+
+// A soft oval of light. It can move from its center to "drift_to" and back.
+struct Glow {
+    Color color;
+    Point center;
+    Point size;
+    std::optional<Point> drift_to;
+    float drift_seconds = 0;
+};
+
+// A radial shadow at the edges of the screen.
+struct Vignette {
+    Point center{0.5f, 0.5f};
+    Point radius{0.75f, 0.75f};
+    float start = 0.5f;  // Clear inside this fraction of the radius.
+    Color color;
+};
+
+// Large, faint text on the backdrop.
+struct Watermark {
+    std::string text;
+    float size = 120;  // Borealis units.
+    Color color;
+    float offset_x = 0;  // From the top left corner of the screen, in Borealis units.
+    float offset_y = 0;
 };
 
 // The background of the screens. Without a backdrop, the screens use the background color.
@@ -75,6 +129,13 @@ struct Backdrop {
     float glow_y = 0.0f;
     float glow_radius = 0.6f;  // As a fraction of the width.
     float glow_height = 0;     // The vertical radius, as a fraction of the height. 0: a circle.
+    // A gradient with more colors, between two points. When it has stops, it replaces top and bottom.
+    Point gradient_from{0, 0};
+    Point gradient_to{0, 1};
+    std::vector<GradientStop> gradient;
+    std::vector<Glow> glows;
+    std::optional<Vignette> vignette;
+    std::optional<Watermark> watermark;
 };
 
 enum class DetailsPosition { Top, Bottom };
@@ -82,6 +143,10 @@ enum class ChannelCellStyle { Logo, NumberName };
 enum class FocusStyle { Fill, Glossy };
 enum class HeaderStyle { None, Tabs };
 enum class FilterPosition { Corner, Side };
+enum class EdgeMarks { None, Glyphs, Points };
+enum class TitleAlign { Left, Center };
+enum class TabStyle { Standard, Thin, Caps };
+enum class DetailsStyle { Standard, Classic };
 
 // The arrangement of the guide screen.
 struct Layout {
@@ -89,7 +154,19 @@ struct Layout {
     bool details_image = true;                       // Show the program image in the details.
     ChannelCellStyle channel_cell = ChannelCellStyle::Logo;
     FocusStyle focus = FocusStyle::Fill;
-    bool edge_arrows = true;  // Arrows on airings that continue past the edge of the grid.
+    // The marks on airings that continue past the edge of the grid: small arrows, or a point.
+    EdgeMarks edge_marks = EdgeMarks::Glyphs;
+    TitleAlign title_align = TitleAlign::Left;  // The titles of the airings.
+    bool strong_titles = false;  // Bold titles of the airings. A focused title is always bold.
+    bool fade_titles = false;    // A long title fades out at the end, without "...".
+    bool hd_badges = false;      // An "HD" badge on the airings with the HD tag.
+    bool channel_name_column = false;  // With number_name: the name in a column after the number.
+    bool channel_cell_border = true;   // The cell_border also on the channel cells.
+    bool corner_date = false;          // The date above the channels, when no filter is on.
+    TabStyle tab_style = TabStyle::Standard;  // The tabs of the header.
+    // Classic: a 4:3 picture with a frame and the channel number below the grid, then the title,
+    // the description and the time line.
+    DetailsStyle details_style = DetailsStyle::Standard;
     bool progress_bars = true;  // A line at the bottom of an airing that is on now, for the time that passed.
     // Tabs: a header with the logo, the names of the screens and a clock, above the guide.
     HeaderStyle header = HeaderStyle::None;
@@ -109,6 +186,9 @@ struct GuideSizes {
     float title_size = 21;           // Program titles.
     float channel_number_size = 22;
     float time_size = 20;            // The times above the grid.
+    float focus_radius = -1;         // The corners of the focused airing. Less than 0: corner_radius.
+    float text_shadow_blur = 4;
+    float text_shadow_offset = 0.67f;  // Down.
 };
 
 struct Theme {
