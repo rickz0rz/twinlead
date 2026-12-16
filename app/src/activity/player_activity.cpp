@@ -205,6 +205,13 @@ void PlayerView::play(size_t index)
     }
     queue.index = index;
     const auto& item = queue.items[index];
+    // Up and down change the channel only for live TV with more than one channel. Left and right
+    // seek only in a recording.
+    if (item.live) {
+        hints->setText(queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n);
+    } else {
+        hints->setText("main/player/hints_recording"_i18n);
+    }
     stopLiveStream();
     playCount++;
     opening = false;

@@ -44,13 +44,14 @@
             text="" />
 
         <brls:Label
-                textColor="@theme/twinlead/osd_text"
+            id="player/hints"
+            textColor="@theme/twinlead/osd_text"
             width="auto"
             height="auto"
             marginLeft="30"
             fontSize="20"
             singleLine="true"
-            text="@i18n/main/player/hints" />
+            text="" />
 
     </brls:Box>
 

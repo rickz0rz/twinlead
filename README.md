@@ -89,7 +89,7 @@ In the guide:
 | X | Watch the channel of the focused row. |
 | ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
-| −, R | Open the recordings. |
+| −, R | Open the library. |
 | + | Open the Options menu: get the guide again, change the server, select the theme, or show the About screen. With a Plex server, "Channel Numbers" changes the channel numbers between "2" and "002". |
 | B | Exit the app. The app asks first. |
 
@@ -126,7 +126,7 @@ In the details of a program:
 | Create Pass | Make a series pass: record new episodes, or record all episodes. |
 | Remove Pass | Delete the series pass. The server also cancels the scheduled recordings of the pass. The app asks first. |
 
-In the recordings:
+In the library:
 
 The first entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel it, or skip an airing of a pass.
 

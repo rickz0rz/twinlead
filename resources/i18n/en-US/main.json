@@ -20,7 +20,9 @@
     "technical_info": "Technical Info",
     "track": "Track",
     "no_audio": "There are no audio tracks in this stream.",
-    "hints": " Pause    Options    Back",
+    "hints_live": " Play / Pause    Next / Previous Channel    Options    Back",
+    "hints_one_channel": " Play / Pause    Options    Back",
+    "hints_recording": " Play / Pause    Back 10s / Forward 30s    Options    Back",
     "info": {
       "video": "Video",
       "size": "Size",
@@ -39,14 +41,14 @@
   },
   "header": {
     "guide": "guide",
-    "recordings": "recordings"
+    "recordings": "library"
   },
   "guide": {
     "title": "Guide",
     "loading": "Loading guide...",
-    "empty": "There are no channels on your Channels DVR Server.",
-    "error": "There was a problem loading the guide from Channels DVR Server.",
-    "no_server": "You're not connected to a Channels DVR Server yet. Press + and choose Change Server.",
+    "empty": "There are no channels on your server.",
+    "error": "There was a problem loading the guide from your server.",
+    "no_server": "You're not connected to a server yet. Press + and choose Change Server.",
     "refresh": "Refresh Guide",
     "details": "Select",
     "watch": "Watch",
@@ -61,7 +63,7 @@
     "about": "About",
     "favorite_added": "Added {} to Favorites.",
     "favorite_removed": "Removed {} from Favorites.",
-    "favorite_error": "Couldn't change Favorites on Channels DVR Server."
+    "favorite_error": "Couldn't change Favorites on your server."
   },
   "channel": {
     "add_favorite": "Add to Favorites",
@@ -73,7 +75,7 @@
     "remove_from": "Remove from {}",
     "added_to": "Added {} to {}.",
     "removed_from": "Removed {} from {}.",
-    "collection_error": "Couldn't change the Channel Collection on Channels DVR Server."
+    "collection_error": "Couldn't change the Channel Collection on your server."
   },
   "filter": {
     "title": "Filter",
@@ -125,10 +127,10 @@
   },
   "applet_mode": "Running in applet mode, so network and memory are limited. For the best experience, hold R while launching a game to open the app.",
   "recordings": {
-    "title": "Recordings",
+    "title": "Library",
     "loading": "Loading recordings...",
     "empty": "There are currently no recordings.",
-    "error": "There was a problem loading recordings from Channels DVR Server.",
+    "error": "There was a problem loading recordings from your server.",
     "play": "Play",
     "from_start": "Start from Beginning",
     "minutes": "min",
@@ -140,7 +142,7 @@
     "recorded": "Recorded",
     "mark_watched": "Mark Watched",
     "mark_unwatched": "Mark Unwatched",
-    "change_error": "Couldn't save that change to Channels DVR Server.",
+    "change_error": "Couldn't save that change to your server.",
     "delete": "Move to Trash",
     "cancel": "Cancel",
     "delete_watched": "Trash Watched Episodes ({})",
@@ -148,12 +150,13 @@
     "confirm_delete": "Are you sure you want to move \"{}\" to the trash?",
     "confirm_delete_watched": "Are you sure you want to move {} watched episodes of \"{}\" to the trash?",
     "confirm_delete_watched_one": "Are you sure you want to move {} watched episode of \"{}\" to the trash?",
-    "trash_note": "You can restore items from the trash in the Channels DVR Server web app.",
+    "trash_note": "You can restore items from the trash in the web app of your server.",
     "deleted": "Moved to Trash: {}",
     "upcoming": "Upcoming",
     "upcoming_count": "{} scheduled",
     "upcoming_hint": "Select a recording to see its details, cancel it, or skip an airing from a Series Pass.",
     "details": "Details",
+    "refresh": "Refresh",
     "not_supported": "twinlead can't show the recordings of this server yet."
   },
   "server": {

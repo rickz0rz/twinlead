@@ -123,6 +123,7 @@ private:
     BRLS_BIND(brls::Label, position, "player/position");
     BRLS_BIND(brls::Label, duration, "player/duration");
     BRLS_BIND(brls::Label, status, "player/status");
+    BRLS_BIND(brls::Label, hints, "player/hints");
     BRLS_BIND(RemoteImage, image, "player/image");
     BRLS_BIND(RemoteImage, logo, "player/logo");
     BRLS_BIND(brls::Box, logoPlate, "player/logo_plate");

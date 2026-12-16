@@ -124,7 +124,7 @@ RecordingsView::RecordingsView()
     list->onPlay = [this](size_t show, size_t episode, bool fromStart) { play(show, episode, fromStart); };
     list->onJob = [this](const twinlead::RecordingJob& job) { showJob(job); };
 
-    this->registerAction("main/guide/refresh"_i18n, brls::BUTTON_Y, [this](brls::View*) {
+    this->registerAction("main/recordings/refresh"_i18n, brls::BUTTON_Y, [this](brls::View*) {
         this->load();
         return true;
     });
