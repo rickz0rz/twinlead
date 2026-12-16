@@ -38,8 +38,8 @@
     "hd_badge_text": "#0A1E46",
     "details_frame": "#82AAE2C8",
     "logo_background": "#2E3C6C",
-    "menu_focus": "#00000000",
-    "menu_focus_text": "#00000000",
+    "menu_focus": "#288C38",
+    "menu_focus_text": "#FFFFFF",
     "channel_number_text": "#FFFFFF",
     "channel_name_text": "#FFFFFF",
     "details_text": "#FFFFFF"
