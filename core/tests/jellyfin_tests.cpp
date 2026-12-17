@@ -616,3 +616,27 @@ TEST_CASE("the Jellyfin backend records a series, skips one airing of it and can
     movie.program_id = "prog-3";
     CHECK_FALSE(backend.can_record_series(movie));
 }
+
+TEST_CASE("the Jellyfin backend deletes a recording when the user can delete it")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Recordings"] = {200, kRecordings};
+    transport->routes["DELETE /Items/rec-1"] = {204, ""};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token",
+                                                     "user-1", transport);
+    jellyfin::Backend backend(client);
+    auto recordings = backend.recordings();
+
+    // The list has no CanDelete. The recording itself has it.
+    transport->routes["GET /LiveTv/Recordings/rec-1"] = {200, R"json({"Id": "rec-1", "CanDelete": false})json"};
+    recordings->list();
+    CHECK(transport->sent.back().url.find("/LiveTv/Recordings/rec-1?userId=user-1") != std::string::npos);
+    CHECK_FALSE(recordings->can_delete());
+
+    transport->routes["GET /LiveTv/Recordings/rec-1"] = {200, R"json({"Id": "rec-1", "CanDelete": true})json"};
+    recordings->list();
+    CHECK(recordings->can_delete());
+    recordings->delete_recording("rec-1");
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/Items/rec-1") != std::string::npos);
+}

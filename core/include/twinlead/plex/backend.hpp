@@ -37,7 +37,8 @@ public:
     // player stops to read the stream for some minutes. Throws TuneError when no tuner is free.
     std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
 
-    // The DVR recordings in the TV show and movie libraries. Delete is not available.
+    // The DVR recordings in the TV show and movie libraries. Delete needs the server setting
+    // "Allow media deletion".
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
     // The scheduled recordings of the DVR. The airing of a job has the channel number that the

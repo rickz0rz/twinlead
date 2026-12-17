@@ -142,13 +142,18 @@ public:
     // The recordings of the user. The episodes of a series get the series identifier as
     // Episode::show_id. Each movie and each program without a series gets a Show of its own.
     // Episode::media_key is the media source identifier.
-    RecordingList recordings() const;
+    // can_delete, when it is not null, becomes true when the user can delete the recordings
+    // (CanDelete). The client then gets the first recording again, because the list does not
+    // have CanDelete.
+    RecordingList recordings(bool* can_delete = nullptr) const;
     // The file of a recording, with the token in a header line. This method sends no request.
     StreamRequest recording_stream(const Episode& episode) const;
     // Saves the resume position of an item for the user.
     void set_position(const std::string& item_id, int64_t position_ms) const;
     // Marks an item as played or not played for the user. "Played" also removes the position.
     void set_played(const std::string& item_id, bool played) const;
+    // Deletes an item and its files from the disk of the server.
+    void delete_item(const std::string& item_id) const;
 
 private:
     std::string authorization() const;

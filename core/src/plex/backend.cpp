@@ -1,6 +1,7 @@
 #include "twinlead/plex/backend.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
 #include <map>
 #include <stdexcept>
@@ -53,8 +54,19 @@ public:
         for (const auto& section : client_->library_sections()) {
             client_->add_recordings(section, recordings);
         }
+        // Without the answer, the app does not offer a delete. The list still shows.
+        try {
+            can_delete_ = client_->media_deletion_allowed();
+        } catch (const std::exception&) {
+            can_delete_ = false;
+        }
         return recordings;
     }
+
+    // Known after list(). The server setting "Allow media deletion" is off by default.
+    bool can_delete() const override { return can_delete_; }
+
+    void delete_recording(const std::string& episode_id) const override { client_->delete_item(episode_id); }
 
     StreamRequest stream(const Episode& episode) const override { return client_->media_stream(episode.media_key); }
 
@@ -71,6 +83,7 @@ public:
 
 private:
     std::shared_ptr<Client> client_;
+    mutable std::atomic<bool> can_delete_{false};
 };
 
 }  // namespace

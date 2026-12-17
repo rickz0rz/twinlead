@@ -249,6 +249,13 @@ public:
     // Marks a library item as watched or unwatched.
     void set_watched(const std::string& rating_key, bool watched) const;
 
+    // True when the server lets this account delete media files: the "Allow media deletion"
+    // setting of the server is on.
+    bool media_deletion_allowed() const;
+    // Deletes a library item and its media files from the disk of the server. The server has no
+    // trash for them.
+    void delete_item(const std::string& rating_key) const;
+
 private:
     std::vector<std::string> headers(const std::string& playback_session = "") const;
     std::string request(const std::string& method, const std::string& path_and_query,

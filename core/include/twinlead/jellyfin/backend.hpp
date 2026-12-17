@@ -28,7 +28,7 @@ public:
     // when no tuner is free.
     std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
 
-    // The recordings of the user. Delete is not available.
+    // The recordings of the user. Delete needs a user that can delete content.
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
     // The timers of the server, with the channel numbers of the guide.

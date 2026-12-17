@@ -635,7 +635,30 @@ TEST_CASE("the Plex backend saves the position and the watch state of a recordin
     recordings->set_watched("501", false);
     CHECK(transport->sent.back().url ==
           "http://192.0.2.10:32400/:/unscrobble?key=501&identifier=com.plexapp.plugins.library");
-    CHECK_THROWS_AS(recordings->delete_recording("501"), std::logic_error);
+}
+
+TEST_CASE("the Plex backend deletes a recording only when the server allows media deletion")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /library/sections"] = {200, R"json({"MediaContainer": {"size": 0, "Directory": []}})json"};
+    transport->routes["GET /"] = {200, R"json({"MediaContainer": {"friendlyName": "Test Server"}})json"};
+    transport->routes["DELETE /library/metadata/501"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    auto recordings = backend.recordings();
+
+    // The setting is off: the server root has no allowMediaDeletion.
+    recordings->list();
+    CHECK_FALSE(recordings->can_delete());
+
+    transport->routes["GET /"] = {200, R"json({"MediaContainer": {"friendlyName": "Test Server",
+        "allowMediaDeletion": true}})json"};
+    recordings->list();
+    CHECK(recordings->can_delete());
+    recordings->delete_recording("501");
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/library/metadata/501") != std::string::npos);
+    CHECK(transport->sent.back().url.find("secret-token") == std::string::npos);
 }
 
 TEST_CASE("the Channels DVR backend gives the recordings of the DVR")

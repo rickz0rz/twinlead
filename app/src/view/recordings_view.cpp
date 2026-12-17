@@ -212,6 +212,14 @@ void RecordingsView::load()
                 return;
             }
             if (shows.empty()) {
+                // For example after a delete of the last recording: remove the old list and
+                // the details of its recording.
+                this->list->setShows({});
+                this->image->setUrl("");
+                this->title->setText("");
+                this->subtitle->setText("");
+                this->chips->clearViews();
+                style::setOptionalText(this->summary, "");
                 this->showMessage("main/recordings/empty"_i18n);
                 return;
             }
@@ -404,10 +412,10 @@ void RecordingsView::showOptions()
             return;
         }
         std::string name = entry.show.name;
-        std::vector<std::string> items = {brls::getStr("main/recordings/delete_watched", watchedIds.size())};
+        std::vector<std::string> items = {style::serverText("main/recordings/delete_watched", watchedIds.size())};
         auto* dropdown = new brls::Dropdown("main/guide/options"_i18n, items, [this, watchedIds, name](int selected) {
             if (selected != 0) return;
-            std::string question = brls::getStr(
+            std::string question = style::serverText(
                 style::countKey("main/recordings/confirm_delete_watched", watchedIds.size()), watchedIds.size(), name);
             brls::sync([this, watchedIds, question]() { confirmDelete(question, watchedIds); });
         });
@@ -428,13 +436,13 @@ void RecordingsView::showOptions()
         watched ? "main/recordings/mark_unwatched"_i18n : "main/recordings/mark_watched"_i18n,
     };
     if (canDelete) {
-        items.push_back("main/recordings/delete"_i18n);
+        items.push_back(style::serverText("main/recordings/delete"));
     }
     auto* dropdown = new brls::Dropdown("main/guide/options"_i18n, items, [this, fileId, watched, name](int selected) {
         if (selected == 0) {
             setWatched(fileId, !watched);
         } else if (selected == 1) {
-            std::string question = brls::getStr("main/recordings/confirm_delete", name);
+            std::string question = style::serverText("main/recordings/confirm_delete", name);
             // Open the dialog after this menu closes.
             brls::sync([this, fileId, question]() { confirmDelete(question, {fileId}); });
         }
@@ -444,10 +452,10 @@ void RecordingsView::showOptions()
 
 void RecordingsView::confirmDelete(const std::string& question, std::vector<std::string> fileIds)
 {
-    auto* dialog = new brls::Dialog(question + "\n\n" + "main/recordings/trash_note"_i18n);
+    auto* dialog = new brls::Dialog(question + "\n\n" + style::serverText("main/recordings/trash_note"));
     // Cancel is the first button, so it has the focus.
     dialog->addButton("main/recordings/cancel"_i18n, []() {});
-    dialog->addButton("main/recordings/delete"_i18n, [this, fileIds]() { deleteRecordings(fileIds); });
+    dialog->addButton(style::serverText("main/recordings/delete"), [this, fileIds]() { deleteRecordings(fileIds); });
     dialog->open();
 }
 
@@ -464,7 +472,7 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
         for (const auto& id : fileIds) {
             try {
                 recordings->delete_recording(id);
-                brls::Logger::info("Recording {}: deleted (moved to the trash)", id);
+                brls::Logger::info("Recording {}: deleted", id);
                 deleted++;
             } catch (const std::exception& e) {
                 error = e.what();
@@ -476,7 +484,7 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
             if (!error.empty()) {
                 brls::Application::notify("main/recordings/change_error"_i18n);
             } else {
-                brls::Application::notify(brls::getStr("main/recordings/deleted", deleted));
+                brls::Application::notify(style::serverText("main/recordings/deleted", deleted));
             }
             this->load();
         });

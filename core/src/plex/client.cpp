@@ -433,6 +433,17 @@ std::string Client::client_query(const std::string& playback_session, bool with_
     return with_token ? query + "&X-Plex-Token=" + encode(token_) : query;
 }
 
+bool Client::media_deletion_allowed() const
+{
+    // The server root has allowMediaDeletion only when the setting is on.
+    return flag(container(parse_body(request("GET", "/"), "/")), "allowMediaDeletion");
+}
+
+void Client::delete_item(const std::string& rating_key) const
+{
+    request("DELETE", "/library/metadata/" + escape_segment(rating_key));
+}
+
 std::string Client::friendly_name() const
 {
     return text(container(parse_body(request("GET", "/"), "/")), "friendlyName");

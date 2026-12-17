@@ -1,6 +1,7 @@
 #include "twinlead/jellyfin/backend.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <map>
 #include <stdexcept>
 
@@ -44,7 +45,18 @@ class JellyfinRecordings : public twinlead::Recordings {
 public:
     explicit JellyfinRecordings(std::shared_ptr<Client> client) : client_(std::move(client)) {}
 
-    RecordingList list() const override { return client_->recordings(); }
+    RecordingList list() const override
+    {
+        bool allowed = false;
+        auto result = client_->recordings(&allowed);
+        can_delete_ = allowed;
+        return result;
+    }
+
+    // Known after list(). The policy of the user must allow deletes.
+    bool can_delete() const override { return can_delete_; }
+
+    void delete_recording(const std::string& episode_id) const override { client_->delete_item(episode_id); }
 
     StreamRequest stream(const Episode& episode) const override { return client_->recording_stream(episode); }
 
@@ -65,6 +77,7 @@ public:
 
 private:
     std::shared_ptr<Client> client_;
+    mutable std::atomic<bool> can_delete_{false};
 };
 
 }  // namespace

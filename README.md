@@ -26,7 +26,7 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 - Recordings, with the saved watch position and commercial skip.
 - Built-in themes, and themes that you make.
 
-With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It cannot delete a recording yet.
+With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can delete a recording when the server allows it.
 
 <p align="center">
   <img src="docs/screenshots/details.png" alt="The details of a program, with the recording buttons" width="49%">
@@ -57,9 +57,9 @@ At the first start, the app shows the "Choose a Server" screen. Select the type 
 
 For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
-For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It does not have the favorites, and it cannot delete a recording.
+For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It can delete a recording when the Jellyfin user can delete content. It does not have the favorites.
 
-For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app does not have the favorites, and it cannot delete a recording.
+For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app can delete a recording when the server setting "Allow media deletion" is on. It is off by default. The app does not have the favorites.
 
 The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
 
@@ -150,7 +150,7 @@ The first entry is "Upcoming" when the server has scheduled recordings. It lists
 | X | Play the episode from the start. This button is available only on an episode with a saved position. |
 | ZL, ZR | Go up or down one page. |
 | Y | Get the recordings again. |
-| + | Open the Options menu. On an episode: mark it as watched or unwatched, or move it to the trash. On a show: move its watched episodes to the trash. |
+| + | Open the Options menu. On an episode: mark it as watched or unwatched, or delete it. On a show: delete its watched episodes. |
 | B, L | Go back to the guide. |
 | R | Open the settings. |
 
@@ -190,7 +190,7 @@ The captions use the Noto Sans Mono font. The font is in `resources/captions`, a
 
 The player saves the watch position of a recording to the server each 10 seconds, and when it closes. When less than 2 minutes remain, it marks the recording as watched. Thus the other Channels apps continue at the same position. "Mark Unwatched" also sets the position to the start.
 
-Before a delete, the app asks for confirmation. Cancel has the focus. A deleted recording goes to the trash of the server. The web UI of the server can restore it.
+Before a delete, the app asks for confirmation. Cancel has the focus. With Channels DVR, a deleted recording goes to the trash of the server, and the web UI of the server can restore it. Plex and Jellyfin delete the file from the disk. You cannot restore it. The menu then says "Delete" in place of "Move to Trash".
 
 ## Settings
 

@@ -493,6 +493,11 @@ void Client::cancel_series_timer(const std::string& series_timer_id) const
     request("DELETE", "/LiveTv/SeriesTimers/" + escape_segment(series_timer_id));
 }
 
+void Client::delete_item(const std::string& item_id) const
+{
+    request("DELETE", "/Items/" + encode(item_id));
+}
+
 LiveSession Client::open(const std::string& channel_id) const
 {
     json payload = {
@@ -608,7 +613,7 @@ std::string simple_text(const std::string& value)
 
 }  // namespace
 
-RecordingList Client::recordings() const
+RecordingList Client::recordings(bool* can_delete) const
 {
     std::string path = "/LiveTv/Recordings?userId=" + encode(user_id_) +
                        "&fields=Overview,Genres,DateCreated,MediaSources&enableUserData=true&enableImages=true";
@@ -709,6 +714,18 @@ RecordingList Client::recordings() const
         show.last_recorded_at_ms = std::max(show.last_recorded_at_ms, episode.created_at_ms);
         show.created_at_ms = std::min(show.created_at_ms, episode.created_at_ms);
         result.episodes.push_back(std::move(episode));
+    }
+    // The list leaves out CanDelete, also when the request asks for it. One recording has it,
+    // and the permission of the user is the same for all recordings.
+    if (can_delete && !result.episodes.empty()) {
+        // Without the answer, the app does not offer a delete. The list still shows.
+        try {
+            const std::string one = "/LiveTv/Recordings/" + encode(result.episodes.front().id);
+            auto item = parse_body(request("GET", one + "?userId=" + encode(user_id_)), one);
+            *can_delete = flag(item, "CanDelete");
+        } catch (const std::exception&) {
+            *can_delete = false;
+        }
     }
     return result;
 }
