@@ -231,13 +231,11 @@
   "about": {
     "version": "Version {}",
     "tagline": "An unofficial app for live and recorded TV from Channels DVR, Plex and Jellyfin",
-    "unofficial": "twinlead is not made by Fancy Bits, LLC, the developer of Channels DVR, and Fancy Bits does not support it. Please report problems with twinlead on its project page, not to Fancy Bits. Channels and Channels DVR are trademarks of Fancy Bits, LLC.",
+    "unofficial": "twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. or the Jellyfin project. Report problems on the twinlead project page, not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.",
     "project": "Source code and issues",
     "server": "Server",
     "no_server": "Not connected to a server.",
-    "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json.",
-    "unofficial_plex": "twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
-    "unofficial_jellyfin": "twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
+    "libraries": "This app uses Borealis, mpv, FFmpeg, libcurl and nlohmann/json."
   },
   "on_now": {
     "title": "On Now",

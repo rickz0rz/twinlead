@@ -227,8 +227,6 @@ SettingsView::SettingsView()
     addLabel(about, "main/about/tagline"_i18n, 20, style::text(), 0);
     addLabel(about, brls::getStr("main/about/version", APP_VERSION), 18, style::secondaryText(), 4);
     addLabel(about, "main/about/unofficial"_i18n, 17, style::text(), 20);
-    addLabel(about, "main/about/unofficial_plex"_i18n, 17, style::text(), 8);
-    addLabel(about, "main/about/unofficial_jellyfin"_i18n, 17, style::text(), 8);
     addLabel(about, "main/about/project"_i18n, 17, style::secondaryText(), 20);
     addLabel(about, kProjectUrl, 20, style::text(), 4);
     aboutServerType = addLabel(about, "", 17, style::secondaryText(), 20);
