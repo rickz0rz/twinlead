@@ -63,6 +63,9 @@ void read_config_file(AppConfig& result)
         result.guide_filter = json.value("guide_filter", "");
         result.caption_style = json.value("caption_style", "");
         result.plex_channel_zeros = json.value("plex_channel_zeros", false);
+        result.always_show_logos = json.value("always_show_logos", false);
+        result.skip_commercials = json.value("skip_commercials", true);
+        result.stream_format = json.value("stream_format", "");
     } catch (const std::exception& error) {
         brls::Logger::error("Cannot read {}: {}", result.config_path, error.what());
     }
@@ -145,6 +148,12 @@ bool save_server(const AppConfig& config)
     });
 }
 
+twinlead::channelsdvr::StreamFormat stream_format_of(const AppConfig& config)
+{
+    return config.stream_format == "hls" ? twinlead::channelsdvr::StreamFormat::Hls
+                                                : twinlead::channelsdvr::StreamFormat::MpegTs;
+}
+
 std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
 {
     if (config.server_url.empty()) {
@@ -162,8 +171,9 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
                                                                    config.server_token, config.server_user);
         return std::make_shared<twinlead::jellyfin::Backend>(client);
     }
-    return std::make_shared<twinlead::channelsdvr::Backend>(
-        std::make_shared<twinlead::channelsdvr::Client>(config.server_url));
+    auto client = std::make_shared<twinlead::channelsdvr::Client>(config.server_url);
+    client->set_stream_format(stream_format_of(config));
+    return std::make_shared<twinlead::channelsdvr::Backend>(client);
 }
 
 // Keeps the backend. The images of a Plex library need the token. Images from other servers do
@@ -363,6 +373,39 @@ bool save_plex_channel_zeros(bool keep)
     }
     set_backend(make_backend(g_config));
     g_server_changed.fire();
+    return saved;
+}
+
+bool save_always_show_logos(bool show)
+{
+    g_config.always_show_logos = show;
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["always_show_logos"] = show; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    return saved;
+}
+
+bool save_skip_commercials(bool skip)
+{
+    g_config.skip_commercials = skip;
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["skip_commercials"] = skip; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    return saved;
+}
+
+bool save_stream_format(const std::string& format)
+{
+    g_config.stream_format = format;
+    if (auto channels = client()) {
+        channels->set_stream_format(stream_format_of(g_config));
+    }
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["stream_format"] = format; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
     return saved;
 }
 

@@ -1,5 +1,5 @@
 // The settings tab: the settings in a column on the left, and the About text on the right. It is
-// the third tab, after the guide and the library. L goes back to the library, and B goes back to
+// the last tab, after On Now, the guide and the library. L goes back to the library, and B goes back to
 // the guide.
 
 #pragma once
@@ -25,6 +25,9 @@ private:
     brls::DetailCell* server = nullptr;
     brls::DetailCell* theme = nullptr;
     brls::DetailCell* channelNumbers = nullptr;
+    brls::DetailCell* logos = nullptr;
+    brls::DetailCell* streamFormat = nullptr;
+    brls::DetailCell* skipCommercials = nullptr;
     brls::Label* aboutServer = nullptr;
     brls::Label* aboutServerType = nullptr;
 };

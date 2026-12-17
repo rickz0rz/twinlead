@@ -59,6 +59,15 @@ struct AppConfig {
     // Plex lineups can have channel numbers such as "002". When false (the default), the guide
     // shows "2", as Channels DVR does. From the "plex_channel_zeros" value.
     bool plex_channel_zeros = false;
+    // In a theme that shows channel names, the guide shows the channel logos instead. From the
+    // "always_show_logos" value.
+    bool always_show_logos = false;
+    // The start value of the automatic commercial skip of the player. From the "skip_commercials"
+    // value.
+    bool skip_commercials = true;
+    // The stream of a Channels DVR server: empty (the default, the original MPEG-TS) or "hls" (HLS
+    // that the server transcodes). From the "stream_format" value.
+    std::string stream_format;
 };
 
 // Reads the configuration. The first source that has a server URL wins:
@@ -115,6 +124,11 @@ bool save_caption_style(const std::string& style);
 // Writes the plex_channel_zeros value, makes the backend again and sends server_changed(), so
 // that the guide gets the channels again.
 bool save_plex_channel_zeros(bool keep);
+
+// Write these values to the configuration file. They return false when the app cannot write the file.
+bool save_always_show_logos(bool show);
+bool save_skip_commercials(bool skip);
+bool save_stream_format(const std::string& format);
 
 const AppConfig& config();
 void set_config(AppConfig config);

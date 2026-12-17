@@ -16,17 +16,29 @@ public:
     ~GuideView() override;
     static brls::View* create() { return new GuideView(); }
 
-private:
+    // The On Now tab shows the channels of the guide. These give it the same channels, filter and
+    // actions.
+    // The channels of the current filter, in the order of the guide.
+    const std::vector<GuideRow>& shownRows();
+    // The text to show in place of the channels: loading, an error, or a filter with no channels.
+    // It is empty when the guide has channels.
+    const std::string& messageText() const { return message; }
+    // Sent when the shown channels or the message change.
+    brls::VoidEvent* rowsChanged() { return &rowsChangedEvent; }
+    // The name of the saved filter, for example "HD Channels".
+    std::string filterName() const;
     // Opens the channel screen of a row. It can change the favorites and the collections.
     void showChannel(size_t row);
     // The Filter menu (Y): the channel filters and the channel collections of the server.
     void showFilters();
+    // Plays live TV, from the channel of the row. Up and down change to the other shown channels.
+    void watch(size_t row);
+    void showDetails(size_t row, const twinlead::Airing& airing);
+
+private:
     // Shows the rows of allRows that the saved filter selects. With resetFocus, the focus goes to
     // the first row.
     void applyFilter(bool resetFocus);
-    // The name of the saved filter, for example "HD Channels".
-    std::string filterName() const;
-
     // Gets the guide on a background thread, then shows it.
     void load();
     void loadMore(int64_t from);
@@ -38,9 +50,9 @@ private:
     void updateHeader();
     // Moves the details and hides the image, as the theme tells.
     void applyLayout();
-    void watch(size_t row);
-    void showDetails(size_t row, const twinlead::Airing& airing);
 
+    std::string message;
+    brls::VoidEvent rowsChangedEvent;
     bool loadingMore = false;
     // All channels of the guide. The grid shows the channels of the filter.
     std::vector<GuideRow> allRows;

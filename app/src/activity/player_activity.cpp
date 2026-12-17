@@ -92,6 +92,8 @@ int64_t now() { return (int64_t)std::time(nullptr); }
 PlayerView::PlayerView(PlayQueue queue)
     : queue(std::move(queue))
 {
+    // The setting gives the start value. The option of the player changes it for this playback only.
+    commercialSkip = twinlead::config().skip_commercials;
     this->inflateFromXMLRes("xml/views/player.xml");
     this->setFocusable(true);
     this->setHideHighlight(true);

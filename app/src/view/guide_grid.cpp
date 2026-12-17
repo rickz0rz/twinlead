@@ -5,6 +5,7 @@
 #include <ctime>
 #include <unordered_map>
 
+#include "app_config.hpp"
 #include "ui/image_cache.hpp"
 #include "ui/style.hpp"
 
@@ -788,7 +789,21 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
 
     NVGcolor numberText = channelFocused ? style::textOnFocused() : style::palette().channelNumberText;
     NVGcolor channelText = channelFocused ? style::textOnFocused() : style::palette().channelNameText;
-    if (style::layout().channel_cell == th::ChannelCellStyle::NumberName && style::layout().channel_name_column) {
+    // With the "Always Show Channel Logos" setting, a theme that shows names shows the logo on the right
+    // in place of the name. A channel without a logo still shows its name.
+    bool names = style::layout().channel_cell == th::ChannelCellStyle::NumberName;
+    int nameLogo = 0;
+    if (names && twinlead::config().always_show_logos) {
+        nameLogo = ImageCache::instance().texture(ImageCache::sized(row.channel.image, 160, 120));
+    }
+    if (nameLogo) {
+        nvgFontSize(vg, sizes.channel_number_size);
+        nvgFillColor(vg, numberText);
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+        nvgText(vg, x + 14, y + rowHeight / 2, row.channel.number.c_str(), nullptr);
+        constexpr float kLogoWidth = 76;
+        drawImageContain(vg, nameLogo, x + sizes.channel_width - 12 - kLogoWidth, y + 5, kLogoWidth, rowHeight - 10);
+    } else if (names && style::layout().channel_name_column) {
         // The number on the left, and the name in a column after it.
         constexpr float kPadding = 11;
         constexpr float kColumn = 69;
@@ -800,7 +815,7 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
         style::TextLook name{channelText, true, true};
         style::drawText(vg, x + kPadding + kColumn, y + rowHeight / 2, sizes.channel_width - kPadding * 2 - kColumn,
                         row.channel.name, name);
-    } else if (style::layout().channel_cell == twinlead::theme::ChannelCellStyle::NumberName) {
+    } else if (names) {
         // The number on the left and the name on the right, without the logo.
         nvgFontSize(vg, sizes.channel_number_size);
         nvgFillColor(vg, numberText);

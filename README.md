@@ -20,6 +20,7 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 ## Features
 
 - The guide of the server, with filters for HD channels, favorites, categories and channel collections.
+- On Now: a tile for each channel, with the program on now.
 - Live TV, with captions. Up and down in the player change the channel.
 - Program details, with buttons to record an airing or make a series pass.
 - Recordings, with the saved watch position and commercial skip.
@@ -89,6 +90,7 @@ In the guide:
 | X | Watch the channel of the focused row. |
 | ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
+| L | Open On Now. |
 | −, R | Open the library. Press R again to open the settings. |
 | B | Exit the app. The app asks first. |
 
@@ -125,6 +127,17 @@ In the details of a program:
 | Create Pass | Make a series pass: record new episodes, or record all episodes. |
 | Remove Pass | Delete the series pass. The server also cancels the scheduled recordings of the pass. The app asks first. |
 
+On Now shows a tile for each channel of the guide filter, in the order of the guide. Each tile shows the program on now, its times and a progress bar.
+
+| Button | Function |
+|---|---|
+| D-pad | Move between the tiles. |
+| A | Watch the channel. Up and down in the player change to the other channels of the filter. |
+| + | Show the details of the program. On a channel with no program on now, show the channel screen. |
+| ZL, ZR | Go up or down one page. |
+| Y | Open the Filter menu. The guide uses the same filter. |
+| B, R | Go back to the guide. |
+
 In the library:
 
 The first entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel it, or skip an airing of a pass.
@@ -148,6 +161,9 @@ The settings are on the left. The About text is on the right: the version, the n
 |---|---|
 | Change Server | Select another server. |
 | Theme | Select the theme. |
+| Always Show Channel Logos | Only in a theme that shows channel names (Media Center 7 and XP): show the logo of the channel in place of its name. A channel without a logo shows its name. |
+| Stream Format | Only with a Channels DVR server. "Original" plays the stream as the tuner sends it. "Transcoded" plays an HLS stream that the server converts to H.264 and AAC. Try "Transcoded" when a channel does not play. The setting applies to live TV and recordings. |
+| Skip Commercials Automatically | Only with a Channels DVR server. The start value of the commercial skip of the player. The Options menu of the player changes it for the current recording only. |
 | Refresh Guide | Get the guide again from the server, then go back to the guide. |
 | Channel Numbers | Only with a Plex server: show the channel numbers as "2" or "002". |
 | Clear Image Cache | Delete the saved images. |
@@ -195,9 +211,11 @@ The app saves the server in a JSON file:
 
 For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the twinlead device.
 
+`always_show_logos` and `skip_commercials` are `true` or `false`. `stream_format` is empty for the original stream, or `hls` for the transcoded stream.
+
 For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter` and `caption_style`. When it writes them, it keeps the other values. The other values are optional.
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format` and `skip_commercials`. When it writes them, it keeps the other values. The other values are optional.
 
 The theme is `dark` (the default), `light`, `purple`, `mediacenter7`, `mediacenterxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, go to the settings and select "Theme". The player always has dark panels, because they show on the video.
 

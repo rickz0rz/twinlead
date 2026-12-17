@@ -350,7 +350,7 @@ void RecordingsView::showJob(const twinlead::RecordingJob& job)
         item.title = number;
         item.channelLabel = number;
         item.logo = logo;
-        item.url = client->channel_stream_url(number);
+        item.url = client->channel_stream_url(number, client->stream_format());
         item.live = true;
         queue.items.push_back(std::move(item));
         brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);

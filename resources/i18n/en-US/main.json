@@ -40,6 +40,7 @@
     "open_error": "Couldn't open the channel."
   },
   "header": {
+    "on_now": "on now",
     "guide": "guide",
     "recordings": "library",
     "settings": "settings"
@@ -192,8 +193,19 @@
     "unofficial_plex": "twinlead is not made by Plex, Inc., and Plex does not support it. Plex is a trademark of Plex, Inc.",
     "unofficial_jellyfin": "twinlead is not made by the Jellyfin project, and Jellyfin does not support it."
   },
+  "on_now": {
+    "title": "On Now",
+    "details": "Details"
+  },
   "settings": {
-    "title": "Settings"
+    "title": "Settings",
+    "always_logos": "Always Show Channel Logos",
+    "skip_commercials": "Skip Commercials Automatically",
+    "stream_format": "Stream Format",
+    "stream_original": "Original",
+    "stream_original_hint": "The stream as the tuner sends it. Best quality. twinlead decodes MPEG-2, H.264 and Dolby Digital.",
+    "stream_transcoded": "Transcoded",
+    "stream_transcoded_hint": "Your server converts the stream to H.264 and AAC. Try it when a channel doesn't play."
   },
   "theme": {
     "title": "Theme",

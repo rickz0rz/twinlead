@@ -158,15 +158,51 @@ SettingsView::SettingsView()
     columns->addView(rows);
     server = addRow(rows, "main/guide/change_server"_i18n, []() { style::pushScreen(new ServerActivity(false)); });
     theme = addRow(rows, "main/theme/title"_i18n, []() { showThemes(); });
-    if (twinlead::config().server_type == "plex") {
-        // Plex lineups can have numbers such as "002". The row shows the current format.
-        channelNumbers = addRow(rows, "main/guide/channel_numbers"_i18n, [this]() {
-            if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
-                brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
+    auto notifySaveError = []() {
+        brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
+    };
+    if (style::layout().channel_cell == twinlead::theme::ChannelCellStyle::NumberName) {
+        // Only a theme that shows channel names has this row.
+        logos = addRow(rows, "main/settings/always_logos"_i18n, [this, notifySaveError]() {
+            if (!twinlead::save_always_show_logos(!twinlead::config().always_show_logos)) {
+                notifySaveError();
             }
             updateRows();
         });
     }
+    // These rows are for a Channels DVR server only. updateRows() shows them.
+    streamFormat = addRow(rows, "main/settings/stream_format"_i18n, [this, notifySaveError]() {
+        std::vector<std::string> items = {
+            "main/settings/stream_original"_i18n + ": " + "main/settings/stream_original_hint"_i18n,
+            "main/settings/stream_transcoded"_i18n + ": " + "main/settings/stream_transcoded_hint"_i18n,
+        };
+        int selected = twinlead::config().stream_format == "hls" ? 1 : 0;
+        auto* dropdown = new brls::Dropdown(
+            "main/settings/stream_format"_i18n, items,
+            [this, notifySaveError](int index) {
+                if (index < 0 || index > 1) return;
+                if (!twinlead::save_stream_format(index == 1 ? "hls" : "")) {
+                    notifySaveError();
+                }
+                updateRows();
+            },
+            selected);
+        brls::Application::pushActivity(new brls::Activity(dropdown));
+    });
+    skipCommercials = addRow(rows, "main/settings/skip_commercials"_i18n, [this, notifySaveError]() {
+        if (!twinlead::save_skip_commercials(!twinlead::config().skip_commercials)) {
+            notifySaveError();
+        }
+        updateRows();
+    });
+    // Plex lineups can have numbers such as "002". The row shows the current format. It is for a
+    // Plex server only.
+    channelNumbers = addRow(rows, "main/guide/channel_numbers"_i18n, [this, notifySaveError]() {
+        if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
+            notifySaveError();
+        }
+        updateRows();
+    });
     addRow(rows, "main/guide/refresh"_i18n, []() {
         // Go back to the guide, so that the person sees it load.
         twinlead::guide_refresh_requested()->fire();
@@ -217,9 +253,19 @@ void SettingsView::updateRows()
     const auto& config = twinlead::config();
     server->setDetailText(serverText());
     theme->setDetailText(style::themeLabel(config.theme));
-    if (channelNumbers) {
-        channelNumbers->setDetailText(config.plex_channel_zeros ? "002" : "2");
+    // A change of the server can change the rows of the server type.
+    bool channels = twinlead::client() != nullptr;
+    bool plex = !config.server_url.empty() && config.server_type == "plex";
+    channelNumbers->setVisibility(plex ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    streamFormat->setVisibility(channels ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    skipCommercials->setVisibility(channels ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    channelNumbers->setDetailText(config.plex_channel_zeros ? "002" : "2");
+    if (logos) {
+        logos->setDetailText(config.always_show_logos ? "main/player/on"_i18n : "main/player/off"_i18n);
     }
+    streamFormat->setDetailText(config.stream_format == "hls" ? "main/settings/stream_transcoded"_i18n
+                                                                     : "main/settings/stream_original"_i18n);
+    skipCommercials->setDetailText(config.skip_commercials ? "main/player/on"_i18n : "main/player/off"_i18n);
     std::string text = config.server_url.empty() ? "main/about/no_server"_i18n
                        : config.server_name.empty() ? config.server_url
                                                     : config.server_name + "   " + config.server_url;

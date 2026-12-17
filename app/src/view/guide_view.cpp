@@ -12,6 +12,7 @@
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "view/on_now_view.hpp"
 #include "view/recordings_view.hpp"
 
 using namespace brls::literals;
@@ -84,6 +85,11 @@ GuideView::GuideView()
 
     this->registerAction("main/filter/title"_i18n, brls::BUTTON_Y, [this](brls::View*) {
         showFilters();
+        return true;
+    });
+    // L goes to the On Now tab, the tab on the left of this one.
+    this->registerAction("main/on_now/title"_i18n, brls::BUTTON_LB, [this](brls::View*) {
+        style::pushScreen(new OnNowActivity(this));
         return true;
     });
     // R goes to the recordings tab, the tab on the right of this one. The - button does the same.
@@ -184,6 +190,8 @@ void GuideView::applyClassicDetails()
     column->removeView(summary, false);
     column->addView(summary, 1);
 }
+
+const std::vector<GuideRow>& GuideView::shownRows() { return grid->getRows(); }
 
 GuideView::~GuideView()
 {
@@ -294,10 +302,11 @@ void GuideView::applyFilter(bool resetFocus)
                            : twinlead::is_category(filter) && !collection
                                ? brls::getStr("main/filter/no_category", filterName())
                                : brls::getStr("main/filter/empty", filterName());
-        grid->setEmptyText(text + "\n" + "main/filter/change_hint"_i18n);
+        message = text + "\n" + "main/filter/change_hint"_i18n;
     } else {
-        grid->setEmptyText("");
+        message.clear();
     }
+    grid->setEmptyText(message);
     status->setVisibility(brls::Visibility::GONE);
     grid->setRows(std::move(rows), guideStart, loadedUntil, resetFocus);
     if (!grid->getRows().empty()) {
@@ -307,6 +316,7 @@ void GuideView::applyFilter(bool resetFocus)
         }
     }
     updateHeader();
+    rowsChangedEvent.fire();
 }
 
 void GuideView::showChannel(size_t row)
@@ -357,6 +367,8 @@ void GuideView::showMessage(const std::string& text)
 {
     status->setText(text);
     status->setVisibility(brls::Visibility::VISIBLE);
+    message = text;
+    rowsChangedEvent.fire();
 }
 
 void GuideView::load()
@@ -438,6 +450,7 @@ void GuideView::loadMore(int64_t from)
                 addAiringsToRows(this->allRows, more);
                 this->loadedUntil = std::max(this->loadedUntil, from + kChunkSeconds);
                 this->grid->addAirings(more, from + kChunkSeconds);
+                this->rowsChangedEvent.fire();
             }
         });
     });

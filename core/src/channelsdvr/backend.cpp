@@ -12,7 +12,7 @@ public:
 
     StreamRequest stream(const Episode& episode) const override
     {
-        return StreamRequest{client_->recording_stream_url(episode.id), {}};
+        return StreamRequest{client_->recording_stream_url(episode.id, client_->stream_format()), {}};
     }
 
     void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
@@ -55,7 +55,7 @@ std::vector<ChannelCollection> Backend::channel_collections() const { return cli
 
 std::unique_ptr<LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
 {
-    return std::make_unique<LiveStream>(StreamRequest{client_->channel_stream_url(channel.number), {}});
+    return std::make_unique<LiveStream>(StreamRequest{client_->channel_stream_url(channel.number, client_->stream_format()), {}});
 }
 
 }  // namespace twinlead::channelsdvr

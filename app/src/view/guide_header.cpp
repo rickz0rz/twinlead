@@ -58,6 +58,7 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         bool current;
     };
     const Tab tabs[] = {
+        {"main/header/on_now"_i18n, current == GuideHeader::Tab::OnNow},
         {"main/header/guide"_i18n, current == GuideHeader::Tab::Guide},
         {"main/header/recordings"_i18n, current == GuideHeader::Tab::Recordings},
         {"main/header/settings"_i18n, current == GuideHeader::Tab::Settings},
