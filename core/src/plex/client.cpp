@@ -502,6 +502,8 @@ std::vector<GuideChannelInfo> Client::channels(const Dvr& dvr) const
         channel.name = text(item, "title");
         channel.call_sign = text(item, "callSign");
         channel.image = text(item, "thumb");
+        // Only the HD channels have the isHd field.
+        channel.hd = flag(item, "isHd");
         channel.hidden = !dvr.can_tune(channel.id);
         channels.push_back(std::move(channel));
     }

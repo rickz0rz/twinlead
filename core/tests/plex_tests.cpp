@@ -74,7 +74,7 @@ const char* kDvrs = R"json({"MediaContainer": {"size": 1, "Dvr": [{
 
 const char* kChannels = R"json({"MediaContainer": {"size": 3, "Channel": [
   {"id": "lineup1-chanA", "gridKey": "lineup1-chanA", "vcn": "4.1", "title": "Network A", "callSign": "WAAA",
-   "thumb": "https://images.example/a.png", "language": "en"},
+   "thumb": "https://images.example/a.png", "language": "en", "isHd": true},
   {"id": "lineup1-chanB", "gridKey": "lineup1-chanB", "vcn": "4.2", "title": "Network B", "callSign": "WAAADT2"},
   {"id": "lineup1-chanC", "gridKey": "lineup1-chanC", "vcn": "009", "title": "Network C", "callSign": "WCCC"}]}})json";
 
@@ -156,6 +156,8 @@ TEST_CASE_FIXTURE(Fixture, "channels hides the channels that no tuner can tune")
     CHECK(channels[0].name == "Network A");
     CHECK(channels[0].call_sign == "WAAA");
     CHECK(channels[0].device_id == "7");
+    CHECK(channels[0].hd);
+    CHECK_FALSE(channels[1].hd);
     CHECK_FALSE(channels[0].hidden);
     CHECK(channels[1].hidden);
     CHECK(channels[2].hidden);

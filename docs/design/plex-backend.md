@@ -47,6 +47,8 @@ Plex also has a newer sign-in with Ed25519 keys and tokens that expire after 7 d
 
 A DVR has a guide lineup, a guide provider (`epgIdentifier`, for example `tv.plex.providers.epg.cloud:3`) and one or more tuner devices. Each device has a channel mapping from the guide channel key to the channel of the tuner, for example `2.1`. A channel that no device has in an enabled mapping is hidden.
 
+An HD channel has `"isHd": true`. The other channels do not have the field. On the two test servers, 108 of 364 channels and 106 of 352 channels had it. The flag sets `hd` of the channel, thus the HD badge and the HD and SD guide filters work.
+
 The guide request gives all channels for a time window. Type 1 is a movie and type 4 is an episode. Each guide item has one `Media` entry for each channel that shows it. The client makes one airing for each entry.
 
 Results for a lineup of 364 channels and a window of 3 hours:

@@ -38,7 +38,7 @@ The config file keeps `server_token` and `server_user` (the user identifier).
 
 ## Guide
 
-- **Channels:** `GET /LiveTv/Channels?UserId=<user>&Fields=...`. `Id` is the channel identifier, and `ChannelNumber` is the number. `ImageTags.Primary` gives the logo: `/Items/<id>/Images/Primary?tag=<tag>`. Images need no token.
+- **Channels:** `GET /LiveTv/Channels?UserId=<user>&Fields=...`. `Id` is the channel identifier, and `ChannelNumber` is the number. `ImageTags.Primary` gives the logo: `/Items/<id>/Images/Primary?tag=<tag>`. Images need no token. `IsHD` was empty on all 485 tuner channels and all 1,606 programs of the test server. Thus the Jellyfin channels are not HD channels.
 - **Programs:** `POST /LiveTv/Programs` with `UserId`, `MinEndDate`, `MaxStartDate` and `Fields: ["Overview", "Genres"]`. Without `ChannelIds`, the response has all channels. 3 hours for 555 channels was 1678 programs, 1.3 MB of JSON, in 0.13 seconds.
 - **Times:** `StartDate` and `EndDate` are UTC, for example `2026-12-14T08:00:00.0000000Z`.
 - **Categories:** `IsMovie` gives the category "Movie". `IsSports` gives "Sports event". `IsNews` gives the genre "News", and `IsKids` gives "Children". Thus the guide filters work as with Channels DVR.
