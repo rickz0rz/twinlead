@@ -143,8 +143,8 @@ public:
     // Episode::show_id. Each movie and each program without a series gets a Show of its own.
     // Episode::media_key is the media source identifier.
     // can_delete, when it is not null, becomes true when the user can delete the recordings
-    // (CanDelete). The client then gets the first recording again, because the list does not
-    // have CanDelete.
+    // (CanDelete). The client then gets the first complete recording again, because the list
+    // does not have CanDelete.
     RecordingList recordings(bool* can_delete = nullptr) const;
     // The file of a recording, with the token in a header line. This method sends no request.
     StreamRequest recording_stream(const Episode& episode) const;

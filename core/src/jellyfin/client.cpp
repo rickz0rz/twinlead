@@ -716,11 +716,14 @@ RecordingList Client::recordings(bool* can_delete) const
         result.episodes.push_back(std::move(episode));
     }
     // The list leaves out CanDelete, also when the request asks for it. One recording has it,
-    // and the permission of the user is the same for all recordings.
-    if (can_delete && !result.episodes.empty()) {
+    // and the permission of the user is the same for all recordings. A recording that continues
+    // always has CanDelete false, so use a complete recording.
+    auto complete = std::find_if(result.episodes.begin(), result.episodes.end(),
+                                 [](const Episode& episode) { return episode.completed; });
+    if (can_delete && complete != result.episodes.end()) {
         // Without the answer, the app does not offer a delete. The list still shows.
         try {
-            const std::string one = "/LiveTv/Recordings/" + encode(result.episodes.front().id);
+            const std::string one = "/LiveTv/Recordings/" + encode(complete->id);
             auto item = parse_body(request("GET", one + "?userId=" + encode(user_id_)), one);
             *can_delete = flag(item, "CanDelete");
         } catch (const std::exception&) {

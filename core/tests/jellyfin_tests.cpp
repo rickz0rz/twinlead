@@ -627,13 +627,14 @@ TEST_CASE("the Jellyfin backend deletes a recording when the user can delete it"
     jellyfin::Backend backend(client);
     auto recordings = backend.recordings();
 
-    // The list has no CanDelete. The recording itself has it.
-    transport->routes["GET /LiveTv/Recordings/rec-1"] = {200, R"json({"Id": "rec-1", "CanDelete": false})json"};
+    // The list has no CanDelete. The recording itself has it. rec-1 continues, and a recording
+    // that continues always has CanDelete false, so the client asks for rec-2.
+    transport->routes["GET /LiveTv/Recordings/rec-2"] = {200, R"json({"Id": "rec-2", "CanDelete": false})json"};
     recordings->list();
-    CHECK(transport->sent.back().url.find("/LiveTv/Recordings/rec-1?userId=user-1") != std::string::npos);
+    CHECK(transport->sent.back().url.find("/LiveTv/Recordings/rec-2?userId=user-1") != std::string::npos);
     CHECK_FALSE(recordings->can_delete());
 
-    transport->routes["GET /LiveTv/Recordings/rec-1"] = {200, R"json({"Id": "rec-1", "CanDelete": true})json"};
+    transport->routes["GET /LiveTv/Recordings/rec-2"] = {200, R"json({"Id": "rec-2", "CanDelete": true})json"};
     recordings->list();
     CHECK(recordings->can_delete());
     recordings->delete_recording("rec-1");
