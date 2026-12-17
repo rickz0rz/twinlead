@@ -8,6 +8,22 @@ cmake_minimum_required(VERSION 3.18)
 set(BOREALIS_DIR ${CMAKE_CURRENT_SOURCE_DIR}/library/borealis)
 set(BOREALIS_LIBRARY ${BOREALIS_DIR}/library)
 
+# Apply the patches in patches/borealis to the Borealis submodule. The step skips a patch that is
+# already applied. A change of a patch makes CMake run this step again.
+file(GLOB BOREALIS_PATCHES ${CMAKE_CURRENT_SOURCE_DIR}/patches/borealis/*.patch)
+foreach(borealis_patch ${BOREALIS_PATCHES})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${borealis_patch})
+    execute_process(COMMAND patch -p1 -R --dry-run -s -f -i ${borealis_patch}
+        WORKING_DIRECTORY ${BOREALIS_DIR} RESULT_VARIABLE patch_applied OUTPUT_QUIET ERROR_QUIET)
+    if(NOT patch_applied EQUAL 0)
+        execute_process(COMMAND patch -p1 -N -s -i ${borealis_patch}
+            WORKING_DIRECTORY ${BOREALIS_DIR} RESULT_VARIABLE patch_result)
+        if(NOT patch_result EQUAL 0)
+            message(FATAL_ERROR "Cannot apply ${borealis_patch} to Borealis")
+        endif()
+    endif()
+endforeach()
+
 # The platform options of Borealis: PLATFORM_DESKTOP, PLATFORM_SWITCH and others.
 include(${BOREALIS_LIBRARY}/cmake/commonOption.cmake)
 

@@ -9,6 +9,7 @@ This document is for people who change the code of twinlead. To build the app, s
 | `app/` | The app: views, activities, the player and the configuration. |
 | `core/` | The core library: the HTTP layer, the models, and the clients for Channels DVR, Jellyfin and Plex, and the ATSC guide parser. It does not use Borealis. |
 | `resources/` | XML layouts and text for the app. The build adds the Borealis resources that the app needs. |
+| `patches/borealis/` | Patches for Borealis. CMake applies them to the submodule in `library/borealis`. |
 | `patches/ffmpeg/` | Patches for FFmpeg. The Switch build uses an FFmpeg with these patches. |
 | `resources-desktop/` | Open fonts for the desktop builds, made with `scripts/make-fonts.py`. |
 | `packaging/linux/` | The build container, the AppImage script and the desktop entry of the Linux build. |

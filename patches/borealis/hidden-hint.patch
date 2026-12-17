@@ -1,0 +1,23 @@
+diff --git a/library/lib/views/hint.cpp b/library/lib/views/hint.cpp
+index 2a6ae1d9..3ac83ef4 100644
+--- a/library/lib/views/hint.cpp
++++ b/library/lib/views/hint.cpp
+@@ -200,11 +200,16 @@ void Hints::refillHints(View* focusView)
+             if (action->getType() != ACTION_GAMEPAD)
+                 continue; // only show gamepad actions in hints
+ 
+-            if (action->isHidden())
++            if (addedButtons.find(static_cast<ControllerButton>(action->getButton())) != addedButtons.end())
+                 continue;
+ 
+-            if (addedButtons.find(static_cast<ControllerButton>(action->getButton())) != addedButtons.end())
++            // A press runs the first action of the button, also when it is hidden. A hidden action
++            // hides the hint of its button, so that no hint of an action further up shows.
++            if (action->isHidden())
++            {
++                addedButtons.insert(static_cast<ControllerButton>(action->getButton()));
+                 continue;
++            }
+ 
+             if (Application::isHintsLiteMode() && action->getButton() != BUTTON_A && action->getButton() != BUTTON_B)
+             {

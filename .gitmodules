@@ -2,3 +2,5 @@
 	path = library/borealis
 	url = https://github.com/xfangfang/borealis
 	branch = wiliwili
+	# CMake applies the patches in patches/borealis to the submodule.
+	ignore = dirty

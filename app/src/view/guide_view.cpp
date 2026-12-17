@@ -111,14 +111,15 @@ GuideView::GuideView()
         return true;
     });
     // B on the guide exits the app. The app asks first. This replaces the dialog of Borealis, which
-    // has an "OK" button.
+    // has an "OK" button. The hint is hidden, as in the Xbox and Windows app, so that the hints of
+    // the guide fit next to the clock.
     this->registerAction("hints/exit"_i18n, brls::BUTTON_B, [](brls::View*) {
         auto* dialog = new brls::Dialog("hints/exit_hint"_i18n);
         dialog->addButton("hints/cancel"_i18n, []() {});
         dialog->addButton("hints/exit"_i18n, []() { brls::Application::quit(); });
         dialog->open();
         return true;
-    });
+    }, true);
 
     // A new server has other channels: load the guide again.
     refreshRequested = twinlead::guide_refresh_requested()->subscribe([this]() { this->load(); });

@@ -337,6 +337,15 @@ ScreenFrame::ScreenFrame(brls::View* content)
     if (content) {
         setContentView(content);
     }
+    // In the bottom bar of Borealis, the clock and the hints can both become narrower. When the
+    // hints are long, the clock then shows on two lines. Keep the clock, the battery and the
+    // network icons at their full width.
+    if (brls::View* time = getView("brls/hints/time")) {
+        time->setShrink(0);
+        if (brls::View* status = time->getParent()) {
+            status->setShrink(0);
+        }
+    }
 }
 
 void ScreenFrame::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
