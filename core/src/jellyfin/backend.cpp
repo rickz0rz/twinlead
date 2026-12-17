@@ -1,5 +1,6 @@
 #include "twinlead/jellyfin/backend.hpp"
 
+#include <algorithm>
 #include <map>
 #include <stdexcept>
 
@@ -139,6 +140,49 @@ void Backend::cancel_recording(const RecordingJob& job) const
         throw std::logic_error("the job is not a recording of one airing");
     }
     client_->cancel_timer(job.id);
+}
+
+bool Backend::can_record_series(const Airing& airing) const
+{
+    return std::find(airing.categories.begin(), airing.categories.end(), "Series") != airing.categories.end();
+}
+
+std::optional<RecordingRule> Backend::series_recording(const Airing& airing) const
+{
+    return client_->series_timer(airing.program_id);
+}
+
+RecordingRule Backend::record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const
+{
+    (void)channel;
+    client_->record_series(airing.program_id, new_only);
+    auto rule = client_->series_timer(airing.program_id);
+    if (!rule) {
+        throw std::runtime_error("The server did not make the series recording.");
+    }
+    return *rule;
+}
+
+void Backend::cancel_series(const RecordingRule& rule) const
+{
+    client_->cancel_series_timer(rule.id);
+}
+
+RecordingJob Backend::set_skipped(const RecordingJob& job, bool skip) const
+{
+    // A cancelled timer of a series stays in the list with the status "Cancelled". A new timer
+    // for the same program makes it active again.
+    if (skip) {
+        client_->cancel_timer(job.id);
+    } else if (job.airing) {
+        client_->record_program(job.airing->program_id);
+    }
+    for (auto& item : scheduled_recordings()) {
+        if (item.id == job.id || (job.airing && item.airing && item.airing->program_id == job.airing->program_id)) {
+            return std::move(item);
+        }
+    }
+    throw std::runtime_error("The server did not keep the recording.");
 }
 
 std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const

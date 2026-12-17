@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -117,6 +118,15 @@ public:
     void record_program(const std::string& program_id) const;
     // Cancels a timer. For a timer that records now, the server stops the recording.
     void cancel_timer(const std::string& timer_id) const;
+
+    // Records the series of a program, as "Record series" in the web client. The client sends
+    // the default settings of the program, with RecordNewOnly set to new_only.
+    void record_series(const std::string& program_id, bool new_only) const;
+    // The series timer that records the program, or nothing. RecordingRule::id is the series
+    // timer identifier.
+    std::optional<RecordingRule> series_timer(const std::string& program_id) const;
+    // Cancels a series timer, with its scheduled recordings.
+    void cancel_series_timer(const std::string& series_timer_id) const;
 
     // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
     LiveSession open(const std::string& channel_id) const;

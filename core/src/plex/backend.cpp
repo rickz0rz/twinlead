@@ -206,4 +206,25 @@ void Backend::cancel_recording(const RecordingJob& job) const
     client_->delete_subscription(job.subscription_id);
 }
 
+std::optional<RecordingRule> Backend::series_recording(const Airing& airing) const
+{
+    return client_->series_subscription(airing.series_id);
+}
+
+RecordingRule Backend::record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const
+{
+    (void)channel;
+    client_->record_series(airing, new_only);
+    auto rule = client_->series_subscription(airing.series_id);
+    if (!rule) {
+        throw std::runtime_error("The server did not make the series recording.");
+    }
+    return *rule;
+}
+
+void Backend::cancel_series(const RecordingRule& rule) const
+{
+    client_->delete_subscription(rule.id);
+}
+
 }  // namespace twinlead::plex

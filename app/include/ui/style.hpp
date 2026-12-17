@@ -121,6 +121,17 @@ std::string longDate(const std::string& isoDate);
 // The title, or the event title for sports when the title is empty.
 std::string displayTitle(const twinlead::Airing& airing);
 
+// The text of an i18n key with the words of the server type. The function first tries the key
+// with "@" and the server type, for example "main/program/add_pass@plex". Without that key, it
+// uses the key itself, which has the words of Channels DVR.
+std::string serverText(const std::string& key);
+
+template <typename... Args>
+std::string serverText(const std::string& key, Args&&... args)
+{
+    return fmt::format(fmt::runtime(serverText(key)), std::forward<Args>(args)...);
+}
+
 // Selects the form of a text for a count. For a count of 1, the key is "<key>_one".
 // For other counts, the key is unchanged. Give the result to brls::getStr with the count.
 inline std::string countKey(const std::string& key, size_t count) { return count == 1 ? key + "_one" : key; }

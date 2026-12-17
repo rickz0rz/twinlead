@@ -457,6 +457,42 @@ void Client::cancel_timer(const std::string& timer_id) const
     request("DELETE", "/LiveTv/Timers/" + encode(timer_id));
 }
 
+void Client::record_series(const std::string& program_id, bool new_only) const
+{
+    if (program_id.empty()) {
+        throw std::invalid_argument("The airing has no program identifier");
+    }
+    const std::string defaults_path = "/LiveTv/Timers/Defaults";
+    auto timer = parse_body(request("GET", defaults_path + "?programId=" + encode(program_id)), defaults_path);
+    timer["RecordNewOnly"] = new_only;
+    request("POST", "/LiveTv/SeriesTimers", timer.dump());
+}
+
+std::optional<RecordingRule> Client::series_timer(const std::string& program_id) const
+{
+    if (program_id.empty()) {
+        return std::nullopt;
+    }
+    const std::string program_path = "/LiveTv/Programs/" + escape_segment(program_id);
+    auto program = parse_body(request("GET", program_path + "?userId=" + encode(user_id_)), program_path);
+    auto id = text(program, "SeriesTimerId");
+    if (id.empty()) {
+        return std::nullopt;
+    }
+    const std::string path = "/LiveTv/SeriesTimers/" + escape_segment(id);
+    auto item = parse_body(request("GET", path), path);
+    RecordingRule rule;
+    rule.id = id;
+    rule.name = text(item, "Name");
+    rule.new_only = flag(item, "RecordNewOnly");
+    return rule;
+}
+
+void Client::cancel_series_timer(const std::string& series_timer_id) const
+{
+    request("DELETE", "/LiveTv/SeriesTimers/" + escape_segment(series_timer_id));
+}
+
 LiveSession Client::open(const std::string& channel_id) const
 {
     json payload = {

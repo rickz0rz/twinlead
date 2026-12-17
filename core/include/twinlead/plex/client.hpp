@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -214,6 +215,15 @@ public:
     // subscription of the template with its default settings. Returns the subscription key.
     std::string record_airing(const Airing& airing) const;
 
+    // Records all episodes of the show of the airing, as "All Episodes" in Plex Web. new_only
+    // sets the "Airings" setting: "New Airings Only" or "New and Repeat Airings". Returns the
+    // subscription key.
+    std::string record_series(const Airing& airing, bool new_only) const;
+
+    // The "All Episodes" subscription of a show (Airing::series_id is the guid of the show), or
+    // nothing. RecordingRule::id is the subscription key.
+    std::optional<RecordingRule> series_subscription(const std::string& show_guid) const;
+
     // Deletes a subscription, with its scheduled recordings.
     void delete_subscription(const std::string& subscription_key) const;
 
@@ -244,6 +254,9 @@ private:
     std::string request(const std::string& method, const std::string& path_and_query,
                         const std::string& playback_session = "") const;
     std::string client_query(const std::string& playback_session, bool with_token = true) const;
+    // Sends the subscription of the template of the airing: "All Episodes" when series is true,
+    // else "This Episode".
+    std::string subscribe(const Airing& airing, bool series, bool new_only) const;
 
     std::string base_url_;
     std::string token_;

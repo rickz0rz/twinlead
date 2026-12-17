@@ -767,7 +767,7 @@ const char* kTemplate = R"json({"MediaContainer": {"size": 1, "SubscriptionTempl
    "Setting": [{"id": "oneShot", "value": "true"}, {"id": "startOffsetMinutes", "value": "0"}]},
   {"type": 2, "title": "All Episodes", "targetLibrarySectionID": 5, "targetSectionLocationID": 4,
    "parameters": "hints%5Bguid%5D=plex%3A%2F%2Fshow%2Fs1",
-   "Setting": [{"id": "oneShot", "value": "false"}]}]}]}})json";
+   "Setting": [{"id": "oneShot", "value": "false"}, {"id": "onlyNewAirings", "value": "1"}]}]}]}})json";
 
 const char* kOneShotScheduled = R"json({"MediaContainer": {"size": 1, "MediaGrabOperation": [
   {"mediaSubscriptionID": 30, "mediaIndex": 0, "key": "/media/grabbers/operations/op-9", "status": "scheduled",
@@ -817,4 +817,49 @@ TEST_CASE("the Plex backend records one airing with the template and cancels its
     series.rule_id = "20";
     series.subscription_id = "20";
     CHECK_THROWS_AS(backend.cancel_recording(series), std::logic_error);
+}
+
+TEST_CASE("the Plex backend records all episodes of a show and cancels the subscription")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /media/subscriptions/template"] = {200, kTemplate};
+    transport->routes["POST /media/subscriptions"] = {200, R"json({"MediaContainer": {"size": 1,
+        "MediaSubscription": [{"key": "40", "type": 2, "title": "All Episodes"}]}})json"};
+    // In the list, the show is one object, and the subscription has no settings.
+    transport->routes["GET /media/subscriptions"] = {200, R"json({"MediaContainer": {"size": 2, "MediaSubscription": [
+      {"key": "41", "type": 2, "title": "All Episodes", "Directory": {"guid": "plex://show/other", "title": "Other Show"}},
+      {"key": "40", "type": 2, "title": "All Episodes", "airingsType": "New and Repeat Airings",
+       "Directory": {"guid": "plex://show/s1", "title": "Example Show"}}]}})json"};
+    transport->routes["GET /media/subscriptions/40"] = {200, R"json({"MediaContainer": {"size": 1, "MediaSubscription": [
+      {"key": "40", "type": 2, "Setting": [{"id": "onlyNewAirings", "value": "0"}]}]}})json"};
+    transport->routes["DELETE /media/subscriptions/40"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    Airing airing;
+    airing.program_id = "plex://episode/e1";
+    airing.series_id = "plex://show/s1";
+    CHECK(backend.can_record_series(airing));
+    CHECK_FALSE(backend.can_skip());
+
+    auto rule = backend.record_series(airing, GuideChannelInfo(), false);
+    const auto& create = transport->sent.at(1);
+    CHECK(create.method == "POST");
+    // The show subscription of the template, with "New and Repeat Airings".
+    CHECK(create.url.find("/media/subscriptions?prefs%5BoneShot%5D=false&prefs%5BonlyNewAirings%5D=0&"
+                          "targetLibrarySectionID=5&includeGrabs=1&hints%5Bguid%5D=plex%3A%2F%2Fshow%2Fs1&type=2") !=
+          std::string::npos);
+    CHECK(rule.id == "40");
+    CHECK(rule.name == "Example Show");
+    CHECK_FALSE(rule.new_only);
+
+    backend.cancel_series(rule);
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/media/subscriptions/40") != std::string::npos);
+
+    // A program without a show has no series recording.
+    Airing movie;
+    movie.program_id = "plex://movie/m1";
+    CHECK_FALSE(backend.can_record_series(movie));
+    CHECK_FALSE(backend.series_recording(movie).has_value());
 }

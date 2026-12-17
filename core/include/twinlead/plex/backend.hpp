@@ -49,6 +49,12 @@ public:
     RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const override;
     // Deletes the subscription of the job.
     void cancel_recording(const RecordingJob& job) const override;
+    // A series recording is the "All Episodes" subscription of the show. Plex cannot skip one
+    // airing of a show subscription.
+    bool can_record_series(const Airing& airing) const override { return !airing.series_id.empty(); }
+    std::optional<RecordingRule> series_recording(const Airing& airing) const override;
+    RecordingRule record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const override;
+    void cancel_series(const RecordingRule& rule) const override;
 
 private:
     struct Lineup {

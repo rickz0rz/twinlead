@@ -39,6 +39,14 @@ public:
     RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const override;
     // Cancels the timer of the job.
     void cancel_recording(const RecordingJob& job) const override;
+    // A series recording is a series timer. A program of a series has the "Series" category.
+    bool can_record_series(const Airing& airing) const override;
+    std::optional<RecordingRule> series_recording(const Airing& airing) const override;
+    RecordingRule record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const override;
+    void cancel_series(const RecordingRule& rule) const override;
+    // Skip cancels the timer of the airing. The server keeps it as "Cancelled".
+    bool can_skip() const override { return true; }
+    RecordingJob set_skipped(const RecordingJob& job, bool skip) const override;
 
 private:
     // The backend keeps the channels for some minutes, because the guide asks for them each time

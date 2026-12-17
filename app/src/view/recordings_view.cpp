@@ -246,9 +246,7 @@ void RecordingsView::updateHeader()
             image->setUrl("");
             title->setText(entry.show.name);
             subtitle->setText(brls::getStr("main/recordings/upcoming_count", entry.show.number_unwatched));
-            // Only a Channels DVR server can change a job in the app now.
-            style::setOptionalText(summary, twinlead::client() ? "main/recordings/upcoming_hint"_i18n
-                                                               : "main/recordings/upcoming_view_hint"_i18n);
+            style::setOptionalText(summary, style::serverText("main/recordings/upcoming_hint"));
             return;
         }
         const twinlead::Airing& airing = *job->airing;

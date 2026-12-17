@@ -562,3 +562,57 @@ TEST_CASE("the Jellyfin backend records a program with the default timer and can
     airing.program_id = "prog-unknown";
     CHECK_THROWS_AS(backend.record_airing(airing, GuideChannelInfo()), std::runtime_error);
 }
+
+TEST_CASE("the Jellyfin backend records a series, skips one airing of it and cancels the series")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Channels"] = {200, kChannels};
+    transport->routes["GET /LiveTv/Timers/Defaults"] = {200, R"json({"ProgramId": "prog-1", "ChannelId": "chan-a",
+        "RecordAnyChannel": false, "RecordNewOnly": true})json"};
+    transport->routes["POST /LiveTv/SeriesTimers"] = {204, ""};
+    transport->routes["GET /LiveTv/Programs/prog-1"] = {200, R"json({"Id": "prog-1", "Name": "Example Show",
+        "IsSeries": true, "SeriesTimerId": "series-timer-1"})json"};
+    transport->routes["GET /LiveTv/SeriesTimers/series-timer-1"] = {200, R"json({"Id": "series-timer-1",
+        "Name": "Example Show", "RecordNewOnly": false})json"};
+    transport->routes["DELETE /LiveTv/SeriesTimers/series-timer-1"] = {204, ""};
+    transport->routes["GET /LiveTv/Timers"] = {200, kTimers};
+    transport->routes["DELETE /LiveTv/Timers/timer-1"] = {204, ""};
+    transport->routes["POST /LiveTv/Timers"] = {204, ""};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+
+    Airing airing;
+    airing.program_id = "prog-1";
+    airing.categories = {"Series"};
+    CHECK(backend.can_record_series(airing));
+    CHECK(backend.can_skip());
+
+    auto rule = backend.record_series(airing, GuideChannelInfo(), false);
+    const auto* create = transport->find("POST", "/LiveTv/SeriesTimers");
+    REQUIRE(create);
+    // The defaults of the program, with the choice of the user.
+    CHECK(create->body.find("\"ProgramId\":\"prog-1\"") != std::string::npos);
+    CHECK(create->body.find("\"RecordNewOnly\":false") != std::string::npos);
+    CHECK(rule.id == "series-timer-1");
+    CHECK(rule.name == "Example Show");
+    CHECK_FALSE(rule.new_only);
+
+    // Skip cancels the timer of the airing. Record sends the timer of the program again.
+    auto jobs = backend.scheduled_recordings();
+    REQUIRE(!jobs.empty());
+    backend.set_skipped(jobs[0], true);
+    CHECK(transport->find("DELETE", "/LiveTv/Timers/timer-1"));
+    auto again = backend.set_skipped(jobs[0], false);
+    CHECK(transport->find("POST", "/LiveTv/Timers"));
+    CHECK(again.id == "timer-1");
+
+    backend.cancel_series(rule);
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/LiveTv/SeriesTimers/series-timer-1") != std::string::npos);
+
+    // A program that is not part of a series has no series recording.
+    Airing movie;
+    movie.program_id = "prog-3";
+    CHECK_FALSE(backend.can_record_series(movie));
+}

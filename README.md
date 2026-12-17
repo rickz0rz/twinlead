@@ -26,7 +26,7 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 - Recordings, with the saved watch position and commercial skip.
 - Built-in themes, and themes that you make.
 
-With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing and cancel it, but it cannot make or change a series recording yet.
+With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It cannot delete a recording yet.
 
 <p align="center">
   <img src="docs/screenshots/details.png" alt="The details of a program, with the recording buttons" width="49%">
@@ -57,9 +57,9 @@ At the first start, the app shows the "Choose a Server" screen. Select the type 
 
 For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
-For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing and cancel it. It cannot make or change a series recording, it does not have the favorites, and it cannot delete a recording.
+For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It does not have the favorites, and it cannot delete a recording.
 
-For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing and cancel it. It cannot make or change a series recording, it does not have the favorites, and it cannot delete a recording.
+For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app does not have the favorites, and it cannot delete a recording.
 
 The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
 
@@ -124,9 +124,9 @@ In the details of a program:
 | Watch Live, Watch Channel | Watch the channel of the program. The label is "Watch Live" when the program is on now. |
 | Record | Schedule a recording of this airing. With Channels DVR, the recording has no padding. With Plex and Jellyfin, it has the default settings of the server. |
 | Cancel Recording | Delete the scheduled recording. When the recording has started, the button is "Stop Recording", and the app asks first. |
-| Skip Recording | Only with Channels DVR. For an airing that a pass records: do not record this airing. The pass continues. "Record" undoes the skip. |
-| Create Pass | Only with Channels DVR. Make a series pass: record new episodes, or record all episodes. |
-| Remove Pass | Delete the series pass. The server also cancels the scheduled recordings of the pass. The app asks first. |
+| Skip Recording | For an airing that a pass records: do not record this airing. The pass continues. "Record" undoes the skip. Jellyfin calls this button "Do Not Record". Plex does not have it. |
+| Create Pass | Make a series pass: record new episodes, or record all episodes. Plex calls this button "All Episodes", with "New Airings Only" or "New and Repeat Airings". Jellyfin calls it "Record Series". |
+| Remove Pass | Delete the series pass. The server also cancels the scheduled recordings of the pass. The app asks first. Plex calls this button "Cancel All Episodes", and Jellyfin calls it "Cancel Series". |
 
 On Now shows a tile for each channel of the guide filter, in the order of the guide. Each tile shows the program on now, its times and a progress bar.
 
@@ -141,7 +141,7 @@ On Now shows a tile for each channel of the guide filter, in the order of the gu
 
 In the library:
 
-The first entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel a recording of one airing. With a Channels DVR server, you can also skip an airing of a pass.
+The first entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel a recording of one airing. With a Channels DVR or Jellyfin server, you can also skip an airing of a series.
 
 | Button | Function |
 |---|---|

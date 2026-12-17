@@ -27,6 +27,28 @@ public:
         return client_->schedule_recording(airing);
     }
     void cancel_recording(const RecordingJob& job) const override { client_->cancel_recording(job.id); }
+    // A series recording is a Series Pass.
+    bool can_record_series(const Airing& airing) const override { return !airing.series_id.empty(); }
+    std::optional<RecordingRule> series_recording(const Airing& airing) const override
+    {
+        for (auto& rule : client_->recording_rules()) {
+            if (!airing.series_id.empty() && rule.series_id == airing.series_id) {
+                return rule;
+            }
+        }
+        return std::nullopt;
+    }
+    RecordingRule record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const override
+    {
+        (void)channel;
+        return client_->create_series_pass(airing, new_only);
+    }
+    void cancel_series(const RecordingRule& rule) const override { client_->delete_rule(rule.id); }
+    bool can_skip() const override { return true; }
+    RecordingJob set_skipped(const RecordingJob& job, bool skip) const override
+    {
+        return client_->set_job_skipped(job.id, skip);
+    }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
 private:

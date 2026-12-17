@@ -505,6 +505,20 @@ std::string longDate(const std::string& isoDate)
     return std::string(months[month - 1]) + " " + std::to_string(day) + ", " + std::to_string(year);
 }
 
+std::string serverText(const std::string& key)
+{
+    auto backend = twinlead::backend();
+    if (backend) {
+        std::string specific = key + "@" + backend->server_type();
+        std::string text = brls::internal::getRawStr(specific);
+        // getRawStr returns the key when no language has it.
+        if (text != specific) {
+            return text;
+        }
+    }
+    return brls::internal::getRawStr(key);
+}
+
 std::string displayTitle(const twinlead::Airing& airing)
 {
     if (!airing.title.empty()) {

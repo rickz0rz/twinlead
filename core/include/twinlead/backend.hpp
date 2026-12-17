@@ -11,6 +11,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -113,6 +114,37 @@ public:
     // part of a series (RecordingJob::rule_id is empty). Throws std::logic_error when
     // can_record() is false.
     virtual void cancel_recording(const RecordingJob& job) const;
+
+    // True when the server can record all episodes of the series of the airing, with
+    // record_series(). The default is false.
+    virtual bool can_record_series(const Airing& airing) const
+    {
+        (void)airing;
+        return false;
+    }
+
+    // The series recording that records the series of the airing, or nothing. The default is
+    // nothing.
+    virtual std::optional<RecordingRule> series_recording(const Airing& airing) const
+    {
+        (void)airing;
+        return std::nullopt;
+    }
+
+    // Records all episodes of the series of the airing, or only the new episodes. Returns the
+    // series recording. Throws std::logic_error when can_record_series() is false.
+    virtual RecordingRule record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const;
+
+    // Cancels a series recording, with its scheduled recordings. Throws std::logic_error when
+    // the server type has no series recordings.
+    virtual void cancel_series(const RecordingRule& rule) const;
+
+    // True when set_skipped() is available: the server can skip one airing of a series.
+    virtual bool can_skip() const { return false; }
+
+    // Skips one airing of a series, or records it again. Returns the changed job. Throws
+    // std::logic_error when can_skip() is false.
+    virtual RecordingJob set_skipped(const RecordingJob& job, bool skip) const;
 
     // The Channels DVR client, for the features that only Channels DVR has in the app now.
     // Null for the other server types.

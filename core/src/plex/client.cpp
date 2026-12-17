@@ -14,6 +14,11 @@ namespace {
 
 // A season number from this value is a year.
 constexpr int64_t kFirstYearSeason = 1900;
+// The subscription type of "All Episodes" of a show.
+constexpr int64_t kSubscriptionShow = 2;
+// The "Airings" setting of a show subscription: 1 is "New Airings Only", 0 is "New and Repeat
+// Airings".
+constexpr const char* kOnlyNewAirings = "onlyNewAirings";
 
 using nlohmann::json;
 
@@ -690,6 +695,16 @@ std::vector<RecordingJob> Client::scheduled_recordings() const
 
 std::string Client::record_airing(const Airing& airing) const
 {
+    return subscribe(airing, false, false);
+}
+
+std::string Client::record_series(const Airing& airing, bool new_only) const
+{
+    return subscribe(airing, true, new_only);
+}
+
+std::string Client::subscribe(const Airing& airing, bool series, bool new_only) const
+{
     if (airing.program_id.empty()) {
         throw std::invalid_argument("The airing has no guid");
     }
@@ -697,11 +712,11 @@ std::string Client::record_airing(const Airing& airing) const
     auto document = parse_body(request("GET", path + "?guid=" + encode(airing.program_id)), path);
 
     // The template has one subscription for the airing (type 1 for a movie, 4 for an episode)
-    // and one for the show (type 2). Use the subscription of the airing.
+    // and one for the show (type 2).
     for (const auto& item : list(container(document), "SubscriptionTemplate")) {
         for (const auto& subscription : list(item, "MediaSubscription")) {
             auto type = number(subscription, "type");
-            if (type != 1 && type != 4) {
+            if (series ? type != kSubscriptionShow : (type != 1 && type != 4)) {
                 continue;
             }
             // The same order as in Plex Web: the settings, the library, then "parameters" (a
@@ -710,8 +725,12 @@ std::string Client::record_airing(const Airing& airing) const
             std::string query;
             for (const auto& setting : list(subscription, "Setting")) {
                 auto id = text(setting, "id");
+                std::string value = text(setting, "value");
+                if (series && id == kOnlyNewAirings) {
+                    value = new_only ? "1" : "0";
+                }
                 if (!id.empty()) {
-                    query += "prefs%5B" + encode(id) + "%5D=" + encode(text(setting, "value")) + "&";
+                    query += "prefs%5B" + encode(id) + "%5D=" + encode(value) + "&";
                 }
             }
             query += "targetLibrarySectionID=" + encode(text(subscription, "targetLibrarySectionID"));
@@ -722,7 +741,48 @@ std::string Client::record_airing(const Airing& airing) const
             return added.empty() ? std::string() : text(added[0], "key");
         }
     }
-    throw std::runtime_error("The server cannot record this airing.");
+    throw std::runtime_error(series ? "The server cannot record this show." : "The server cannot record this airing.");
+}
+
+std::optional<RecordingRule> Client::series_subscription(const std::string& show_guid) const
+{
+    if (show_guid.empty()) {
+        return std::nullopt;
+    }
+    const std::string path = "/media/subscriptions";
+    auto document = parse_body(request("GET", path), path);
+    for (const auto& subscription : list(container(document), "MediaSubscription")) {
+        if (number(subscription, "type") != kSubscriptionShow) {
+            continue;
+        }
+        // The show is one object in this list, not an array.
+        auto found = subscription.find("Directory");
+        if (found == subscription.end()) {
+            continue;
+        }
+        json shows = found->is_array() ? *found : json::array({*found});
+        for (const auto& show : shows) {
+            if (!show.is_object() || text(show, "guid") != show_guid) {
+                continue;
+            }
+            RecordingRule rule;
+            rule.id = text(subscription, "key");
+            rule.name = text(show, "title");
+            rule.series_id = show_guid;
+            // The list has no settings. The subscription itself has them.
+            const std::string one = path + "/" + escape_segment(rule.id);
+            auto details = parse_body(request("GET", one), one);
+            for (const auto& item : list(container(details), "MediaSubscription")) {
+                for (const auto& setting : list(item, "Setting")) {
+                    if (text(setting, "id") == kOnlyNewAirings) {
+                        rule.new_only = text(setting, "value") == "1";
+                    }
+                }
+            }
+            return rule;
+        }
+    }
+    return std::nullopt;
 }
 
 void Client::delete_subscription(const std::string& subscription_key) const
