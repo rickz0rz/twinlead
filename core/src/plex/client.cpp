@@ -662,12 +662,16 @@ std::vector<RecordingJob> Client::scheduled_recordings() const
         job.time = job.airing->time;
         job.duration = job.airing->duration;
         // The operation lists each channel of the station that can record the airing. The guide
-        // can show the airing on any of them.
+        // can show the airing on any of them. The list also has the other airings of the episode,
+        // at other times: skip those.
         job.channels.push_back(job.airing->channel);
         for (const auto& other : media_list) {
-            auto number = text(other, "channelVcn");
-            if (!number.empty() && std::find(job.channels.begin(), job.channels.end(), number) == job.channels.end()) {
-                job.channels.push_back(number);
+            auto vcn = text(other, "channelVcn");
+            if (vcn.empty() || number(other, "beginsAt") != job.airing->time) {
+                continue;
+            }
+            if (std::find(job.channels.begin(), job.channels.end(), vcn) == job.channels.end()) {
+                job.channels.push_back(vcn);
             }
         }
         job.channel_id = text(media, "channelIdentifier");

@@ -671,7 +671,9 @@ const char* kScheduled = R"json({"MediaContainer": {"size": 5, "MediaGrabOperati
      "Media": [{"channelIdentifier": "lineup1-chanC", "channelVcn": "009", "channelCallSign": "WCCC",
                 "beginsAt": 1767232800, "endsAt": 1767234600},
                {"channelIdentifier": "lineup1-chanD", "channelVcn": "9.1", "channelCallSign": "WCCCDT",
-                "beginsAt": 1767232800, "endsAt": 1767234600}]}},
+                "beginsAt": 1767232800, "endsAt": 1767234600},
+               {"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
+                "beginsAt": 1767319200, "endsAt": 1767321000}]}},
   {"mediaSubscriptionID": 22, "mediaIndex": 0, "key": "/media/grabbers/operations/op-2", "status": "error",
    "Metadata": {"type": "movie", "title": "Example Movie", "guid": "plex://movie/m1", "thumb": "/library/m1/thumb",
      "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
@@ -717,9 +719,12 @@ TEST_CASE("the Plex backend lists the scheduled recordings with the channel numb
     guide_airing.channel = "009";
     guide_airing.time = 1767232800;
     CHECK(episode.records(guide_airing));
-    // The other channel of the station also shows the recording.
+    // The other channel of the station also shows the recording. A rerun at another time does not.
     guide_airing.channel = "9.1";
     CHECK(episode.records(guide_airing));
+    guide_airing.channel = "4.1";
+    guide_airing.time = 1767319200;
+    CHECK_FALSE(episode.records(guide_airing));
 
     const auto& movie = jobs[1];
     CHECK(movie.failed);
