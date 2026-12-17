@@ -31,7 +31,7 @@ std::string timeRange(int64_t start, int64_t end)
         to.compare(to.size() - (from.size() - space), std::string::npos, from, space) == 0) {
         from.erase(space);
     }
-    return from + " - " + to;
+    return from + " \u2013 " + to;
 }
 
 }  // namespace

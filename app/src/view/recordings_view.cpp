@@ -254,7 +254,7 @@ void RecordingsView::updateHeader()
         std::string line = airing.episode_title;
         std::string numbers = style::seasonEpisode(airing);
         if (!numbers.empty()) line += (line.empty() ? "" : "   ") + numbers;
-        std::string when = style::clockTime(airing.time) + " - " + style::clockTime(airing.ends_at()) + "   " + airing.channel;
+        std::string when = style::clockTime(airing.time) + " \u2013 " + style::clockTime(airing.ends_at()) + "   " + airing.channel;
         subtitle->setText(line.empty() ? when : line + "      " + when);
         style::addChip(chips, job->skipped ? "main/program/chip_skipped"_i18n : "main/program/chip_record"_i18n,
                        style::recording(), style::textOnAccent());

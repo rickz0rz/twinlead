@@ -541,7 +541,7 @@ void GuideView::updateHeader()
         airing->title.find(std::to_string(*airing->release_year)) == std::string::npos) {
         line = std::to_string(*airing->release_year);
     }
-    std::string when = style::clockTime(airing->time) + " - " + style::clockTime(airing->ends_at()) + "   " +
+    std::string when = style::clockTime(airing->time) + " \u2013 " + style::clockTime(airing->ends_at()) + "   " +
                        channel.number + " " + channel.name;
     subtitle->setText(line.empty() ? when : line + "      " + when);
 

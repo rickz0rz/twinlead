@@ -47,7 +47,7 @@ ProgramView::ProgramView(const twinlead::GuideChannelInfo& channel, const twinle
     localtime_r(&start, &local);
     char day[32];
     std::strftime(day, sizeof(day), "%A, %B", &local);
-    when->setText(std::string(day) + " " + std::to_string(local.tm_mday) + "   " + style::clockTime(airing.time) + " - " +
+    when->setText(std::string(day) + " " + std::to_string(local.tm_mday) + "   " + style::clockTime(airing.time) + " \u2013 " +
                   style::clockTime(airing.ends_at()) + "   " + channel.number + " " + channel.name);
 
     summary->setText(airing.summary);
