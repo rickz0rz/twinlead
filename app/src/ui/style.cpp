@@ -18,7 +18,7 @@ namespace {
 
 namespace th = twinlead::theme;
 
-const char* const kBuiltIn[] = {"dark", "light", "purple", "mediacenter7", "mediacenterxp"};
+const char* const kBuiltIn[] = {"dark", "light", "purple", "mc7", "mcxp"};
 constexpr const char* kSystem = "system";
 
 Palette g_palette;
@@ -587,7 +587,7 @@ void drawText(NVGcontext* vg, float x, float y, float maxWidth, const std::strin
         }
     };
     // A false bold: the glyphs grow a little.
-    nvgFontDilate(vg, look.bold ? 0.6f : 0.0f);
+    nvgFontDilate(vg, look.bold ? look.boldness : 0.0f);
     const th::Color& shadow = g_colors.text_shadow;
     // Only light text gets a shadow.
     bool light = look.color.r + look.color.g + look.color.b >= 540.0f / 255;

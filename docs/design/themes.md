@@ -4,7 +4,7 @@ This document gives the format of the theme files and tells how the app uses the
 
 ## Where the app finds themes
 
-- The built-in themes are in `resources/themes`: `purple.json`, `dark.json`, `light.json`, `mediacenter7.json` and `mediacenterxp.json`.
+- The built-in themes are in `resources/themes`: `purple.json`, `dark.json`, `light.json`, `mc7.json` and `mcxp.json`.
 - The themes of the user are in the `themes` folder next to `config.json`. On the Switch, this is `sdmc:/config/twinlead/themes/`. On macOS and Linux, it is `~/.config/twinlead/themes/`.
 - The id of a theme is its file name without `.json`. The `theme` key of `config.json` holds the id.
 - `system` is not a file. It selects `dark` or `light` from the system setting at start.

@@ -60,6 +60,9 @@ void read_config_file(AppConfig& result)
         result.deinterlace = json.value("deinterlace", "");
         result.audio_channels = json.value("audio_channels", "");
         result.theme = json.value("theme", "");
+        // Version 0.6 and earlier used longer IDs for these themes.
+        if (result.theme == "mediacenter7") result.theme = "mc7";
+        if (result.theme == "mediacenterxp") result.theme = "mcxp";
         result.guide_filter = json.value("guide_filter", "");
         result.caption_style = json.value("caption_style", "");
         result.plex_channel_zeros = json.value("plex_channel_zeros", false);

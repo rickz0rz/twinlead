@@ -521,6 +521,9 @@ Theme parse_theme(const std::string& text, const ThemeLookup& lookup)
             throw ThemeError("\"extends\" must be a theme id");
         }
         std::string id = it->get<std::string>();
+        // Version 0.6 and earlier used longer IDs for these themes.
+        if (id == "mediacenter7") id = "mc7";
+        if (id == "mediacenterxp") id = "mcxp";
         std::optional<Theme> base = lookup ? lookup(id) : std::nullopt;
         if (!base) {
             throw ThemeError("no theme \"" + id + "\" to extend");

@@ -212,8 +212,8 @@
     "purple": "Purple",
     "dark": "Dark",
     "light": "Light",
-    "mediacenter7": "Media Center 7",
-    "mediacenterxp": "Media Center XP",
+    "mc7": "MC7",
+    "mcxp": "MCXP",
     "system": "Match System",
     "broken": "{} (error)",
     "error": "Can't use the theme \"{}\": {}"

@@ -178,6 +178,8 @@ struct TextLook {
     NVGcolor color;
     bool shadow = false;  // The text shadow of the theme, when the text is light.
     bool bold = false;
+    // How much a bold text grows, in screen pixels. Large text needs more to look bold.
+    float boldness = 0.6f;
     bool fade = false;    // A text that is too long fades out at the end, without "...".
 };
 

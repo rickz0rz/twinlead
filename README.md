@@ -13,8 +13,8 @@ twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), 
 
 <p align="center">
   <img src="docs/screenshots/guide-dark.png" alt="The guide in the Dark theme" width="32%">
-  <img src="docs/screenshots/guide-mc7.png" alt="The guide in the Media Center 7 theme" width="32%">
-  <img src="docs/screenshots/guide-mcxp.png" alt="The guide in the Media Center XP theme" width="32%">
+  <img src="docs/screenshots/guide-mc7.png" alt="The guide in the MC7 theme" width="32%">
+  <img src="docs/screenshots/guide-mcxp.png" alt="The guide in the MCXP theme" width="32%">
 </p>
 
 ## Features
@@ -161,7 +161,7 @@ The settings are on the left. The About text is on the right: the version, the n
 |---|---|
 | Change Server | Select another server. |
 | Theme | Select the theme. |
-| Always Show Channel Logos | Only in a theme that shows channel names (Media Center 7 and XP): show the logo of the channel in place of its name. A channel without a logo shows its name. |
+| Always Show Channel Logos | Only in a theme that shows channel names (MC7 and MCXP): show the logo of the channel in place of its name. A channel without a logo shows its name. |
 | Stream Format | Only with a Channels DVR server. "Original" plays the stream as the tuner sends it. "Transcoded" plays an HLS stream that the server converts to H.264 and AAC. Try "Transcoded" when a channel does not play. The setting applies to live TV and recordings. |
 | Skip Commercials Automatically | Only with a Channels DVR server. The start value of the commercial skip of the player. The Options menu of the player changes it for the current recording only. |
 | Refresh Guide | Get the guide again from the server, then go back to the guide. |
@@ -217,7 +217,7 @@ For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, 
 
 The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format` and `skip_commercials`. When it writes them, it keeps the other values. The other values are optional.
 
-The theme is `dark` (the default), `light`, `purple`, `mediacenter7`, `mediacenterxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, go to the settings and select "Theme". The player always has dark panels, because they show on the video.
+The theme is `dark` (the default), `light`, `purple`, `mc7`, `mcxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, go to the settings and select "Theme". The player always has dark panels, because they show on the video.
 
 ### Custom themes
 
@@ -241,7 +241,7 @@ The file name without `.json` is the id of the theme. The theme menu shows the `
 }
 ```
 
-Colors are `#RRGGBB` or `#RRGGBBAA`. A theme can also set a backdrop with gradients, moving glows and faint text, effects on the guide cells, and the arrangement of the guide. The built-in themes in [`resources/themes`](resources/themes) show all the keys. `mediacenter7.json` and `mediacenterxp.json` use most of the options. [`docs/design/themes.md`](docs/design/themes.md) gives the full format. When a theme file has an error, the theme menu shows "(error)" after its name. Select it to see the error. To see the changes to a theme file, select the theme again in the theme menu.
+Colors are `#RRGGBB` or `#RRGGBBAA`. A theme can also set a backdrop with gradients, moving glows and faint text, effects on the guide cells, and the arrangement of the guide. The built-in themes in [`resources/themes`](resources/themes) show all the keys. `mc7.json` and `mcxp.json` use most of the options. [`docs/design/themes.md`](docs/design/themes.md) gives the full format. When a theme file has an error, the theme menu shows "(error)" after its name. Select it to see the error. To see the changes to a theme file, select the theme again in the theme menu.
 
 ### Image cache
 

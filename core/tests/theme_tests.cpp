@@ -189,7 +189,7 @@ TEST_CASE("parse_theme refuses bad files")
 
 TEST_CASE("the built-in themes are complete")
 {
-    for (const char* id : {"purple", "dark", "light", "mediacenter7", "mediacenterxp"}) {
+    for (const char* id : {"purple", "dark", "light", "mc7", "mcxp"}) {
         CAPTURE(id);
         std::string text = builtin(id);
         REQUIRE_FALSE(text.empty());
