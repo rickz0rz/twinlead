@@ -9,7 +9,7 @@
 
 twinlead is a TV guide and player for live TV and recordings. It works with Channels DVR, Plex Media Server and Jellyfin. It runs on the Nintendo Switch, the Steam Deck and Linux. With Plex and Jellyfin, it shows only live TV and DVR recordings, not the other media of the server. The name comes from twin-lead, the flat two-wire cable that connected the antenna to the TV.
 
-twinlead is an unofficial app. Fancy Bits, LLC (the developer of Channels DVR), Plex, Inc. and the Jellyfin project did not make it and do not support it. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
+twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. or the Jellyfin project. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
 
 <p align="center">
   <img src="docs/screenshots/guide-dark.png" alt="The guide in the Dark theme" width="32%">
