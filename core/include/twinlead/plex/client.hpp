@@ -203,6 +203,12 @@ public:
     // Stops the session and frees the tuner.
     void stop(const LiveSession& session) const;
 
+    // The airings that the DVR will record or records now (GET /media/subscriptions/scheduled).
+    // RecordingJob::id is the key of the grab operation, rule_id is the subscription of the
+    // show, and channel_id is the channel identifier of the guide. The client skips the
+    // recordings that are complete.
+    std::vector<RecordingJob> scheduled_recordings() const;
+
     std::vector<LibrarySection> library_sections() const;
 
     // Adds the DVR recordings of a "show" or "movie" section to the list. A recording is an item

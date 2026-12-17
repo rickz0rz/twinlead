@@ -40,6 +40,10 @@ public:
     // The DVR recordings in the TV show and movie libraries. Delete is not available.
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
+    // The scheduled recordings of the DVR. The airing of a job has the channel number that the
+    // guide shows.
+    std::vector<RecordingJob> scheduled_recordings() const override;
+
 private:
     struct Lineup {
         Dvr dvr;

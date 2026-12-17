@@ -107,6 +107,12 @@ public:
     std::map<std::string, std::vector<Airing>> programs(int64_t start_unix_seconds, int duration_seconds,
                                                         const std::map<std::string, std::string>& numbers) const;
 
+    // The recordings that the server will make or makes now (GET /LiveTv/Timers). RecordingJob::id
+    // is the timer identifier, rule_id is the series timer and channel_id is the channel item.
+    // The airings have the channel numbers of the channels in the map. The client skips the
+    // timers that are complete.
+    std::vector<RecordingJob> timers(const std::map<std::string, std::string>& numbers) const;
+
     // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
     LiveSession open(const std::string& channel_id) const;
     // The MPEG-TS stream of the session, with the token in a header line. This method sends no

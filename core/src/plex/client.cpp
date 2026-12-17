@@ -12,6 +12,9 @@
 namespace twinlead::plex {
 namespace {
 
+// A season number from this value is a year.
+constexpr int64_t kFirstYearSeason = 1900;
+
 using nlohmann::json;
 
 // Plex sends some numbers as strings, for example "enabled": "1". These functions accept both
@@ -202,11 +205,14 @@ Airing read_airing(const json& item, const json& media)
         }
         airing.series_id = text(item, "grandparentGuid");
         airing.original_date = text(item, "originallyAvailableAt").substr(0, 10);
-        if (item.contains("parentIndex")) {
-            airing.season_number = (int)number(item, "parentIndex");
-        }
-        if (item.contains("index")) {
-            airing.episode_number = (int)number(item, "index");
+        // Some guide data uses the year as the season, and a date as the episode number, for
+        // example "S2026 E1217". The app shows no numbers for those.
+        auto season = number(item, "parentIndex");
+        if (season > 0 && season < kFirstYearSeason) {
+            airing.season_number = (int)season;
+            if (number(item, "index") > 0) {
+                airing.episode_number = (int)number(item, "index");
+            }
         }
         airing.categories.push_back("Series");
     } else {
@@ -225,7 +231,8 @@ Airing read_airing(const json& item, const json& media)
 
     for (const auto& genre : list(item, "Genre")) {
         auto tag = text(genre, "tag");
-        if (tag.empty()) {
+        // Some guide data has a genre two times.
+        if (tag.empty() || std::find(airing.genres.begin(), airing.genres.end(), tag) != airing.genres.end()) {
             continue;
         }
         airing.genres.push_back(tag);
@@ -626,6 +633,42 @@ void Client::stop(const LiveSession& session) const
     if (!session.grab_key.empty()) {
         ignore_missing([&] { request("DELETE", session.grab_key); });
     }
+}
+
+std::vector<RecordingJob> Client::scheduled_recordings() const
+{
+    const std::string path = "/media/subscriptions/scheduled";
+    auto document = parse_body(request("GET", path), path);
+
+    std::vector<RecordingJob> jobs;
+    for (const auto& operation : list(container(document), "MediaGrabOperation")) {
+        auto status = text(operation, "status");
+        auto metadata = operation.find("Metadata");
+        if (status == "complete" || metadata == operation.end() || !metadata->is_object()) {
+            continue;
+        }
+        const auto& media_list = list(*metadata, "Media");
+        if (media_list.empty()) {
+            continue;
+        }
+        auto index = (size_t)std::max<int64_t>(0, number(operation, "mediaIndex"));
+        const auto& media = media_list[index < media_list.size() ? index : 0];
+
+        RecordingJob job;
+        job.id = text(operation, "key");
+        job.airing = read_airing(*metadata, media);
+        job.airing->image = image_url(job.airing->image, 480, 270);
+        job.name = job.airing->title;
+        job.time = job.airing->time;
+        job.duration = job.airing->duration;
+        job.channels.push_back(job.airing->channel);
+        job.channel_id = text(media, "channelIdentifier");
+        job.channel_name = text(media, "channelCallSign");
+        job.rule_id = text(*metadata, "grandparentSubscriptionID");
+        job.failed = status == "error";
+        jobs.push_back(std::move(job));
+    }
+    return jobs;
 }
 
 std::vector<LibrarySection> Client::library_sections() const

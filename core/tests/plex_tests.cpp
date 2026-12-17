@@ -658,3 +658,93 @@ TEST_CASE("the Channels DVR backend gives the recordings of the DVR")
     CHECK(transport->sent[0].url == "http://192.0.2.10:8089/dvr/files/42/unwatch");
     CHECK(transport->sent[1].url == "http://192.0.2.10:8089/dvr/files/42/playback_time/0");
 }
+
+// A scheduled episode of a series on channel C, a movie with an error, a complete recording, an
+// operation without metadata and a news episode that records now. The app shows three of them.
+const char* kScheduled = R"json({"MediaContainer": {"size": 5, "MediaGrabOperation": [
+  {"mediaSubscriptionID": 21, "mediaIndex": 0, "key": "/media/grabbers/operations/op-1", "status": "scheduled",
+   "Metadata": {"type": "episode", "title": "The Pilot", "grandparentTitle": "Example Show",
+     "guid": "plex://episode/e1", "grandparentGuid": "plex://show/s1", "grandparentSubscriptionID": "20",
+     "parentIndex": 2, "index": 5, "summary": "A summary.",
+     "Genre": [{"tag": "Comedy"}, {"tag": "Comedy"}],
+     "Image": [{"type": "background", "url": "https://images.example/art.jpg"}],
+     "Media": [{"channelIdentifier": "lineup1-chanC", "channelVcn": "009", "channelCallSign": "WCCC",
+                "beginsAt": 1767232800, "endsAt": 1767234600}]}},
+  {"mediaSubscriptionID": 22, "mediaIndex": 0, "key": "/media/grabbers/operations/op-2", "status": "error",
+   "Metadata": {"type": "movie", "title": "Example Movie", "guid": "plex://movie/m1", "thumb": "/library/m1/thumb",
+     "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
+                "beginsAt": 1767225600, "endsAt": 1767229200}]}},
+  {"mediaSubscriptionID": 23, "key": "/media/grabbers/operations/op-3", "status": "complete",
+   "Metadata": {"type": "movie", "title": "Old Movie",
+     "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "beginsAt": 1767200000, "endsAt": 1767203600}]}},
+  {"mediaSubscriptionID": 24, "key": "/media/grabbers/operations/op-4", "status": "scheduled"},
+  {"mediaSubscriptionID": 25, "key": "/media/grabbers/operations/op-5", "status": "inprogress",
+   "Metadata": {"type": "episode", "title": "December 17", "grandparentTitle": "Example News",
+     "parentIndex": 2026, "index": 1217,
+     "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "beginsAt": 1767229200, "endsAt": 1767231000}]}}]}})json";
+
+TEST_CASE("the Plex backend lists the scheduled recordings with the channel numbers of the guide")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /media/subscriptions/scheduled"] = {200, kScheduled};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    auto jobs = backend.scheduled_recordings();
+    REQUIRE(jobs.size() == 3);
+    CHECK(transport->sent.at(0).url.find("secret-token") == std::string::npos);
+
+    const auto& episode = jobs[0];
+    CHECK(episode.id == "/media/grabbers/operations/op-1");
+    CHECK(episode.rule_id == "20");
+    CHECK(episode.channel_id == "lineup1-chanC");
+    CHECK(episode.channel_name == "WCCC");
+    CHECK(episode.time == 1767232800);
+    CHECK(episode.duration == 1800);
+    CHECK_FALSE(episode.failed);
+    REQUIRE(episode.airing);
+    CHECK(episode.airing->title == "Example Show");
+    CHECK(episode.airing->episode_title == "The Pilot");
+    CHECK(episode.airing->image == "https://images.example/art.jpg");
+    CHECK(episode.airing->genres == std::vector<std::string>{"Comedy"});
+    // The guide airings keep the number of the server. The app shows the number without zeros.
+    CHECK(episode.channels == std::vector<std::string>{"009"});
+    CHECK(episode.airing->channel == "9");
+
+    Airing guide_airing;
+    guide_airing.channel = "009";
+    guide_airing.time = 1767232800;
+    CHECK(episode.records(guide_airing));
+
+    const auto& movie = jobs[1];
+    CHECK(movie.failed);
+    CHECK(movie.rule_id.empty());
+    REQUIRE(movie.airing);
+    CHECK(movie.airing->image.find("http://192.0.2.10:32400/photo/:/transcode?") == 0);
+
+    // A year as the season gives no numbers.
+    const auto& news = jobs[2];
+    REQUIRE(news.airing);
+    CHECK(news.airing->title == "Example News");
+    CHECK_FALSE(news.airing->season_number);
+    CHECK_FALSE(news.airing->episode_number);
+}
+
+TEST_CASE("the Plex backend tunes the channel of a scheduled recording without the DVR key")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["POST /livetv/dvrs/7/channels/lineup1-chanA/tune"] = {200, kTune};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    GuideChannelInfo channel;
+    channel.id = "lineup1-chanA";
+    auto stream = backend.open_channel(channel);
+    REQUIRE(stream);
+    CHECK(transport->sent.back().url.find("/livetv/dvrs/7/channels/lineup1-chanA/tune") != std::string::npos);
+
+    channel.id = "lineup1-unknown";
+    CHECK_THROWS_AS(backend.open_channel(channel), plex::TuneError);
+}

@@ -111,6 +111,15 @@ std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duratio
     return result;
 }
 
+std::vector<RecordingJob> Backend::scheduled_recordings() const
+{
+    std::map<std::string, std::string> numbers;
+    for (const auto& channel : channels()) {
+        numbers[channel.id] = channel.number;
+    }
+    return client_->timers(numbers);
+}
+
 std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
 {
     return std::make_unique<JellyfinStream>(client_, client_->open(channel.id));

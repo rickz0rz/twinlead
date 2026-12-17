@@ -19,6 +19,7 @@ public:
     // Sends no request. The server tunes a tuner when the player opens the URL.
     std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const override;
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
+    std::vector<RecordingJob> scheduled_recordings() const override { return client_->recording_jobs(); }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
 private:

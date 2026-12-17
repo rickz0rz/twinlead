@@ -108,6 +108,8 @@
     "state_pass": "Scheduled to record by your Series Pass.",
     "state_skipped": "Part of your Series Pass, but this airing will be skipped.",
     "state_recording": "Currently recording.",
+    "state_series": "Scheduled to record as part of a series.",
+    "state_series_skipped": "Part of a series recording, but this airing won't be recorded.",
     "scheduled": "Recording scheduled.",
     "cancelled": "Recording canceled.",
     "skipped": "This airing will be skipped.",
@@ -156,6 +158,7 @@
     "upcoming": "Upcoming",
     "upcoming_count": "{} scheduled",
     "upcoming_hint": "Select a recording to see its details, cancel it, or skip an airing from a Series Pass.",
+    "upcoming_view_hint": "Select a recording to see its details.",
     "details": "Details",
     "refresh": "Refresh",
     "not_supported": "twinlead can't show the recordings of this server yet."

@@ -465,3 +465,66 @@ TEST_CASE("the Jellyfin backend saves the position and the played state of a rec
     CHECK(transport->sent[2].method == "DELETE");
     CHECK(transport->sent[3].body == R"({"PlaybackPositionTicks":0})");
 }
+
+// A timer of a series with its program, a timer without a program, a cancelled episode and a
+// completed timer.
+const char* kTimers = R"json({"TotalRecordCount": 4, "Items": [
+  {"Id": "timer-1", "Name": "Example Show", "ChannelId": "chan-a", "ChannelName": "WAAA", "Status": "New",
+   "SeriesTimerId": "series-timer-1", "ProgramId": "prog-1",
+   "StartDate": "2026-01-01T00:00:00.0000000Z", "EndDate": "2026-01-01T00:30:00.0000000Z",
+   "PrePaddingSeconds": 60, "PostPaddingSeconds": 120,
+   "ProgramInfo": {"Id": "prog-1", "ChannelId": "chan-a", "Name": "Example Show", "EpisodeTitle": "The Pilot",
+     "StartDate": "2026-01-01T00:00:00.0000000Z", "EndDate": "2026-01-01T00:30:00.0000000Z",
+     "ParentIndexNumber": 2, "IndexNumber": 5, "IsSeries": true, "ImageTags": {"Primary": "tag-p1"}}},
+  {"Id": "timer-2", "Name": "Example Movie", "ChannelId": "chan-b", "ChannelName": "Network B", "Status": "InProgress",
+   "ProgramId": "prog-3", "Overview": "A movie.",
+   "StartDate": "2026-01-01T00:00:00.0000000Z", "EndDate": "2026-01-01T02:00:00.0000000Z"},
+  {"Id": "timer-3", "Name": "Example Show", "ChannelId": "chan-a", "Status": "Cancelled", "SeriesTimerId": "series-timer-1",
+   "StartDate": "2026-01-02T00:00:00.0000000Z", "EndDate": "2026-01-02T00:30:00.0000000Z"},
+  {"Id": "timer-4", "Name": "Old Show", "ChannelId": "chan-a", "Status": "Completed",
+   "StartDate": "2025-12-31T00:00:00.0000000Z", "EndDate": "2025-12-31T00:30:00.0000000Z"}]})json";
+
+TEST_CASE("the Jellyfin backend lists the timers with the channel numbers of the guide")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Channels"] = {200, kChannels};
+    transport->routes["GET /LiveTv/Timers"] = {200, kTimers};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+
+    auto jobs = backend.scheduled_recordings();
+    REQUIRE(jobs.size() == 3);
+
+    const auto& episode = jobs[0];
+    CHECK(episode.id == "timer-1");
+    CHECK(episode.rule_id == "series-timer-1");
+    CHECK(episode.channel_id == "chan-a");
+    CHECK(episode.channel_name == "WAAA");
+    CHECK(episode.channels == std::vector<std::string>{"4"});
+    // The job includes the padding. The airing has the times of the program.
+    CHECK(episode.time == 1767225600 - 60);
+    CHECK(episode.duration == 1800 + 180);
+    REQUIRE(episode.airing);
+    CHECK(episode.airing->time == 1767225600);
+    CHECK(episode.airing->episode_title == "The Pilot");
+    CHECK(episode.airing->season_number == 2);
+    CHECK(episode.airing->image == "http://192.0.2.10:8096/Items/prog-1/Images/Primary?tag=tag-p1");
+    CHECK_FALSE(episode.skipped);
+
+    Airing guide_airing;
+    guide_airing.channel = "4";
+    guide_airing.time = 1767225600;
+    CHECK(episode.records(guide_airing));
+
+    // Without a program, the timer gives the airing.
+    const auto& movie = jobs[1];
+    REQUIRE(movie.airing);
+    CHECK(movie.airing->title == "Example Movie");
+    CHECK(movie.airing->summary == "A movie.");
+    CHECK(movie.airing->program_id == "prog-3");
+    CHECK(movie.airing->channel == "4.1");
+    CHECK(movie.duration == 7200);
+
+    CHECK(jobs[2].skipped);
+}

@@ -277,6 +277,78 @@ std::vector<GuideChannelInfo> Client::channels() const
     return result;
 }
 
+namespace {
+
+// Reads a program item (BaseItemDto) as an airing, without the channel number. False when the
+// item has no valid start and end time.
+bool read_program(const json& item, const std::string& base_url, Airing& airing)
+{
+    airing.source = "jellyfin";
+    airing.time = parse_utc_time(text(item, "StartDate"));
+    auto end = parse_utc_time(text(item, "EndDate"));
+    if (airing.time == 0 || end <= airing.time) {
+        return false;
+    }
+    airing.duration = (int)(end - airing.time);
+    airing.title = text(item, "Name");
+    airing.episode_title = text(item, "EpisodeTitle");
+    // News and paid programs often have the name of the show as the episode title.
+    if (airing.episode_title == airing.title) {
+        airing.episode_title.clear();
+    }
+    airing.summary = text(item, "Overview");
+    airing.program_id = text(item, "Id");
+    airing.content_rating = text(item, "OfficialRating");
+    auto tag = text(member(item, "ImageTags"), "Primary");
+    if (!tag.empty() && !airing.program_id.empty()) {
+        airing.image = base_url + "/Items/" + encode(airing.program_id) + "/Images/Primary?tag=" + encode(tag);
+    }
+
+    auto season = number(item, "ParentIndexNumber");
+    auto episode = number(item, "IndexNumber");
+    if (season && *season > 0 && *season < kFirstYearSeason) {
+        airing.season_number = (int)*season;
+        if (episode && *episode > 0) {
+            airing.episode_number = (int)*episode;
+        }
+    }
+
+    if (flag(item, "IsMovie")) {
+        airing.categories.push_back("Movie");
+        airing.movie_id = airing.program_id;
+        if (auto year = number(item, "ProductionYear")) {
+            airing.release_year = (int)*year;
+        }
+    }
+    if (flag(item, "IsSeries")) {
+        airing.categories.push_back("Series");
+    }
+    if (flag(item, "IsSports")) {
+        airing.categories.push_back("Sports event");
+    }
+    for (const auto& genre : list(item, "Genres")) {
+        if (genre.is_string() && !genre.get<std::string>().empty()) {
+            add_once(airing.genres, genre.get<std::string>());
+        }
+    }
+    // The guide filters look for these genres, as in the guide data of Channels DVR.
+    if (flag(item, "IsNews")) {
+        add_once(airing.genres, "News");
+    }
+    if (flag(item, "IsKids")) {
+        add_once(airing.genres, "Children");
+    }
+    if (flag(item, "IsLive")) {
+        airing.tags.push_back("Live");
+    }
+    if (flag(item, "IsPremiere")) {
+        airing.tags.push_back("New");
+    }
+    return true;
+}
+
+}  // namespace
+
 std::map<std::string, std::vector<Airing>> Client::programs(int64_t start_unix_seconds, int duration_seconds,
                                                             const std::map<std::string, std::string>& numbers) const
 {
@@ -309,74 +381,64 @@ std::map<std::string, std::vector<Airing>> Client::programs(int64_t start_unix_s
     for (const auto& item : list(body, "Items")) {
         auto channel_id = text(item, "ChannelId");
         Airing airing;
-        airing.source = "jellyfin";
+        if (!read_program(item, base_url_, airing)) {
+            continue;
+        }
         auto channel_number = numbers.find(channel_id);
         if (channel_number != numbers.end()) {
             airing.channel = channel_number->second;
         }
-        airing.time = parse_utc_time(text(item, "StartDate"));
-        auto end = parse_utc_time(text(item, "EndDate"));
-        if (airing.time == 0 || end <= airing.time) {
-            continue;
-        }
-        airing.duration = (int)(end - airing.time);
-        airing.title = text(item, "Name");
-        airing.episode_title = text(item, "EpisodeTitle");
-        // News and paid programs often have the name of the show as the episode title.
-        if (airing.episode_title == airing.title) {
-            airing.episode_title.clear();
-        }
-        airing.summary = text(item, "Overview");
-        airing.program_id = text(item, "Id");
-        airing.content_rating = text(item, "OfficialRating");
-        auto tag = text(member(item, "ImageTags"), "Primary");
-        if (!tag.empty() && !airing.program_id.empty()) {
-            airing.image = base_url_ + "/Items/" + encode(airing.program_id) + "/Images/Primary?tag=" + encode(tag);
-        }
-
-        auto season = number(item, "ParentIndexNumber");
-        auto episode = number(item, "IndexNumber");
-        if (season && *season > 0 && *season < kFirstYearSeason) {
-            airing.season_number = (int)*season;
-            if (episode && *episode > 0) {
-                airing.episode_number = (int)*episode;
-            }
-        }
-
-        if (flag(item, "IsMovie")) {
-            airing.categories.push_back("Movie");
-            airing.movie_id = airing.program_id;
-            if (auto year = number(item, "ProductionYear")) {
-                airing.release_year = (int)*year;
-            }
-        }
-        if (flag(item, "IsSeries")) {
-            airing.categories.push_back("Series");
-        }
-        if (flag(item, "IsSports")) {
-            airing.categories.push_back("Sports event");
-        }
-        for (const auto& genre : list(item, "Genres")) {
-            if (genre.is_string() && !genre.get<std::string>().empty()) {
-                add_once(airing.genres, genre.get<std::string>());
-            }
-        }
-        // The guide filters look for these genres, as in the guide data of Channels DVR.
-        if (flag(item, "IsNews")) {
-            add_once(airing.genres, "News");
-        }
-        if (flag(item, "IsKids")) {
-            add_once(airing.genres, "Children");
-        }
-        if (flag(item, "IsLive")) {
-            airing.tags.push_back("Live");
-        }
-        if (flag(item, "IsPremiere")) {
-            airing.tags.push_back("New");
-        }
         result[channel_id].push_back(std::move(airing));
     }
     return result;
+}
+
+std::vector<RecordingJob> Client::timers(const std::map<std::string, std::string>& numbers) const
+{
+    auto body = parse_body(request("GET", "/LiveTv/Timers"), "/LiveTv/Timers");
+
+    std::vector<RecordingJob> jobs;
+    for (const auto& item : list(body, "Items")) {
+        auto status = text(item, "Status");
+        if (status == "Completed") {
+            continue;
+        }
+        // The program of the timer has the details of the airing. Without it, use the timer.
+        Airing airing;
+        const json& program = member(item, "ProgramInfo");
+        if (!program.is_object() || !read_program(program, base_url_, airing)) {
+            airing = Airing();
+            if (!read_program(item, base_url_, airing)) {
+                continue;
+            }
+            airing.program_id = text(item, "ProgramId");
+        }
+        if (airing.summary.empty()) {
+            airing.summary = text(item, "Overview");
+        }
+        auto channel_id = text(item, "ChannelId");
+        auto channel_number = numbers.find(channel_id);
+        if (channel_number != numbers.end()) {
+            airing.channel = channel_number->second;
+        }
+
+        RecordingJob job;
+        job.id = text(item, "Id");
+        job.name = text(item, "Name");
+        auto pre = number(item, "PrePaddingSeconds").value_or(0);
+        auto post = number(item, "PostPaddingSeconds").value_or(0);
+        job.time = airing.time - pre;
+        job.duration = (int)(airing.duration + pre + post);
+        job.channels.push_back(airing.channel);
+        job.channel_id = channel_id;
+        job.channel_name = text(item, "ChannelName");
+        job.rule_id = text(item, "SeriesTimerId");
+        job.skipped = status == "Cancelled";
+        job.failed = status == "Error" || status == "ConflictedNotOk";
+        job.airing = std::move(airing);
+        jobs.push_back(std::move(job));
+    }
+    return jobs;
 }
 
 LiveSession Client::open(const std::string& channel_id) const

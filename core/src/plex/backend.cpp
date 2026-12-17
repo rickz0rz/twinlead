@@ -1,5 +1,6 @@
 #include "twinlead/plex/backend.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <map>
 
@@ -149,13 +150,34 @@ std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duratio
 
 std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
 {
+    // A channel from a scheduled recording has no DVR key. Then use the DVR that has the channel.
     for (const auto& lineup : lineups()) {
-        if (lineup.dvr.key == channel.device_id) {
+        bool match = lineup.dvr.key == channel.device_id;
+        if (!match && channel.device_id.empty()) {
+            match = std::any_of(lineup.channels.begin(), lineup.channels.end(),
+                                [&](const GuideChannelInfo& known) { return known.id == channel.id; });
+        }
+        if (match) {
             auto session = client_->tune(lineup.dvr, channel.id, new_identifier());
             return std::make_unique<PlexStream>(client_, std::move(session));
         }
     }
     throw TuneError("The server has no DVR " + channel.device_id);
+}
+
+std::vector<RecordingJob> Backend::scheduled_recordings() const
+{
+    auto jobs = client_->scheduled_recordings();
+    // RecordingJob::channels keeps the numbers of the server, because the airings of the guide
+    // also have them. Only the number that the app shows changes.
+    if (options_.strip_leading_zeros) {
+        for (auto& job : jobs) {
+            if (job.airing) {
+                job.airing->channel = strip_leading_zeros(job.airing->channel);
+            }
+        }
+    }
+    return jobs;
 }
 
 }  // namespace twinlead::plex

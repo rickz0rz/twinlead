@@ -98,6 +98,10 @@ public:
     // The recordings of the server. Null when the app cannot show the recordings of the server.
     virtual std::shared_ptr<Recordings> recordings() const { return nullptr; }
 
+    // The recordings that the server will make, and the recordings that it makes now. Each job
+    // has its airing. The default is an empty list.
+    virtual std::vector<RecordingJob> scheduled_recordings() const { return {}; }
+
     // The Channels DVR client, for the features that only Channels DVR has in the app now.
     // Null for the other server types.
     virtual std::shared_ptr<channelsdvr::Client> channels_dvr() const { return nullptr; }

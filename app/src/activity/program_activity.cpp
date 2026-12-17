@@ -105,14 +105,16 @@ void ProgramView::updateRecordState()
     bool ended = airing.ends_at() <= t;
     bool started = airing.time <= t;
 
+    // "Series Pass" is the name of Channels DVR. The other servers get plain words.
+    bool channels = twinlead::client() != nullptr;
     std::string state;
     if (job) {
         if (job->skipped) {
-            state = "main/program/state_skipped"_i18n;
+            state = channels ? "main/program/state_skipped"_i18n : "main/program/state_series_skipped"_i18n;
         } else if (started) {
             state = "main/program/state_recording"_i18n;
         } else if (!job->rule_id.empty()) {
-            state = "main/program/state_pass"_i18n;
+            state = channels ? "main/program/state_pass"_i18n : "main/program/state_series"_i18n;
         } else {
             state = "main/program/state_scheduled"_i18n;
         }

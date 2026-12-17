@@ -31,6 +31,9 @@ public:
     // The recordings of the user. Delete is not available.
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
+    // The timers of the server, with the channel numbers of the guide.
+    std::vector<RecordingJob> scheduled_recordings() const override;
+
 private:
     // The backend keeps the channels for some minutes, because the guide asks for them each time
     // it gets more hours.

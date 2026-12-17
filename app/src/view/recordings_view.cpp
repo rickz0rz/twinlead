@@ -170,7 +170,8 @@ void RecordingsView::load()
         showMessage(twinlead::backend() ? "main/recordings/not_supported"_i18n : "main/guide/no_server"_i18n);
         return;
     }
-    // Only a Channels DVR server has the recording jobs and the channel list.
+    // Only a Channels DVR server has the channel list.
+    auto backend = twinlead::backend();
     auto client = twinlead::client();
     if (list->getShows().empty()) {
         showMessage("main/recordings/loading"_i18n);
@@ -178,7 +179,7 @@ void RecordingsView::load()
 
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
-    brls::async([ASYNC_TOKEN, recordings, client, needNames]() {
+    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
         std::string error;
@@ -189,12 +190,12 @@ void RecordingsView::load()
             error = e.what();
         }
         // The recordings work without the jobs and the channel names.
-        if (error.empty() && client) {
+        if (error.empty() && backend) {
             try {
-                auto upcoming = makeUpcoming(client->recording_jobs());
+                auto upcoming = makeUpcoming(backend->scheduled_recordings());
                 shows.insert(shows.begin(), std::make_move_iterator(upcoming.begin()),
                              std::make_move_iterator(upcoming.end()));
-                if (needNames) {
+                if (needNames && client) {
                     for (const auto& channel : client->channels()) {
                         names.emplace(channel.number, channel);
                     }
@@ -245,7 +246,9 @@ void RecordingsView::updateHeader()
             image->setUrl("");
             title->setText(entry.show.name);
             subtitle->setText(brls::getStr("main/recordings/upcoming_count", entry.show.number_unwatched));
-            style::setOptionalText(summary, "main/recordings/upcoming_hint"_i18n);
+            // Only a Channels DVR server can change a job in the app now.
+            style::setOptionalText(summary, twinlead::client() ? "main/recordings/upcoming_hint"_i18n
+                                                               : "main/recordings/upcoming_view_hint"_i18n);
             return;
         }
         const twinlead::Airing& airing = *job->airing;
@@ -255,6 +258,7 @@ void RecordingsView::updateHeader()
         std::string numbers = style::seasonEpisode(airing);
         if (!numbers.empty()) line += (line.empty() ? "" : "   ") + numbers;
         std::string when = style::clockTime(airing.time) + " \u2013 " + style::clockTime(airing.ends_at()) + "   " + airing.channel;
+        if (!job->channel_name.empty()) when += " " + job->channel_name;
         subtitle->setText(line.empty() ? when : line + "      " + when);
         style::addChip(chips, job->skipped ? "main/program/chip_skipped"_i18n : "main/program/chip_record"_i18n,
                        style::recording(), style::textOnAccent());
@@ -337,20 +341,27 @@ void RecordingsView::showJob(const twinlead::RecordingJob& job)
     }
     twinlead::GuideChannelInfo channel;
     channel.number = job.airing->channel;
+    // Plex and Jellyfin give the channel with the job. The player opens it with the backend.
+    channel.id = job.channel_id;
+    channel.name = job.channel_name;
     auto known = channelsByNumber.find(channel.number);
     if (known != channelsByNumber.end()) {
         channel.name = known->second.name;
         channel.image = known->second.logo_url;
     }
-    auto onWatch = [number = channel.number, logo = channel.image]() {
+    auto onWatch = [channel]() {
         auto client = twinlead::client();
-        if (!client) return;
+        if (!client && channel.id.empty()) return;
         PlayQueue queue;
         PlayItem item;
-        item.title = number;
-        item.channelLabel = number;
-        item.logo = logo;
-        item.url = client->channel_stream_url(number, client->stream_format());
+        item.title = channel.name.empty() ? channel.number : channel.number + "  " + channel.name;
+        item.channelLabel = item.title;
+        item.logo = channel.image;
+        if (client) {
+            item.url = client->channel_stream_url(channel.number, client->stream_format());
+        } else {
+            item.channel = channel;
+        }
         item.live = true;
         queue.items.push_back(std::move(item));
         brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);

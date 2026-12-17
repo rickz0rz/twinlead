@@ -467,16 +467,16 @@ void GuideView::loadMore(int64_t from)
 
 void GuideView::loadJobs()
 {
-    auto client = twinlead::client();
-    if (!client) {
+    auto backend = twinlead::backend();
+    if (!backend) {
         return;
     }
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client]() {
+    brls::async([ASYNC_TOKEN, backend]() {
         std::vector<twinlead::RecordingJob> result;
         std::string error;
         try {
-            result = client->recording_jobs();
+            result = backend->scheduled_recordings();
         } catch (const std::exception& e) {
             error = e.what();
         }

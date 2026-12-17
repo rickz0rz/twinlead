@@ -169,6 +169,10 @@ struct RecordingJob {
     bool failed = false;
     std::string error;
     std::optional<Airing> airing;
+    // For Plex and Jellyfin: the GuideChannelInfo::id and the name of the channel. Empty for
+    // Channels DVR, which finds the channel from its number.
+    std::string channel_id;
+    std::string channel_name;
 
     // True when this job records the airing: the same start time, on one of the job channels.
     // The web UI of the server uses the same test.
