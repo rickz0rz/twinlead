@@ -662,13 +662,15 @@ TEST_CASE("the Channels DVR backend gives the recordings of the DVR")
 // A scheduled episode of a series on channel C, a movie with an error, a complete recording, an
 // operation without metadata and a news episode that records now. The app shows three of them.
 const char* kScheduled = R"json({"MediaContainer": {"size": 5, "MediaGrabOperation": [
-  {"mediaSubscriptionID": 21, "mediaIndex": 0, "key": "/media/grabbers/operations/op-1", "status": "scheduled",
+  {"mediaSubscriptionID": 20, "mediaIndex": 0, "key": "/media/grabbers/operations/op-1", "status": "scheduled",
    "Metadata": {"type": "episode", "title": "The Pilot", "grandparentTitle": "Example Show",
      "guid": "plex://episode/e1", "grandparentGuid": "plex://show/s1", "grandparentSubscriptionID": "20",
      "parentIndex": 2, "index": 5, "summary": "A summary.",
      "Genre": [{"tag": "Comedy"}, {"tag": "Comedy"}],
      "Image": [{"type": "background", "url": "https://images.example/art.jpg"}],
      "Media": [{"channelIdentifier": "lineup1-chanC", "channelVcn": "009", "channelCallSign": "WCCC",
+                "beginsAt": 1767232800, "endsAt": 1767234600},
+               {"channelIdentifier": "lineup1-chanD", "channelVcn": "9.1", "channelCallSign": "WCCCDT",
                 "beginsAt": 1767232800, "endsAt": 1767234600}]}},
   {"mediaSubscriptionID": 22, "mediaIndex": 0, "key": "/media/grabbers/operations/op-2", "status": "error",
    "Metadata": {"type": "movie", "title": "Example Movie", "guid": "plex://movie/m1", "thumb": "/library/m1/thumb",
@@ -708,17 +710,21 @@ TEST_CASE("the Plex backend lists the scheduled recordings with the channel numb
     CHECK(episode.airing->image == "https://images.example/art.jpg");
     CHECK(episode.airing->genres == std::vector<std::string>{"Comedy"});
     // The guide airings keep the number of the server. The app shows the number without zeros.
-    CHECK(episode.channels == std::vector<std::string>{"009"});
+    CHECK(episode.channels == std::vector<std::string>{"009", "9.1"});
     CHECK(episode.airing->channel == "9");
 
     Airing guide_airing;
     guide_airing.channel = "009";
     guide_airing.time = 1767232800;
     CHECK(episode.records(guide_airing));
+    // The other channel of the station also shows the recording.
+    guide_airing.channel = "9.1";
+    CHECK(episode.records(guide_airing));
 
     const auto& movie = jobs[1];
     CHECK(movie.failed);
     CHECK(movie.rule_id.empty());
+    CHECK(movie.subscription_id == "22");
     REQUIRE(movie.airing);
     CHECK(movie.airing->image.find("http://192.0.2.10:32400/photo/:/transcode?") == 0);
 
@@ -747,4 +753,63 @@ TEST_CASE("the Plex backend tunes the channel of a scheduled recording without t
 
     channel.id = "lineup1-unknown";
     CHECK_THROWS_AS(backend.open_channel(channel), plex::TuneError);
+}
+
+// The template of an episode: one subscription for the episode and one for the show.
+const char* kTemplate = R"json({"MediaContainer": {"size": 1, "SubscriptionTemplate": [{"MediaSubscription": [
+  {"type": 4, "title": "This Episode", "targetLibrarySectionID": 5, "targetSectionLocationID": 4,
+   "parameters": "hints%5Bguid%5D=plex%3A%2F%2Fepisode%2Fe1&params%5BairingTimes%5D=1767232800",
+   "Setting": [{"id": "oneShot", "value": "true"}, {"id": "startOffsetMinutes", "value": "0"}]},
+  {"type": 2, "title": "All Episodes", "targetLibrarySectionID": 5, "targetSectionLocationID": 4,
+   "parameters": "hints%5Bguid%5D=plex%3A%2F%2Fshow%2Fs1",
+   "Setting": [{"id": "oneShot", "value": "false"}]}]}]}})json";
+
+const char* kOneShotScheduled = R"json({"MediaContainer": {"size": 1, "MediaGrabOperation": [
+  {"mediaSubscriptionID": 30, "mediaIndex": 0, "key": "/media/grabbers/operations/op-9", "status": "scheduled",
+   "Metadata": {"type": "episode", "title": "The Pilot", "grandparentTitle": "Example Show",
+     "guid": "plex://episode/e1", "grandparentSubscriptionID": "20",
+     "Media": [{"channelIdentifier": "lineup1-chanC", "channelVcn": "9.1", "beginsAt": 1767232800, "endsAt": 1767234600}]}}]}})json";
+
+TEST_CASE("the Plex backend records one airing with the template and cancels its subscription")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /media/subscriptions/template"] = {200, kTemplate};
+    transport->routes["POST /media/subscriptions"] = {200, R"json({"MediaContainer": {"size": 1,
+        "MediaSubscription": [{"key": "30", "type": 4, "title": "This Episode"}]}})json"};
+    transport->routes["GET /media/subscriptions/scheduled"] = {200, kOneShotScheduled};
+    transport->routes["DELETE /media/subscriptions/30"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    CHECK(backend.can_record());
+
+    Airing airing;
+    airing.program_id = "plex://episode/e1";
+    airing.channel = "9.1";
+    airing.time = 1767232800;
+    auto job = backend.record_airing(airing, GuideChannelInfo());
+    CHECK(transport->sent.at(0).url.find("/media/subscriptions/template?guid=plex%3A%2F%2Fepisode%2Fe1") !=
+          std::string::npos);
+    const auto& create = transport->sent.at(1);
+    CHECK(create.method == "POST");
+    // The settings, the library and the parameters of the episode (not of the show), as in Plex
+    // Web. The server refuses targetSectionLocationID.
+    CHECK(create.url.find("/media/subscriptions?prefs%5BoneShot%5D=true&prefs%5BstartOffsetMinutes%5D=0&"
+                          "targetLibrarySectionID=5&includeGrabs=1&hints%5Bguid%5D=plex%3A%2F%2Fepisode%2Fe1&"
+                          "params%5BairingTimes%5D=1767232800&type=4") != std::string::npos);
+    CHECK(create.url.find("targetSectionLocationID") == std::string::npos);
+    CHECK(create.url.find("secret-token") == std::string::npos);
+
+    // The show also has a series subscription, but this job has its own.
+    CHECK(job.subscription_id == "30");
+    CHECK(job.rule_id.empty());
+
+    backend.cancel_recording(job);
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/media/subscriptions/30") != std::string::npos);
+
+    // A job of a series cannot be cancelled here.
+    RecordingJob series;
+    series.rule_id = "20";
+    series.subscription_id = "20";
+    CHECK_THROWS_AS(backend.cancel_recording(series), std::logic_error);
 }

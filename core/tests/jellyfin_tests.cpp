@@ -528,3 +528,37 @@ TEST_CASE("the Jellyfin backend lists the timers with the channel numbers of the
 
     CHECK(jobs[2].skipped);
 }
+
+TEST_CASE("the Jellyfin backend records a program with the default timer and cancels the timer")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Channels"] = {200, kChannels};
+    transport->routes["GET /LiveTv/Timers/Defaults"] = {200, R"json({"ProgramId": "prog-3", "ChannelId": "chan-b",
+        "PrePaddingSeconds": 0, "PostPaddingSeconds": 0, "RecordNewOnly": false})json"};
+    transport->routes["POST /LiveTv/Timers"] = {204, ""};
+    transport->routes["GET /LiveTv/Timers"] = {200, kTimers};
+    transport->routes["DELETE /LiveTv/Timers/timer-2"] = {204, ""};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    CHECK(backend.can_record());
+
+    Airing airing;
+    airing.program_id = "prog-3";
+    auto job = backend.record_airing(airing, GuideChannelInfo());
+    CHECK(transport->sent.at(0).url.find("/LiveTv/Timers/Defaults?programId=prog-3") != std::string::npos);
+    const auto* create = transport->find("POST", "/LiveTv/Timers");
+    REQUIRE(create);
+    // The client sends the defaults back as they are.
+    CHECK(create->body.find("\"ProgramId\":\"prog-3\"") != std::string::npos);
+    CHECK(create->body.find("\"RecordNewOnly\":false") != std::string::npos);
+    CHECK(job.id == "timer-2");
+
+    backend.cancel_recording(job);
+    CHECK(transport->sent.back().method == "DELETE");
+    CHECK(transport->sent.back().url.find("/LiveTv/Timers/timer-2") != std::string::npos);
+
+    // A program that the server does not schedule gives an error.
+    airing.program_id = "prog-unknown";
+    CHECK_THROWS_AS(backend.record_airing(airing, GuideChannelInfo()), std::runtime_error);
+}

@@ -209,6 +209,14 @@ public:
     // recordings that are complete.
     std::vector<RecordingJob> scheduled_recordings() const;
 
+    // Records one airing, as "This Episode" in Plex Web. The client reads the subscription
+    // template of the airing (Airing::program_id is its guid) and sends the one-time
+    // subscription of the template with its default settings. Returns the subscription key.
+    std::string record_airing(const Airing& airing) const;
+
+    // Deletes a subscription, with its scheduled recordings.
+    void delete_subscription(const std::string& subscription_key) const;
+
     std::vector<LibrarySection> library_sections() const;
 
     // Adds the DVR recordings of a "show" or "movie" section to the list. A recording is an item

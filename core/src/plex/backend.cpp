@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <map>
+#include <stdexcept>
 
 namespace twinlead::plex {
 namespace {
@@ -178,6 +179,31 @@ std::vector<RecordingJob> Backend::scheduled_recordings() const
         }
     }
     return jobs;
+}
+
+RecordingJob Backend::record_airing(const Airing& airing, const GuideChannelInfo& channel) const
+{
+    (void)channel;
+    auto key = client_->record_airing(airing);
+    // The server can record the airing on another channel of the same station. Find the job by
+    // its subscription, or else by the program and the start time.
+    for (auto& job : scheduled_recordings()) {
+        bool same = !key.empty() ? job.subscription_id == key
+                                 : job.airing && job.airing->program_id == airing.program_id &&
+                                       job.airing->time == airing.time;
+        if (same) {
+            return std::move(job);
+        }
+    }
+    throw std::runtime_error("The server did not schedule the recording.");
+}
+
+void Backend::cancel_recording(const RecordingJob& job) const
+{
+    if (!job.rule_id.empty() || job.subscription_id.empty()) {
+        throw std::logic_error("the job is not a recording of one airing");
+    }
+    client_->delete_subscription(job.subscription_id);
 }
 
 }  // namespace twinlead::plex

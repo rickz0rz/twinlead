@@ -102,6 +102,18 @@ public:
     // has its airing. The default is an empty list.
     virtual std::vector<RecordingJob> scheduled_recordings() const { return {}; }
 
+    // True when record_airing() and cancel_recording() are available.
+    virtual bool can_record() const { return false; }
+
+    // Schedules a recording of one airing on the channel, and returns its job. Throws
+    // std::logic_error when can_record() is false.
+    virtual RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const;
+
+    // Cancels a scheduled recording, or stops a recording that has started. The job must not be
+    // part of a series (RecordingJob::rule_id is empty). Throws std::logic_error when
+    // can_record() is false.
+    virtual void cancel_recording(const RecordingJob& job) const;
+
     // The Channels DVR client, for the features that only Channels DVR has in the app now.
     // Null for the other server types.
     virtual std::shared_ptr<channelsdvr::Client> channels_dvr() const { return nullptr; }

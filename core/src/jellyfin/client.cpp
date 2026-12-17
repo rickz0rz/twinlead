@@ -441,6 +441,22 @@ std::vector<RecordingJob> Client::timers(const std::map<std::string, std::string
     return jobs;
 }
 
+void Client::record_program(const std::string& program_id) const
+{
+    if (program_id.empty()) {
+        throw std::invalid_argument("The airing has no program identifier");
+    }
+    // The web client does the same: it gets the defaults of the program and sends them back.
+    const std::string defaults_path = "/LiveTv/Timers/Defaults";
+    auto timer = parse_body(request("GET", defaults_path + "?programId=" + encode(program_id)), defaults_path);
+    request("POST", "/LiveTv/Timers", timer.dump());
+}
+
+void Client::cancel_timer(const std::string& timer_id) const
+{
+    request("DELETE", "/LiveTv/Timers/" + encode(timer_id));
+}
+
 LiveSession Client::open(const std::string& channel_id) const
 {
     json payload = {

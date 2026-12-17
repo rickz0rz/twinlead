@@ -46,6 +46,7 @@
             id="program/summary"
             width="auto"
             height="auto"
+            shrink="0"
             marginTop="20"
             fontSize="20"
             text="" />
@@ -54,6 +55,7 @@
             id="program/details"
             width="auto"
             height="auto"
+            shrink="0"
             marginTop="16"
             fontSize="17"
             textColor="@theme/twinlead/secondary_text"
@@ -63,6 +65,7 @@
             id="program/record_state"
             width="auto"
             height="auto"
+            shrink="0"
             marginTop="16"
             fontSize="20"
             textColor="@theme/twinlead/recording"

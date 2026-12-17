@@ -173,6 +173,8 @@ struct RecordingJob {
     // Channels DVR, which finds the channel from its number.
     std::string channel_id;
     std::string channel_name;
+    // For Plex: the subscription of the job. Empty for the other server types.
+    std::string subscription_id;
 
     // True when this job records the airing: the same start time, on one of the job channels.
     // The web UI of the server uses the same test.

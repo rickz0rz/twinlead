@@ -34,6 +34,12 @@ public:
     // The timers of the server, with the channel numbers of the guide.
     std::vector<RecordingJob> scheduled_recordings() const override;
 
+    bool can_record() const override { return true; }
+    // Returns the new timer, from the scheduled recordings.
+    RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const override;
+    // Cancels the timer of the job.
+    void cancel_recording(const RecordingJob& job) const override;
+
 private:
     // The backend keeps the channels for some minutes, because the guide asks for them each time
     // it gets more hours.

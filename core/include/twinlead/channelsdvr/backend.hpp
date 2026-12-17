@@ -20,6 +20,13 @@ public:
     std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const override;
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
     std::vector<RecordingJob> scheduled_recordings() const override { return client_->recording_jobs(); }
+    bool can_record() const override { return true; }
+    RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const override
+    {
+        (void)channel;
+        return client_->schedule_recording(airing);
+    }
+    void cancel_recording(const RecordingJob& job) const override { client_->cancel_recording(job.id); }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
 private:

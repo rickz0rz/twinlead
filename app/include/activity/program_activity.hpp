@@ -33,6 +33,7 @@ private:
     // schedules or cancels the jobs of the pass.
     void changePass(std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText);
 
+    twinlead::GuideChannelInfo channel;
     twinlead::Airing airing;
     std::optional<twinlead::RecordingJob> job;
     bool busy = false;

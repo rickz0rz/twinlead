@@ -661,14 +661,69 @@ std::vector<RecordingJob> Client::scheduled_recordings() const
         job.name = job.airing->title;
         job.time = job.airing->time;
         job.duration = job.airing->duration;
+        // The operation lists each channel of the station that can record the airing. The guide
+        // can show the airing on any of them.
         job.channels.push_back(job.airing->channel);
+        for (const auto& other : media_list) {
+            auto number = text(other, "channelVcn");
+            if (!number.empty() && std::find(job.channels.begin(), job.channels.end(), number) == job.channels.end()) {
+                job.channels.push_back(number);
+            }
+        }
         job.channel_id = text(media, "channelIdentifier");
         job.channel_name = text(media, "channelCallSign");
-        job.rule_id = text(*metadata, "grandparentSubscriptionID");
+        // A job of a series has the subscription of the show. A job of one airing has a
+        // subscription of its own.
+        job.subscription_id = text(operation, "mediaSubscriptionID");
+        if (job.subscription_id == text(*metadata, "grandparentSubscriptionID")) {
+            job.rule_id = job.subscription_id;
+        }
         job.failed = status == "error";
         jobs.push_back(std::move(job));
     }
     return jobs;
+}
+
+std::string Client::record_airing(const Airing& airing) const
+{
+    if (airing.program_id.empty()) {
+        throw std::invalid_argument("The airing has no guid");
+    }
+    const std::string path = "/media/subscriptions/template";
+    auto document = parse_body(request("GET", path + "?guid=" + encode(airing.program_id)), path);
+
+    // The template has one subscription for the airing (type 1 for a movie, 4 for an episode)
+    // and one for the show (type 2). Use the subscription of the airing.
+    for (const auto& item : list(container(document), "SubscriptionTemplate")) {
+        for (const auto& subscription : list(item, "MediaSubscription")) {
+            auto type = number(subscription, "type");
+            if (type != 1 && type != 4) {
+                continue;
+            }
+            // The same order as in Plex Web: the settings, the library, then "parameters" (a
+            // query string that the server made, sent as it is) and the type. Plex Web does not
+            // send targetSectionLocationID, and the server refuses it with status 400.
+            std::string query;
+            for (const auto& setting : list(subscription, "Setting")) {
+                auto id = text(setting, "id");
+                if (!id.empty()) {
+                    query += "prefs%5B" + encode(id) + "%5D=" + encode(text(setting, "value")) + "&";
+                }
+            }
+            query += "targetLibrarySectionID=" + encode(text(subscription, "targetLibrarySectionID"));
+            query += "&includeGrabs=1&" + text(subscription, "parameters") + "&type=" + std::to_string(type);
+            const std::string create = "/media/subscriptions";
+            auto created = parse_body(request("POST", create + "?" + query), create);
+            const auto& added = list(container(created), "MediaSubscription");
+            return added.empty() ? std::string() : text(added[0], "key");
+        }
+    }
+    throw std::runtime_error("The server cannot record this airing.");
+}
+
+void Client::delete_subscription(const std::string& subscription_key) const
+{
+    request("DELETE", "/media/subscriptions/" + escape_segment(subscription_key));
 }
 
 std::vector<LibrarySection> Client::library_sections() const

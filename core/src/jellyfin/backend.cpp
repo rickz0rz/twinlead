@@ -1,6 +1,7 @@
 #include "twinlead/jellyfin/backend.hpp"
 
 #include <map>
+#include <stdexcept>
 
 namespace twinlead::jellyfin {
 namespace {
@@ -118,6 +119,26 @@ std::vector<RecordingJob> Backend::scheduled_recordings() const
         numbers[channel.id] = channel.number;
     }
     return client_->timers(numbers);
+}
+
+RecordingJob Backend::record_airing(const Airing& airing, const GuideChannelInfo& channel) const
+{
+    (void)channel;
+    client_->record_program(airing.program_id);
+    for (auto& job : scheduled_recordings()) {
+        if (job.airing && job.airing->program_id == airing.program_id) {
+            return std::move(job);
+        }
+    }
+    throw std::runtime_error("The server did not schedule the recording.");
+}
+
+void Backend::cancel_recording(const RecordingJob& job) const
+{
+    if (!job.rule_id.empty()) {
+        throw std::logic_error("the job is not a recording of one airing");
+    }
+    client_->cancel_timer(job.id);
 }
 
 std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const

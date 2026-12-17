@@ -44,6 +44,12 @@ public:
     // guide shows.
     std::vector<RecordingJob> scheduled_recordings() const override;
 
+    bool can_record() const override { return true; }
+    // Returns the job of the new subscription, from the scheduled recordings.
+    RecordingJob record_airing(const Airing& airing, const GuideChannelInfo& channel) const override;
+    // Deletes the subscription of the job.
+    void cancel_recording(const RecordingJob& job) const override;
+
 private:
     struct Lineup {
         Dvr dvr;

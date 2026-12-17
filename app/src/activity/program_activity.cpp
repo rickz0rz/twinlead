@@ -24,7 +24,8 @@ std::string join(const std::vector<std::string>& items, const std::string& separ
 ProgramView::ProgramView(const twinlead::GuideChannelInfo& channel, const twinlead::Airing& airingValue,
                          std::optional<twinlead::RecordingJob> jobValue, std::function<void()> onWatchCallback,
                          std::function<void()> onJobsChangedCallback)
-    : airing(airingValue)
+    : channel(channel)
+    , airing(airingValue)
     , job(std::move(jobValue))
     , onWatch(std::move(onWatchCallback))
     , onJobsChanged(std::move(onJobsChangedCallback))
@@ -134,9 +135,10 @@ void ProgramView::updateRecordState()
         label = started ? "main/program/stop"_i18n : "main/program/cancel"_i18n;
     }
     record->setText(label);
-    // A program that has ended cannot be recorded or changed.
-    // Only a Channels DVR server can record in the app now.
-    bool canRecord = twinlead::client() != nullptr;
+    // A program that has ended cannot be recorded or changed. On Plex and Jellyfin, the app
+    // cannot change a job of a series yet.
+    auto backend = twinlead::backend();
+    bool canRecord = backend && backend->can_record() && (channels || !job || job->rule_id.empty());
     record->setVisibility(ended || !canRecord ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 
     if (pass) {
@@ -148,9 +150,9 @@ void ProgramView::updateRecordState()
     passButton->setText(!passLoaded || busy ? "main/program/wait"_i18n
                         : pass          ? "main/program/remove_pass"_i18n
                                         : "main/program/add_pass"_i18n);
-    // A pass needs the series of the program.
-    passButton->setVisibility(airing.series_id.empty() || !canRecord ? brls::Visibility::GONE
-                                                                      : brls::Visibility::VISIBLE);
+    // A pass needs the series of the program. Only Channels DVR has passes in the app now.
+    passButton->setVisibility(airing.series_id.empty() || !channels ? brls::Visibility::GONE
+                                                                     : brls::Visibility::VISIBLE);
 }
 
 void ProgramView::loadPass()
@@ -265,27 +267,35 @@ void ProgramView::changePass(std::function<std::optional<twinlead::RecordingRule
 
 void ProgramView::onRecordPressed()
 {
+    auto backend = twinlead::backend();
     auto client = twinlead::client();
-    if (busy || !client) {
+    if (busy || !backend || !backend->can_record()) {
         return;
     }
     if (!job) {
         twinlead::Airing value = airing;
-        changeJob([client, value]() { return std::optional<twinlead::RecordingJob>(client->schedule_recording(value)); },
-                  "main/program/scheduled"_i18n);
+        twinlead::GuideChannelInfo where = channel;
+        changeJob([backend, value, where]() {
+            return std::optional<twinlead::RecordingJob>(backend->record_airing(value, where));
+        }, "main/program/scheduled"_i18n);
         return;
     }
     std::string id = job->id;
     if (!job->rule_id.empty()) {
+        // Only Channels DVR can skip an airing of a series in the app now.
+        if (!client) {
+            return;
+        }
         bool skip = !job->skipped;
         changeJob([client, id, skip]() { return std::optional<twinlead::RecordingJob>(client->set_job_skipped(id, skip)); },
                   skip ? "main/program/skipped"_i18n : "main/program/scheduled"_i18n);
         return;
     }
-    auto cancel = [this, client, id]() {
+    twinlead::RecordingJob current = *job;
+    auto cancel = [this, backend, current]() {
         changeJob(
-            [client, id]() {
-                client->cancel_recording(id);
+            [backend, current]() {
+                backend->cancel_recording(current);
                 return std::optional<twinlead::RecordingJob>();
             },
             "main/program/cancelled"_i18n);

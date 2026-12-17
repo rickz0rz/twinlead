@@ -113,6 +113,11 @@ public:
     // timers that are complete.
     std::vector<RecordingJob> timers(const std::map<std::string, std::string>& numbers) const;
 
+    // Records one program (Airing::program_id), with the default settings of the server.
+    void record_program(const std::string& program_id) const;
+    // Cancels a timer. For a timer that records now, the server stops the recording.
+    void cancel_timer(const std::string& timer_id) const;
+
     // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
     LiveSession open(const std::string& channel_id) const;
     // The MPEG-TS stream of the session, with the token in a header line. This method sends no
