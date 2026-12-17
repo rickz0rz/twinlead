@@ -338,7 +338,10 @@ void ImageCache::worker()
                     ImagePixels downloaded = decode(response.body, width, height, address, shrunk);
                     if (!downloaded.rgba.empty()) {
                         // Keep the small image. A Gracenote image already has the size of the view.
-                        disk.write(url, shrunk ? encodePng(downloaded) : response.body);
+                        // A file that is larger than its pixels has extra data, for example metadata
+                        // of an image editor. The PNG of the pixels is smaller.
+                        bool extraData = response.body.size() > downloaded.rgba.size();
+                        disk.write(url, shrunk || extraData ? encodePng(downloaded) : response.body);
                         *image = std::move(downloaded);
                     }
                 } else {
