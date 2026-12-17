@@ -14,6 +14,7 @@
 #include "ui/style.hpp"
 #include "view/on_now_view.hpp"
 #include "view/recordings_view.hpp"
+#include "view/settings_view.hpp"
 
 using namespace brls::literals;
 
@@ -100,6 +101,13 @@ GuideView::GuideView()
     }, true);
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
         style::pushScreen(new RecordingsActivity());
+        return true;
+    });
+    // + goes to the settings tab, the last tab. The library opens below the settings, so that L and
+    // B on the settings go to the same screens as after R two times.
+    this->registerAction("main/settings/title"_i18n, brls::BUTTON_START, [](brls::View*) {
+        brls::Application::pushActivity(new RecordingsActivity(), brls::TransitionAnimation::NONE);
+        style::pushScreen(new SettingsActivity());
         return true;
     });
     // B on the guide exits the app. The app asks first. This replaces the dialog of Borealis, which

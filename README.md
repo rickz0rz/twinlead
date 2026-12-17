@@ -92,6 +92,7 @@ In the guide:
 | Y | Open the Filter menu. |
 | L | Open On Now. |
 | −, R | Open the library. Press R again to open the settings. |
+| + | Open the settings. |
 | B | Exit the app. The app asks first. |
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
@@ -168,7 +169,7 @@ The settings are on the left. The About text is on the right: the version, the n
 | Channel Numbers | Only with a Plex server: show the channel numbers as "2" or "002". |
 | Clear Image Cache | Delete the saved images. |
 
-L goes back to the library. B goes back to the guide.
+L goes back to the library. B and + go back to the guide.
 
 In the player:
 

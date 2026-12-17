@@ -235,9 +235,13 @@ SettingsView::SettingsView()
     aboutServer = addLabel(about, "", 20, style::text(), 4);
     addLabel(about, "main/about/libraries"_i18n, 16, style::secondaryText(), 24);
 
-    // L goes to the library tab, the tab on the left of this one. B goes to the guide.
+    // L goes to the library tab, the tab on the left of this one. B and + go to the guide.
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
         style::popScreen();
+        return true;
+    });
+    this->registerAction("main/guide/title"_i18n, brls::BUTTON_START, [](brls::View*) {
+        style::popScreens(2);
         return true;
     });
 
