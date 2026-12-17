@@ -224,6 +224,29 @@ void SettingsView::updateRows()
                        : config.server_name.empty() ? config.server_url
                                                     : config.server_name + "   " + config.server_url;
     aboutServer->setText(text);
+    // For a Channels DVR server, show the version of the server after its name, as the Xbox and Windows app does.
+    auto client = twinlead::client();
+    if (client && !config.server_name.empty()) {
+        std::string url = config.server_url;
+        ASYNC_RETAIN
+        brls::async([ASYNC_TOKEN, client, url]() {
+            std::string version;
+            try {
+                version = client->server_status().version;
+            } catch (const std::exception& e) {
+                brls::Logger::error("Cannot get the server version: {}", e.what());
+            }
+            brls::sync([ASYNC_TOKEN, url, version]() {
+                ASYNC_RELEASE
+                const auto& config = twinlead::config();
+                // Ignore the result if the server changed while the request ran.
+                if (version.empty() || config.server_url != url) {
+                    return;
+                }
+                this->aboutServer->setText(config.server_name + " \u00b7 " + version + "   " + config.server_url);
+            });
+        });
+    }
     // The heading is the type of the server, with the names of the server screen.
     std::string type = "main/about/server"_i18n;
     if (!config.server_url.empty()) {
