@@ -270,7 +270,7 @@ void SettingsView::updateRows()
     bool channels = twinlead::client() != nullptr;
     bool plex = !config.server_url.empty() && config.server_type == "plex";
     channelNumbers->setVisibility(plex ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    streamFormat->setVisibility(channels ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    streamFormat->setVisibility(config.server_url.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     skipCommercials->setVisibility(channels ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     channelNumbers->setDetailText(config.plex_channel_zeros ? "002" : "2");
     if (logos) {

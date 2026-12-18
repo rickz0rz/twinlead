@@ -121,6 +121,58 @@ json device_profile()
     };
 }
 
+// The profile for "Transcoded": no direct play, and one HLS target with H.264 and AAC.
+json transcode_profile()
+{
+    return {
+        {"Name", "twinlead"},
+        {"MaxStreamingBitrate", 8000000},
+        {"DirectPlayProfiles", json::array()},
+        {"TranscodingProfiles",
+         json::array({{{"Container", "ts"},
+                       {"Type", "Video"},
+                       {"VideoCodec", "h264"},
+                       {"AudioCodec", "aac"},
+                       {"Protocol", "hls"},
+                       {"Context", "Streaming"},
+                       {"MaxAudioChannels", "2"},
+                       {"BreakOnNonKeyFrames", true}}})},
+        {"SubtitleProfiles", json::array({{{"Format", "eia_608"}, {"Method", "Embed"}}})},
+    };
+}
+
+// Removes the token from a transcoding URL of the server. The player sends the token in the
+// Authorization header, and the log can show the URL.
+std::string without_token(const std::string& url)
+{
+    auto question = url.find('?');
+    if (question == std::string::npos) {
+        return url;
+    }
+    std::string result = url.substr(0, question);
+    std::string query = url.substr(question + 1);
+    char separator = '?';
+    size_t start = 0;
+    while (start <= query.size()) {
+        auto end = query.find('&', start);
+        if (end == std::string::npos) {
+            end = query.size();
+        }
+        std::string part = query.substr(start, end - start);
+        std::string name = part.substr(0, part.find('='));
+        std::string lower;
+        for (unsigned char c : name) {
+            lower += (char)std::tolower(c);
+        }
+        if (!part.empty() && lower != "api_key" && lower != "apikey") {
+            result += separator + part;
+            separator = '&';
+        }
+        start = end + 1;
+    }
+    return result;
+}
+
 Session read_session(const json& body)
 {
     Session session;
@@ -500,22 +552,39 @@ void Client::delete_item(const std::string& item_id) const
 
 LiveSession Client::open(const std::string& channel_id) const
 {
+    return playback_info(channel_id, "", true);
+}
+
+LiveSession Client::open_recording(const Episode& episode) const
+{
+    return playback_info(episode.id, episode.media_key, false);
+}
+
+LiveSession Client::playback_info(const std::string& item_id, const std::string& media_source_id, bool live) const
+{
+    bool transcode = *transcode_;
     json payload = {
         {"UserId", user_id_},
-        {"AutoOpenLiveStream", true},
-        {"EnableDirectPlay", true},
-        {"EnableDirectStream", true},
-        {"EnableTranscoding", false},
-        {"DeviceProfile", device_profile()},
+        {"AutoOpenLiveStream", live},
+        {"EnableDirectPlay", !transcode},
+        {"EnableDirectStream", !transcode},
+        {"EnableTranscoding", transcode},
+        {"DeviceProfile", transcode ? transcode_profile() : device_profile()},
     };
-    std::string path = "/Items/" + escape_segment(channel_id) + "/PlaybackInfo";
+    if (!media_source_id.empty()) {
+        payload["MediaSourceId"] = media_source_id;
+    }
+    if (transcode) {
+        payload["MaxStreamingBitrate"] = 8000000;
+    }
+    std::string path = "/Items/" + escape_segment(item_id) + "/PlaybackInfo";
     std::string response;
     try {
         response = request("POST", path, payload.dump());
     } catch (const ApiError& e) {
         // When it cannot open a tuner, the server sends status 500 with no reason. Its log has
         // "Error opening tuner". The Xbox and Windows app shows the same text.
-        if (e.status() == 500) {
+        if (live && e.status() == 500) {
             throw TuneError("The server could not open a tuner for the channel. All of its tuners may be in use.");
         }
         throw;
@@ -524,11 +593,12 @@ LiveSession Client::open(const std::string& channel_id) const
     auto error = text(body, "ErrorCode");
     const auto& sources = list(body, "MediaSources");
     if (!error.empty() || sources.empty()) {
-        throw TuneError("The server cannot open the channel" + (error.empty() ? std::string() : ": " + error));
+        throw TuneError("The server cannot open the " + std::string(live ? "channel" : "recording") +
+                        (error.empty() ? std::string() : ": " + error));
     }
     const auto& source = sources.front();
     LiveSession session;
-    session.item_id = channel_id;
+    session.item_id = item_id;
     session.media_source_id = text(source, "Id");
     session.live_stream_id = text(source, "LiveStreamId");
     session.play_session_id = text(body, "PlaySessionId");
@@ -541,7 +611,13 @@ LiveSession Client::open(const std::string& channel_id) const
         }
     }
     if (session.media_source_id.empty()) {
-        throw TuneError("The server sent no media source for the channel");
+        throw TuneError("The server sent no media source");
+    }
+    if (transcode) {
+        session.transcoding_url = without_token(text(source, "TranscodingUrl"));
+        if (session.transcoding_url.empty()) {
+            throw TuneError("The server cannot convert the stream");
+        }
     }
     return session;
 }
@@ -549,6 +625,11 @@ LiveSession Client::open(const std::string& channel_id) const
 StreamRequest Client::live_stream(const LiveSession& session) const
 {
     StreamRequest stream;
+    if (!session.transcoding_url.empty()) {
+        stream.url = base_url_ + session.transcoding_url;
+        stream.headers.push_back(authorization());
+        return stream;
+    }
     stream.url = base_url_ + "/Videos/" + escape_segment(session.item_id) +
                  "/stream?static=true&container=ts&mediaSourceId=" + encode(session.media_source_id);
     if (!session.live_stream_id.empty()) {
@@ -567,7 +648,7 @@ void Client::report(const LiveSession& session, PlayState state, int64_t positio
         {"ItemId", session.item_id},
         {"MediaSourceId", session.media_source_id},
         {"PlaySessionId", session.play_session_id},
-        {"PlayMethod", "DirectStream"},
+        {"PlayMethod", session.transcoding_url.empty() ? "DirectStream" : "Transcode"},
         {"CanSeek", false},
         {"IsPaused", state == PlayState::Paused},
         {"PositionTicks", position_ms * kTicksPerMillisecond},
@@ -599,6 +680,16 @@ void Client::close(const LiveSession& session) const
         request("POST", "/Sessions/Playing/Stopped", payload.dump());
     } catch (...) {
         first = std::current_exception();
+    }
+    if (!session.transcoding_url.empty()) {
+        try {
+            request("DELETE", "/Videos/ActiveEncodings?deviceId=" + encode(client_.device_id) +
+                                  "&playSessionId=" + encode(session.play_session_id));
+        } catch (...) {
+            if (!first) {
+                first = std::current_exception();
+            }
+        }
     }
     if (!session.live_stream_id.empty()) {
         request("POST", "/LiveStreams/Close?liveStreamId=" + encode(session.live_stream_id));

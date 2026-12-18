@@ -40,6 +40,8 @@ struct PlayItem {
     std::string fileId;
     // For live TV from the guide: the channel that the player opens.
     twinlead::GuideChannelInfo channel;
+    // For a recording that the server converts: starts the stream. The URL is then empty.
+    std::function<std::unique_ptr<twinlead::LiveStream>()> open;
 };
 
 // The items that the player can change between. For live TV, these are the channels, and the
@@ -84,7 +86,8 @@ private:
     void saveProgress(bool force, std::function<void()> then = nullptr);
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
     // Opens a live channel of the guide with the backend, on a background thread, then plays it.
-    // Opens the live channel of the item. It first stops previous, the stream of the last channel.
+    // Opens the live channel or the converted recording of the item. It first stops previous, the
+    // stream of the last item.
     void openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous);
     // Stops the live stream of the backend, if there is one. The request goes on a background
     // thread, so the tuner becomes free while the next channel opens.

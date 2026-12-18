@@ -24,8 +24,8 @@ namespace channelsdvr {
 class Client;
 }
 
-// A live channel that the player opens. For some server types, the server keeps a tuner for the
-// stream until stop().
+// A stream that the player opens: a live channel, or a recording that the server converts. For some
+// server types, the server keeps a tuner or a conversion for the stream until stop().
 class LiveStream {
 public:
     explicit LiveStream(StreamRequest request) : request_(std::move(request)) {}
@@ -65,6 +65,16 @@ public:
     // The stream of a recording, with the HTTP headers that the server needs. Sends no request.
     virtual StreamRequest stream(const Episode& episode) const = 0;
 
+    // True when the player must call open() for a recording, because the server starts a
+    // conversion for it. Then the URL of stream() is not used.
+    virtual bool needs_open() const { return false; }
+
+    // Starts the stream of a recording. Call stop() on the result when the player closes it.
+    virtual std::unique_ptr<LiveStream> open(const Episode& episode) const
+    {
+        return std::make_unique<LiveStream>(stream(episode));
+    }
+
     // Saves the resume position of a recording. duration_seconds is the length of the recording.
     virtual void set_position(const std::string& episode_id, int seconds, int duration_seconds) const = 0;
 
@@ -91,6 +101,10 @@ public:
 
     // The channel collections of the server. The default is an empty list.
     virtual std::vector<ChannelCollection> channel_collections() const { return {}; }
+
+    // Sets the stream format. With transcode, the server converts live TV and recordings to H.264
+    // and AAC ("Transcoded" in the settings). Without it, the player gets the original stream.
+    virtual void set_transcode(bool transcode) { (void)transcode; }
 
     // Opens a live channel of the guide. For some server types, this tunes a tuner. Throws an
     // exception when the server cannot open the channel.

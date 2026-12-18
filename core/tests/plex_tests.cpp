@@ -292,6 +292,36 @@ TEST_CASE_FIXTURE(Fixture, "the stream request has the token in a header and not
     CHECK(stream.buffer_seconds > 0);
 }
 
+TEST_CASE_FIXTURE(Fixture, "with transcode, live TV and recordings are converted to H.264 and AAC")
+{
+    plex::LiveSession session;
+    session.id = "session-1";
+    session.playback_session = "play-1";
+    CHECK(client.live_stream(session).url.find("directStream=1") != std::string::npos);
+
+    client.set_transcode(true);
+    auto live = client.live_stream(session).url;
+    CHECK(live.find("directStream=0&directStreamAudio=0") != std::string::npos);
+    CHECK(live.find("maxVideoBitrate=8000") != std::string::npos);
+    CHECK(live.find("videoCodec%3Dh264%26audioCodec%3Daac%29") != std::string::npos);
+
+    auto recording = client.transcoded_stream("1234", "play-2");
+    CHECK(recording.url.find("path=%2Flibrary%2Fmetadata%2F1234") != std::string::npos);
+    CHECK(recording.url.find("session=play-2") != std::string::npos);
+    CHECK(recording.url.find("secret-token") == std::string::npos);
+    REQUIRE(recording.headers.size() == 1);
+    CHECK(recording.headers[0] == "X-Plex-Token: secret-token");
+
+    // A copy of the client has the same setting.
+    plex::Client copy = client;
+    client.set_transcode(false);
+    CHECK_FALSE(copy.transcode());
+
+    // 404: the server ended the conversion already.
+    copy.stop_transcode("play-2");
+    CHECK(transport->sent.back().url == "http://192.0.2.10:32400/video/:/transcode/universal/stop?session=play-2");
+}
+
 TEST_CASE_FIXTURE(Fixture, "timeline and stop send the session requests")
 {
     plex::LiveSession session;

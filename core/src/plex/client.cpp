@@ -162,6 +162,15 @@ int connection_rank(const Connection& connection)
 const char* kProfileExtra = "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts"
                             "&videoCodec=h264,hevc,mpeg2video&audioCodec=aac,ac3,eac3,mp3)";
 
+// The profile addition for a converted stream. Only H.264 and AAC are allowed, so the server
+// converts all other codecs.
+const char* kTranscodeProfileExtra =
+    "add-transcode-target(type=videoProfile&context=streaming&protocol=hls&container=mpegts"
+    "&videoCodec=h264&audioCodec=aac)";
+
+// The parameters that make the server convert the video and the audio.
+const char* kTranscodeParams = "&directStream=0&directStreamAudio=0&videoResolution=1920x1080&maxVideoBitrate=8000";
+
 const char* state_name(PlayState state)
 {
     switch (state) {
@@ -426,7 +435,7 @@ std::string Client::client_query(const std::string& playback_session, bool with_
     std::string query = "X-Plex-Client-Identifier=" + encode(client_.identifier) +
                         "&X-Plex-Product=" + encode(client_.product) + "&X-Plex-Session-Identifier=" +
                         encode(playback_session) + "&X-Plex-Client-Profile-Name=Generic" +
-                        "&X-Plex-Client-Profile-Extra=" + encode(kProfileExtra);
+                        "&X-Plex-Client-Profile-Extra=" + encode(*transcode_ ? kTranscodeProfileExtra : kProfileExtra);
     if (!client_.platform.empty()) {
         query += "&X-Plex-Platform=" + encode(client_.platform);
     }
@@ -601,25 +610,31 @@ LiveSession Client::tune(const Dvr& dvr, const std::string& channel_key, const s
 
 namespace {
 
-std::string live_path(const LiveSession& session)
+// The start of an HLS stream of the universal transcoder for a path on the server.
+std::string transcode_path(const std::string& path, const std::string& playback_session, bool transcode)
 {
-    return "/video/:/transcode/universal/start.m3u8?hasMDE=1&path=" + encode("/livetv/sessions/" + session.id) +
-           "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0&directStream=1&directStreamAudio=1"
-           "&location=lan&session=" +
-           encode(session.playback_session);
+    return "/video/:/transcode/universal/start.m3u8?hasMDE=1&path=" + encode(path) +
+           "&mediaIndex=0&partIndex=0&protocol=hls&fastSeek=1&directPlay=0" +
+           (transcode ? std::string(kTranscodeParams) : std::string("&directStream=1&directStreamAudio=1")) +
+           "&location=lan&session=" + encode(playback_session);
+}
+
+std::string live_path(const LiveSession& session, bool transcode)
+{
+    return transcode_path("/livetv/sessions/" + session.id, session.playback_session, transcode);
 }
 
 }  // namespace
 
 std::string Client::live_stream_url(const LiveSession& session) const
 {
-    return base_url_ + live_path(session) + "&" + client_query(session.playback_session);
+    return base_url_ + live_path(session, *transcode_) + "&" + client_query(session.playback_session);
 }
 
 StreamRequest Client::live_stream(const LiveSession& session) const
 {
     StreamRequest stream;
-    stream.url = base_url_ + live_path(session) + "&" + client_query(session.playback_session, false);
+    stream.url = base_url_ + live_path(session, *transcode_) + "&" + client_query(session.playback_session, false);
     stream.headers.push_back("X-Plex-Token: " + token_);
     // The server makes segments of 1 second while the tuner sends the channel. A player at the
     // live edge waits for each segment.
@@ -968,6 +983,27 @@ StreamRequest Client::media_stream(const std::string& media_key) const
     stream.url = base_url_ + media_key;
     stream.headers.push_back("X-Plex-Token: " + token_);
     return stream;
+}
+
+StreamRequest Client::transcoded_stream(const std::string& rating_key, const std::string& playback_session) const
+{
+    StreamRequest stream;
+    stream.url = base_url_ + transcode_path("/library/metadata/" + rating_key, playback_session, true) + "&" +
+                 client_query(playback_session, false);
+    stream.headers.push_back("X-Plex-Token: " + token_);
+    return stream;
+}
+
+void Client::stop_transcode(const std::string& playback_session) const
+{
+    try {
+        request("GET", "/video/:/transcode/universal/stop?session=" + encode(playback_session));
+    } catch (const ApiError& error) {
+        // 404: the server ended the conversion already.
+        if (error.status() != 404) {
+            throw;
+        }
+    }
 }
 
 void Client::set_progress(const std::string& rating_key, int64_t time_ms) const

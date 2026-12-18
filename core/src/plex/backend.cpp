@@ -43,6 +43,23 @@ private:
     LiveSession session_;
 };
 
+// A recording that the server converts. The server keeps the conversion until stop().
+class PlexTranscode : public twinlead::LiveStream {
+public:
+    PlexTranscode(std::shared_ptr<Client> client, const std::string& rating_key, std::string playback_session)
+        : twinlead::LiveStream(client->transcoded_stream(rating_key, playback_session)),
+          client_(std::move(client)),
+          playback_session_(std::move(playback_session))
+    {
+    }
+
+    void stop() override { client_->stop_transcode(playback_session_); }
+
+private:
+    std::shared_ptr<Client> client_;
+    std::string playback_session_;
+};
+
 // The DVR recordings in the TV show and movie libraries of the server.
 class PlexRecordings : public twinlead::Recordings {
 public:
@@ -69,6 +86,17 @@ public:
     void delete_recording(const std::string& episode_id) const override { client_->delete_item(episode_id); }
 
     StreamRequest stream(const Episode& episode) const override { return client_->media_stream(episode.media_key); }
+
+    // With "Transcoded", the server converts the recording. Episode::id is the rating key.
+    bool needs_open() const override { return client_->transcode(); }
+
+    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode) const override
+    {
+        if (!client_->transcode()) {
+            return twinlead::Recordings::open(episode);
+        }
+        return std::make_unique<PlexTranscode>(client_, episode.id, new_identifier());
+    }
 
     void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
     {

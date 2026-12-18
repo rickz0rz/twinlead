@@ -40,6 +40,21 @@ private:
     bool started_ = false;
 };
 
+// A recording that the server converts. The server keeps the conversion until stop().
+class JellyfinTranscode : public twinlead::LiveStream {
+public:
+    JellyfinTranscode(std::shared_ptr<Client> client, LiveSession session)
+        : twinlead::LiveStream(client->live_stream(session)), client_(std::move(client)), session_(std::move(session))
+    {
+    }
+
+    void stop() override { client_->close(session_); }
+
+private:
+    std::shared_ptr<Client> client_;
+    LiveSession session_;
+};
+
 // The recordings of the user.
 class JellyfinRecordings : public twinlead::Recordings {
 public:
@@ -59,6 +74,17 @@ public:
     void delete_recording(const std::string& episode_id) const override { client_->delete_item(episode_id); }
 
     StreamRequest stream(const Episode& episode) const override { return client_->recording_stream(episode); }
+
+    // With "Transcoded", the server converts the recording.
+    bool needs_open() const override { return client_->transcode(); }
+
+    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode) const override
+    {
+        if (!client_->transcode()) {
+            return twinlead::Recordings::open(episode);
+        }
+        return std::make_unique<JellyfinTranscode>(client_, client_->open_recording(episode));
+    }
 
     void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
     {

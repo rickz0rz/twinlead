@@ -273,7 +273,7 @@ void PlayerView::play(size_t index)
     *playToken = playCount;
     opening = false;
     openError.clear();
-    if (item.url.empty() && item.live) {
+    if (item.url.empty() && (item.live || item.open)) {
         MpvPlayer::instance().stop();
         // The open of the next channel first stops this stream.
         std::shared_ptr<twinlead::LiveStream> previous = std::move(liveStream);
@@ -306,10 +306,12 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
     }
     opening = true;
     twinlead::GuideChannelInfo channel = queue.items[index].channel;
+    auto openItem = queue.items[index].open;
+    double startSeconds = queue.items[index].startSeconds;
     int count = playCount;
     auto viewAlive = alive;
     auto token = playToken;
-    brls::async([this, backend, channel, count, viewAlive, token, previous]() {
+    brls::async([this, backend, channel, openItem, startSeconds, count, viewAlive, token, previous]() {
         std::shared_ptr<twinlead::LiveStream> stream;
         std::string error;
         {
@@ -325,7 +327,7 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
                 return;
             }
             try {
-                stream = backend->open_channel(channel);
+                stream = openItem ? openItem() : backend->open_channel(channel);
             } catch (const std::exception& e) {
                 error = e.what();
             }
@@ -334,7 +336,7 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
                 return;
             }
         }
-        brls::sync([this, stream, error, count, viewAlive, channel]() {
+        brls::sync([this, stream, error, count, viewAlive, channel, startSeconds]() {
             if (!*viewAlive || count != this->playCount) {
                 // The player closed or plays another item now. Free the tuner.
                 if (stream) {
@@ -344,14 +346,14 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
             }
             this->opening = false;
             if (!stream) {
-                brls::Logger::error("Cannot open channel {}: {}", channel.number, error);
+                brls::Logger::error("Cannot open the stream of {}: {}", channel.number, error);
                 this->openError = error;
                 this->showOsd();
                 return;
             }
             this->liveStream = stream;
             this->nextReportTime = 0;
-            MpvPlayer::instance().load(stream->request().url, 0, stream->request().headers,
+            MpvPlayer::instance().load(stream->request().url, startSeconds, stream->request().headers,
                                        stream->request().buffer_seconds);
         });
     });

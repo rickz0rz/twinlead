@@ -85,7 +85,8 @@ std::vector<RecordedShow> makeUpcoming(std::vector<twinlead::RecordingJob> jobs)
     return result;
 }
 
-PlayItem makeItem(const twinlead::Recordings& recordings, const twinlead::Episode& episode, const std::string& logo)
+PlayItem makeItem(const std::shared_ptr<twinlead::Recordings>& recordings, const twinlead::Episode& episode,
+                  const std::string& logo)
 {
     PlayItem item;
     item.logo = logo;
@@ -99,9 +100,14 @@ PlayItem makeItem(const twinlead::Recordings& recordings, const twinlead::Episod
     for (size_t i = 0; i < parts.size(); i++) {
         if (!parts[i].empty()) item.subtitle += (item.subtitle.empty() ? "" : "      ") + parts[i];
     }
-    auto stream = recordings.stream(episode);
-    item.url = stream.url;
-    item.headers = stream.headers;
+    if (recordings->needs_open()) {
+        // The server converts the recording. The player starts the conversion.
+        item.open = [recordings, episode]() { return recordings->open(episode); };
+    } else {
+        auto stream = recordings->stream(episode);
+        item.url = stream.url;
+        item.headers = stream.headers;
+    }
     item.live = false;
     if (resumesPlay(episode)) {
         item.startSeconds = episode.playback_time;
@@ -326,7 +332,7 @@ void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
     const auto& episode = episodes[episodeIndex];
     auto known = channelsByNumber.find(episode.channel);
     PlayQueue queue;
-    queue.items.push_back(makeItem(*recordings, episode, known != channelsByNumber.end() ? known->second.logo_url : ""));
+    queue.items.push_back(makeItem(recordings, episode, known != channelsByNumber.end() ? known->second.logo_url : ""));
     if (fromStart) {
         queue.items[0].startSeconds = 0;
     }

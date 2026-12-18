@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -243,6 +245,19 @@ public:
     // The stream of a media file (Episode::media_key). The token is in a header line.
     StreamRequest media_stream(const std::string& media_key) const;
 
+    // With transcode, the server converts live TV and recordings to H.264 and AAC at 1080p and
+    // 8 Mbit/s at most. Without it, the server copies the streams of the broadcast.
+    void set_transcode(bool transcode) { *transcode_ = transcode; }
+    bool transcode() const { return *transcode_; }
+
+    // The HLS stream of a library item (rating_key), converted to H.264 and AAC. The playlist
+    // has all the segments, so the player can seek. The token is in a header line. Stop the
+    // conversion with stop_transcode() and the same playback_session.
+    StreamRequest transcoded_stream(const std::string& rating_key, const std::string& playback_session) const;
+
+    // Stops the conversion of a transcoded_stream().
+    void stop_transcode(const std::string& playback_session) const;
+
     // Saves the resume position of a library item.
     void set_progress(const std::string& rating_key, int64_t time_ms) const;
 
@@ -269,6 +284,8 @@ private:
     std::string token_;
     ClientInfo client_;
     std::shared_ptr<HttpTransport> transport_;
+    // Shared by the copies of the client. The settings change it while a worker thread reads it.
+    std::shared_ptr<std::atomic<bool>> transcode_ = std::make_shared<std::atomic<bool>>(false);
 };
 
 }  // namespace twinlead::plex

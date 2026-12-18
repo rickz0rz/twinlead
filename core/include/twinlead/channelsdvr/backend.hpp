@@ -14,6 +14,12 @@ public:
     explicit Backend(std::shared_ptr<Client> client);
 
     std::string server_type() const override { return "channels"; }
+
+    // "Transcoded" is the HLS stream of the server.
+    void set_transcode(bool transcode) override
+    {
+        client_->set_stream_format(transcode ? StreamFormat::Hls : StreamFormat::MpegTs);
+    }
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
     std::vector<ChannelCollection> channel_collections() const override;
     // Sends no request. The server tunes a tuner when the player opens the URL.

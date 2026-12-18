@@ -290,6 +290,54 @@ TEST_CASE("the Jellyfin backend shows each channel with its airings and keeps th
     CHECK(transport->sent.back().url.find("/LiveTv/Programs") != std::string::npos);
 }
 
+TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the server without the token")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["POST /Items/chan-a/PlaybackInfo"] = {200, R"json({"PlaySessionId": "play-1", "MediaSources": [{
+      "Id": "source-1", "LiveStreamId": "live-1",
+      "TranscodingUrl": "/videos/chan-a/master.m3u8?DeviceId=device-1&MediaSourceId=source-1&api_key=secret-token&VideoCodec=h264",
+      "MediaStreams": []}]})json"};
+    transport->routes["POST /Items/rec-1/PlaybackInfo"] = {200, R"json({"PlaySessionId": "play-2", "MediaSources": [{
+      "Id": "file-1", "TranscodingUrl": "/videos/rec-1/master.m3u8?ApiKey=secret-token&MediaSourceId=file-1",
+      "MediaStreams": []}]})json"};
+    transport->routes["POST /Sessions/Playing/Stopped"] = {204, ""};
+    transport->routes["DELETE /Videos/ActiveEncodings"] = {204, ""};
+    transport->routes["POST /LiveStreams/Close"] = {204, ""};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    backend.set_transcode(true);
+
+    GuideChannelInfo channel;
+    channel.id = "chan-a";
+    auto stream = backend.open_channel(channel);
+    auto open = nlohmann::json::parse(transport->find("POST", "/Items/chan-a/PlaybackInfo")->body);
+    CHECK(open["EnableTranscoding"] == true);
+    CHECK(open["EnableDirectStream"] == false);
+    CHECK(open["DeviceProfile"]["TranscodingProfiles"][0]["VideoCodec"] == "h264");
+    CHECK(stream->request().url ==
+          "http://192.0.2.10:8096/videos/chan-a/master.m3u8?DeviceId=device-1&MediaSourceId=source-1&VideoCodec=h264");
+    stream->stop();
+    CHECK(transport->find("DELETE", "/Videos/ActiveEncodings") != nullptr);
+    CHECK(transport->find("POST", "/LiveStreams/Close") != nullptr);
+
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK(recordings->needs_open());
+    Episode episode;
+    episode.id = "rec-1";
+    episode.media_key = "file-1";
+    auto recording = recordings->open(episode);
+    auto body = nlohmann::json::parse(transport->find("POST", "/Items/rec-1/PlaybackInfo")->body);
+    CHECK(body["AutoOpenLiveStream"] == false);
+    CHECK(body["MediaSourceId"] == "file-1");
+    CHECK(recording->request().url == "http://192.0.2.10:8096/videos/rec-1/master.m3u8?MediaSourceId=file-1");
+    CHECK_FALSE(recording->needs_reports());
+
+    backend.set_transcode(false);
+    CHECK_FALSE(recordings->needs_open());
+}
+
 TEST_CASE("the Jellyfin backend opens a channel, reports the playback and closes the stream")
 {
     auto transport = std::make_shared<JellyfinTransport>();

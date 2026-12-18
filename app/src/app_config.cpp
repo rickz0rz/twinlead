@@ -157,7 +157,7 @@ twinlead::channelsdvr::StreamFormat stream_format_of(const AppConfig& config)
                                                 : twinlead::channelsdvr::StreamFormat::MpegTs;
 }
 
-std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
+std::shared_ptr<twinlead::Backend> make_server_backend(const AppConfig& config)
 {
     if (config.server_url.empty()) {
         return nullptr;
@@ -177,6 +177,16 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
     auto client = std::make_shared<twinlead::channelsdvr::Client>(config.server_url);
     client->set_stream_format(stream_format_of(config));
     return std::make_shared<twinlead::channelsdvr::Backend>(client);
+}
+
+// The backend of the server, with the stream format of the settings.
+std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
+{
+    auto backend = make_server_backend(config);
+    if (backend) {
+        backend->set_transcode(config.stream_format == "hls");
+    }
+    return backend;
 }
 
 // Keeps the backend. The images of a Plex library need the token. Images from other servers do
@@ -402,8 +412,8 @@ bool save_skip_commercials(bool skip)
 bool save_stream_format(const std::string& format)
 {
     g_config.stream_format = format;
-    if (auto channels = client()) {
-        channels->set_stream_format(stream_format_of(g_config));
+    if (g_backend) {
+        g_backend->set_transcode(format == "hls");
     }
     bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["stream_format"] = format; });
     if (!saved) {

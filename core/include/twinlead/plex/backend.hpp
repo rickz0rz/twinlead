@@ -30,6 +30,9 @@ public:
 
     std::string server_type() const override { return "plex"; }
 
+    // "Transcoded": the server converts live TV and recordings to H.264 and AAC.
+    void set_transcode(bool transcode) override { client_->set_transcode(transcode); }
+
     // The guide has each channel of the lineup, also a channel with no airing in the window.
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
 

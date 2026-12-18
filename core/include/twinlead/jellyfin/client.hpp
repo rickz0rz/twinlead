@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <atomic>
+
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -62,6 +64,9 @@ struct LiveSession {
     std::string play_session_id;
     std::string video_codec;  // The codecs of the broadcast, for example "mpeg2video" and "ac3".
     std::string audio_codec;
+    // The HLS path of a converted stream, without the token. Empty when the server sends the
+    // original stream.
+    std::string transcoding_url;
 };
 
 enum class PlayState {
@@ -128,15 +133,24 @@ public:
     // Cancels a series timer, with its scheduled recordings.
     void cancel_series_timer(const std::string& series_timer_id) const;
 
+    // With transcode, the server converts live TV and recordings to H.264 and AAC at 8 Mbit/s at
+    // most. Without it, the server sends the original stream.
+    void set_transcode(bool transcode) { *transcode_ = transcode; }
+    bool transcode() const { return *transcode_; }
+
     // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
     LiveSession open(const std::string& channel_id) const;
-    // The MPEG-TS stream of the session, with the token in a header line. This method sends no
-    // request.
+    // Starts the converted stream of a recording (Episode::id). Use live_stream() for the URL and
+    // close() to stop the conversion.
+    LiveSession open_recording(const Episode& episode) const;
+    // The stream of the session, with the token in a header line: MPEG-TS, or HLS when the server
+    // converts the stream. This method sends no request.
     StreamRequest live_stream(const LiveSession& session) const;
     // Tells the server the state of the playback. Send Started one time, then Playing or Paused
     // each 10 seconds.
     void report(const LiveSession& session, PlayState state, int64_t position_ms) const;
-    // Stops the playback session and closes the live stream, so the tuner becomes free.
+    // Stops the playback session and closes the live stream, so the tuner becomes free. For a
+    // converted stream, it also stops the conversion.
     void close(const LiveSession& session) const;
 
     // The recordings of the user. The episodes of a series get the series identifier as
@@ -165,6 +179,10 @@ private:
     std::string token_;
     std::string user_id_;
     std::shared_ptr<HttpTransport> transport_;
+    // Shared by the copies of the client. The settings change it while a worker thread reads it.
+    std::shared_ptr<std::atomic<bool>> transcode_ = std::make_shared<std::atomic<bool>>(false);
+
+    LiveSession playback_info(const std::string& item_id, const std::string& media_source_id, bool live) const;
 };
 
 // A server that answered the discovery request.
