@@ -1,6 +1,7 @@
 #include "view/guide_grid.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdlib>
 #include <ctime>
 #include <unordered_map>
@@ -283,6 +284,16 @@ GuideGrid::GuideGrid()
         }
         return true;
     });
+
+    auto* gesture = touch::add(this);
+    gesture->onTap = [this](brls::Point point) { tapAt(point); };
+    gesture->onDrag = [this](const touch::Drag& drag, bool ended) {
+        if (drag.horizontal) {
+            dragTime(drag, ended);
+        } else {
+            dragRows(drag, ended);
+        }
+    };
 }
 
 void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, int64_t until, bool resetFocus)
@@ -473,6 +484,124 @@ void GuideGrid::moveColumn(int delta)
     focusChanged();
 }
 
+void GuideGrid::checkNeedMore(int64_t until)
+{
+    if (onNeedMore && until + kPrefetchSeconds >= loadedUntil) {
+        onNeedMore(loadedUntil);
+    }
+}
+
+void GuideGrid::tapAt(brls::Point point)
+{
+    brls::Application::giveFocus(this);
+    // The filter name: in the side tab, or in the corner above the channels.
+    bool sideTab = layout.gridX > layout.x;
+    if ((sideTab && point.x < layout.gridX) || (point.y < layout.rowsY && point.x < layout.programX)) {
+        if (onFilters) onFilters();
+        return;
+    }
+    if (rows.empty() || point.y < layout.rowsY) {
+        return;
+    }
+    const auto& sizes = style::guideSizes();
+    size_t offset = (size_t)((point.y - layout.rowsY) / (sizes.row_height + sizes.row_gap));
+    if (offset >= layout.rowCount || topRow + offset >= rows.size()) {
+        return;
+    }
+    size_t row = topRow + offset;
+    int column = -1;
+    if (point.x >= layout.programX) {
+        int64_t time = windowStart + (int64_t)((point.x - layout.programX) / layout.scale);
+        const auto& airings = rows[row].airings;
+        for (size_t i = 0; i < airings.size(); i++) {
+            if (airings[i].time <= time && airings[i].ends_at() > time) {
+                column = (int)i;
+                break;
+            }
+        }
+        if (column < 0) {
+            return;  // A tap between the airings, or in a row without the guide data.
+        }
+        cursorTime = std::max(airings[column].time, guideStart);
+        checkNeedMore(airings[column].ends_at());
+    }
+    focusRow = row;
+    focusColumn = column;
+    focusChanged();
+    // As A does: open the channel or the details of the airing.
+    if (column < 0) {
+        if (onChannel) onChannel(focusRow);
+    } else if (onDetails) {
+        onDetails(focusRow, rows[focusRow].airings[column]);
+    }
+}
+
+void GuideGrid::keepFocusVisible()
+{
+    size_t visible = (size_t)visibleRows();
+    size_t row = std::clamp(focusRow, topRow, topRow + visible - 1);
+    row = std::min(row, rows.size() - 1);
+    if (row == focusRow) {
+        return;
+    }
+    focusRow = row;
+    if (focusColumn >= 0) {
+        focusColumn = airingIndexAt(rows[focusRow], std::max(cursorTime, windowStart));
+    }
+    focusChanged();
+}
+
+void GuideGrid::dragRows(const touch::Drag& drag, bool ended)
+{
+    if (rows.empty()) {
+        return;
+    }
+    // The rows follow the finger: one row for each row height.
+    const auto& sizes = style::guideSizes();
+    if (drag.first) {
+        dragTopRow = topRow;
+    }
+    int visible = visibleRows();
+    int lastTop = std::max(0, (int)rows.size() - visible);
+    int moved = (int)std::lround(drag.dy() / (sizes.row_height + sizes.row_gap));
+    size_t top = (size_t)std::clamp((int)dragTopRow - moved, 0, lastTop);
+    if (top != topRow) {
+        topRow = top;
+        keepFocusVisible();
+    }
+    (void)ended;
+}
+
+void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
+{
+    // Nothing moves during the drag. When the finger comes up, the time line moves one step of
+    // 30 minutes for each step width of the drag. A drag to the left shows later times.
+    if (!ended || rows.empty()) {
+        return;
+    }
+    int steps = (int)std::lround(-drag.dx() / (kStepSeconds * layout.scale));
+    if (steps == 0) {
+        return;
+    }
+    int64_t lastStart = std::max(guideStart, floorToStep(loadedUntil) - kStepSeconds);
+    int64_t start = std::clamp(windowStart + steps * kStepSeconds, guideStart, lastStart);
+    if (start == windowStart) {
+        this->shakeHighlight(steps < 0 ? brls::FocusDirection::LEFT : brls::FocusDirection::RIGHT);
+        return;
+    }
+    windowStart = start;
+    // A focused airing that is not on the screen now gives the focus to the airing at the left edge.
+    if (focusColumn >= 0) {
+        const auto* airing = focusedAiring();
+        if (!airing || airing->ends_at() <= windowStart || airing->time >= windowStart + kVisibleSeconds) {
+            cursorTime = windowStart;
+            focusColumn = airingIndexAt(rows[focusRow], windowStart);
+        }
+    }
+    checkNeedMore(windowStart + kVisibleSeconds);
+    focusChanged();
+}
+
 void GuideGrid::focusChanged()
 {
     if (onFocusChange) {
@@ -515,6 +644,13 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
         }
     }
     drawRuler(vg, gridX, y, gridWidth);
+    layout.x = x;
+    layout.gridX = gridX;
+    layout.rulerY = y;
+    layout.rowsY = y + kRulerHeight;
+    layout.programX = gridX + sizes.channel_width + sizes.cell_gap;
+    layout.scale = (gridWidth - sizes.channel_width - sizes.cell_gap) / kVisibleSeconds;
+    layout.rowCount = 0;
 
     if (rows.empty() && !emptyText.empty()) {
         float areaY = y + kRulerHeight;
@@ -539,6 +675,7 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
         }
         drawRow(vg, i, gridX, rowY, gridWidth);
         rowY += sizes.row_height + sizes.row_gap;
+        layout.rowCount++;
     }
     drawPendingFocus(vg);
     if (sideTab && rowY > y + kRulerHeight) {

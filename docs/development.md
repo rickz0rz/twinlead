@@ -56,7 +56,7 @@ If the display of the Mac is asleep, the app stops at start. GLFW finds no monit
 
 ## Test with button input
 
-The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second.
+The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second. `tap:X:Y`, `hold:X:Y` and `drag:X1:Y1:X2:Y2` send a touch at the coordinates of the 1280 x 720 window. The touch goes through the hit test and the gestures of Borealis. Each touch takes 1 second.
 
 ```sh
 TWINLEAD_TEST_INPUT="down,down,right,a" ./twinlead -s http://<server>:8089

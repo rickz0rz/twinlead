@@ -13,9 +13,12 @@
 #ifndef __SWITCH__
 #include <borealis/views/edit_text_dialog.hpp>
 #endif
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <functional>
+#include <memory>
 #include <set>
 #include <string>
 #include <utility>
@@ -120,9 +123,52 @@ static void addKeyboardButtons()
         });
 }
 
+// Sends one touch through the hit test and the gestures of Borealis, as the touch screen does:
+// the finger goes down at the first point, moves to the last point in 10 frames, stays for
+// holdFrames frames, and comes up.
+static void simulateTouch(brls::Point from, brls::Point to, int holdFrames)
+{
+    struct Touch {
+        brls::Point from, to;
+        int moveFrames = 10;
+        int holdFrames = 0;
+        int frame = 0;
+        brls::View* view = nullptr;
+    };
+    auto touch = std::make_shared<Touch>(Touch{from, to, 10, holdFrames});
+    auto step = std::make_shared<std::function<void()>>();
+    *step = [touch, step]() {
+        auto stack = brls::Application::getActivitiesStack();
+        if (stack.empty()) {
+            return;
+        }
+        brls::TouchState state;
+        int total = touch->moveFrames + touch->holdFrames;
+        if (touch->frame == 0) {
+            state.phase = brls::TouchPhase::START;
+            state.position = touch->from;
+            touch->view = stack.back()->getContentView()->hitTest(touch->from);
+        } else {
+            float t = std::min(1.0f, (float)touch->frame / touch->moveFrames);
+            state.position = brls::Point(touch->from.x + (touch->to.x - touch->from.x) * t,
+                                         touch->from.y + (touch->to.y - touch->from.y) * t);
+            state.phase = touch->frame > total ? brls::TouchPhase::END : brls::TouchPhase::STAY;
+        }
+        if (touch->view) {
+            touch->view->gestureRecognizerRequest(state, brls::MouseState(), touch->view);
+        }
+        if (state.phase != brls::TouchPhase::END) {
+            touch->frame++;
+            brls::delay(16, [step]() { (*step)(); });
+        }
+    };
+    (*step)();
+}
+
 // Presses buttons from the TWINLEAD_TEST_INPUT environment variable, for tests on the desktop.
 // The value is a list such as "down,down,right,a,wait,x". The first button comes after 5 seconds,
-// then one each half second. "wait" adds one second.
+// then one each half second. "wait" adds one second. Touches are "tap:X:Y", "hold:X:Y" and
+// "drag:X1:Y1:X2:Y2", in the coordinates of the 1280 x 720 window.
 static void scheduleTestInput()
 {
     const char* value = std::getenv("TWINLEAD_TEST_INPUT");
@@ -145,6 +191,19 @@ static void scheduleTestInput()
         std::string name = list.substr(start, end == std::string::npos ? std::string::npos : end - start);
         start = end == std::string::npos ? list.size() + 1 : end + 1;
         if (name == "wait") {
+            when += 1000;
+            continue;
+        }
+        if (name.rfind("tap:", 0) == 0 || name.rfind("hold:", 0) == 0 || name.rfind("drag:", 0) == 0) {
+            float v[4] = {};
+            int count = std::sscanf(name.c_str() + name.find(':') + 1, "%f:%f:%f:%f", &v[0], &v[1], &v[2], &v[3]);
+            brls::Point from(v[0], v[1]);
+            brls::Point to = count == 4 ? brls::Point(v[2], v[3]) : from;
+            int hold = name[0] == 'h' ? 45 : 0;
+            brls::delay(when, [from, to, hold, name]() {
+                brls::Logger::info("Test input: {}", name);
+                simulateTouch(from, to, hold);
+            });
             when += 1000;
             continue;
         }

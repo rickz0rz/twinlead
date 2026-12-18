@@ -7,9 +7,11 @@
 
 #include <borealis.hpp>
 #include <functional>
+#include <optional>
 #include <vector>
 
 #include "twinlead/models.hpp"
+#include "ui/touch.hpp"
 
 namespace twinlead {
 
@@ -49,6 +51,15 @@ public:
 
 private:
     void move(int delta);
+    // Touch: a tap on a show focuses it. A tap on an episode or a job focuses it and opens it,
+    // as A does. A long press opens the options, as + does. A vertical drag scrolls a column.
+    struct Hit {
+        bool episodes = false;
+        size_t index = 0;
+    };
+    std::optional<Hit> hitAt(brls::Point point) const;
+    void focusHit(const Hit& hit);
+    void dragColumn(const touch::Drag& drag);
     void setColumn(bool episodes);
     void focusChanged();
     int visibleRows();
@@ -62,6 +73,12 @@ private:
     bool episodeColumn = false;
     size_t showTop = 0;
     size_t episodeTop = 0;
+    // The places of the last draw, for touch.
+    float drawX = 0;
+    float drawY = 0;
+    float drawWidth = 0;
+    bool dragEpisodes = false;
+    size_t dragTop = 0;
 };
 
 // The fraction of the episode that was watched, from 0 to 1. 0 when there is no saved position.

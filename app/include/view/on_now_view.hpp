@@ -9,6 +9,7 @@
 #include <borealis.hpp>
 #include <string>
 
+#include "ui/touch.hpp"
 #include "view/guide_header.hpp"
 #include "view/guide_view.hpp"
 
@@ -25,6 +26,10 @@ public:
 
 private:
     void move(int delta);
+    // Touch: a tap watches the channel, as A does. A long press shows the details, as + does. A
+    // vertical drag scrolls the rows.
+    int tileAt(brls::Point point) const;
+    void dragRows(const touch::Drag& drag);
     // Makes the hints of A and + available or not.
     void updateActions();
     // The program on now on the channel of the tile, or null.
@@ -36,6 +41,12 @@ private:
     size_t topRow = 0;
     int columns = 1;
     int visibleRows = 1;
+    // The places of the last draw, for touch.
+    float drawX = 0;
+    float drawY = 0;
+    float tileWidth = 0;
+    float tileHeight = 0;
+    size_t dragTopRow = 0;
 };
 
 class OnNowView : public brls::Box {

@@ -1,6 +1,7 @@
 #include "view/on_now_view.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <ctime>
 
 #include "ui/image_cache.hpp"
@@ -81,6 +82,66 @@ OnNowGrid::OnNowGrid(GuideView* guide) : guide(guide)
         updateActions();
     });
     updateActions();
+
+    auto* gesture = touch::add(this);
+    gesture->onTap = [this](brls::Point point) {
+        int tile = tileAt(point);
+        if (tile >= 0) {
+            brls::Application::giveFocus(this);
+            focus = (size_t)tile;
+            touch::press(this, brls::BUTTON_A);
+        }
+    };
+    gesture->onLongPress = [this](brls::Point point) {
+        int tile = tileAt(point);
+        if (tile >= 0) {
+            brls::Application::giveFocus(this);
+            focus = (size_t)tile;
+            touch::press(this, brls::BUTTON_START);
+        }
+    };
+    gesture->onDrag = [this](const touch::Drag& drag, bool) {
+        if (!drag.horizontal) {
+            dragRows(drag);
+        }
+    };
+}
+
+int OnNowGrid::tileAt(brls::Point point) const
+{
+    size_t count = guide->shownRows().size();
+    if (count == 0 || tileWidth <= 0 || point.x < drawX || point.y < drawY) {
+        return -1;
+    }
+    int column = (int)((point.x - drawX) / (tileWidth + kGap));
+    int row = (int)((point.y - drawY) / (tileHeight + kGap));
+    if (column >= columns || row >= visibleRows) {
+        return -1;
+    }
+    size_t index = (topRow + row) * columns + column;
+    return index < count ? (int)index : -1;
+}
+
+void OnNowGrid::dragRows(const touch::Drag& drag)
+{
+    size_t count = guide->shownRows().size();
+    if (count == 0 || tileHeight <= 0) {
+        return;
+    }
+    if (drag.first) {
+        dragTopRow = topRow;
+    }
+    int rowCount = (int)((count + columns - 1) / columns);
+    int lastTop = std::max(0, rowCount - visibleRows);
+    int moved = (int)std::lround(drag.dy() / (tileHeight + kGap));
+    size_t top = (size_t)std::clamp((int)dragTopRow - moved, 0, lastTop);
+    if (top == topRow) {
+        return;
+    }
+    topRow = top;
+    // The focus stays on the screen: it goes to the same column of the nearest row that shows.
+    size_t row = std::clamp(focus / columns, topRow, topRow + visibleRows - 1);
+    focus = std::min(row * columns + focus % columns, count - 1);
 }
 
 OnNowGrid::~OnNowGrid() { guide->rowsChanged()->unsubscribe(rowsChanged); }
@@ -169,9 +230,11 @@ void OnNowGrid::draw(NVGcontext* vg, float x, float y, float width, float height
     }
 
     columns = std::max(1, (int)((width + kGap) / (kMinTileWidth + kGap)));
-    float tileWidth = (width - kGap * (columns - 1)) / columns;
+    tileWidth = (width - kGap * (columns - 1)) / columns;
     float imageHeight = tileWidth * 9 / 16;
-    float tileHeight = imageHeight + kTextHeight;
+    tileHeight = imageHeight + kTextHeight;
+    drawX = x;
+    drawY = y;
     visibleRows = std::max(1, (int)((height + kGap) / (tileHeight + kGap)));
     if (focus >= rows.size()) {
         focus = rows.size() - 1;

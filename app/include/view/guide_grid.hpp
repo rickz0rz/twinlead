@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "twinlead/models.hpp"
+#include "ui/touch.hpp"
 
 namespace twinlead {
 
@@ -54,6 +55,8 @@ public:
     std::function<void(size_t row, const twinlead::Airing& airing)> onDetails;
     // Called when the focus comes near the end of the loaded guide. The argument is that end.
     std::function<void(int64_t loadedUntil)> onNeedMore;
+    // Called when the filter name in the corner or in the side tab is tapped.
+    std::function<void()> onFilters;
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
@@ -64,6 +67,15 @@ private:
     int airingIndexAt(const GuideRow& row, int64_t time) const;
     void focusChanged();
     int visibleRows();
+    void checkNeedMore(int64_t until);
+
+    // Touch: a tap focuses and opens a cell. A vertical drag scrolls the rows, and a horizontal
+    // drag moves the time line in steps of 30 minutes when the finger comes up.
+    void tapAt(brls::Point point);
+    void dragRows(const touch::Drag& drag, bool ended);
+    void dragTime(const touch::Drag& drag, bool ended);
+    // Keeps the focused row in the rows on the screen.
+    void keepFocusVisible();
 
     void drawRuler(NVGcontext* vg, float x, float y, float width);
     // The vertical tab with the filter name, on the left of the rows.
@@ -100,6 +112,18 @@ private:
     int64_t loadedUntil = 0;
     // The key is "<channel>@<start time>". The value is true for a skipped job.
     std::unordered_map<std::string, bool> marks;
+
+    // The places of the last draw, for touch.
+    struct Layout {
+        float x = 0;         // The left edge of the view (and of the side tab).
+        float gridX = 0;     // The left edge of the channel cells.
+        float rulerY = 0;    // The top of the times.
+        float rowsY = 0;     // The top of the first row.
+        float programX = 0;  // The left edge of the programs.
+        float scale = 1;     // Pixels for each second.
+        size_t rowCount = 0; // The number of rows on the screen.
+    } layout;
+    size_t dragTopRow = 0;  // The first row on the screen when the drag started.
 };
 
 // Adds later airings to the rows, from a guide request that starts at the end of the airings

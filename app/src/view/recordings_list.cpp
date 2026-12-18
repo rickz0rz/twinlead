@@ -118,6 +118,102 @@ RecordingsList::RecordingsList()
         }
         return true;
     });
+
+    auto* gesture = touch::add(this);
+    gesture->onTap = [this](brls::Point point) {
+        auto hit = hitAt(point);
+        if (!hit) {
+            return;
+        }
+        focusHit(*hit);
+        if (hit->episodes) {
+            touch::press(this, brls::BUTTON_A);
+        }
+    };
+    gesture->onLongPress = [this](brls::Point point) {
+        if (auto hit = hitAt(point)) {
+            focusHit(*hit);
+            touch::press(this, brls::BUTTON_START);
+        }
+    };
+    gesture->onDrag = [this](const touch::Drag& drag, bool) {
+        if (!drag.horizontal) {
+            dragColumn(drag);
+        }
+    };
+}
+
+std::optional<RecordingsList::Hit> RecordingsList::hitAt(brls::Point point) const
+{
+    if (shows.empty() || point.y < drawY) {
+        return std::nullopt;
+    }
+    int row = (int)((point.y - drawY) / (kRowHeight + kRowGap));
+    // const_cast: visibleRows reads only the height.
+    if (row >= const_cast<RecordingsList*>(this)->visibleRows()) {
+        return std::nullopt;
+    }
+    Hit hit;
+    if (point.x >= drawX && point.x < drawX + kShowWidth) {
+        hit.index = showTop + row;
+        if (hit.index >= shows.size()) return std::nullopt;
+    } else if (point.x >= drawX + kShowWidth + kColumnGap && point.x < drawX + drawWidth) {
+        hit.episodes = true;
+        hit.index = episodeTop + row;
+        if (hit.index >= shows[showIndex].itemCount()) return std::nullopt;
+    } else {
+        return std::nullopt;
+    }
+    return hit;
+}
+
+void RecordingsList::focusHit(const Hit& hit)
+{
+    brls::Application::giveFocus(this);
+    if (hit.episodes) {
+        episodeIndex = hit.index;
+    } else if (hit.index != showIndex) {
+        showIndex = hit.index;
+        episodeIndex = 0;
+        episodeTop = 0;
+    }
+    episodeColumn = hit.episodes;
+    focusChanged();
+}
+
+void RecordingsList::dragColumn(const touch::Drag& drag)
+{
+    if (shows.empty()) {
+        return;
+    }
+    if (drag.first) {
+        dragEpisodes = drag.start.x >= drawX + kShowWidth;
+        dragTop = dragEpisodes ? episodeTop : showTop;
+    }
+    size_t& top = dragEpisodes ? episodeTop : showTop;
+    size_t& index = dragEpisodes ? episodeIndex : showIndex;
+    size_t count = dragEpisodes ? shows[showIndex].itemCount() : shows.size();
+    int visible = visibleRows();
+    int lastTop = std::max(0, (int)count - visible);
+    int moved = (int)std::lround(drag.dy() / (kRowHeight + kRowGap));
+    size_t newTop = (size_t)std::clamp((int)dragTop - moved, 0, lastTop);
+    if (newTop == top) {
+        return;
+    }
+    top = newTop;
+    // The focus stays on the screen: it goes to the nearest row that shows.
+    size_t row = std::clamp(index, top, top + visible - 1);
+    if (row == index) {
+        return;
+    }
+    index = row;
+    if (!dragEpisodes) {
+        // Another show: its episodes start at the top, and the focus goes to the show column.
+        episodeIndex = 0;
+        episodeTop = 0;
+        episodeColumn = false;
+    }
+    focusChanged();
 }
 
 void RecordingsList::setShows(std::vector<RecordedShow> newShows)
@@ -242,6 +338,9 @@ void RecordingsList::draw(NVGcontext* vg, float x, float y, float width, float h
     }
     nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
     int visible = visibleRows();
+    drawX = x;
+    drawY = y;
+    drawWidth = width;
 
     for (size_t i = showTop; i < shows.size() && i < showTop + visible; i++) {
         drawShow(vg, i, x, y + (i - showTop) * (kRowHeight + kRowGap), kShowWidth);

@@ -67,6 +67,12 @@ private:
     void updateTimes();
     void updateTechnicalInfo();
     void drawProgress(NVGcontext* vg);
+    // Touch: a tap on the video shows or hides the OSD. A tap on a hint does what its button does.
+    // On a recording, a tap on the time line goes to that time, and a horizontal swipe goes back
+    // or forward, as left and right do.
+    void tapAt(brls::Point point);
+    // Finds the parts of the hint text, for taps. Each part starts with the icon of its button.
+    void measureHints(NVGcontext* vg);
     // When normal playback goes into a commercial break, jumps over it. With commercial skip
     // off, shows a prompt instead: X then jumps over the break.
     void skipCommercials();
@@ -104,6 +110,13 @@ private:
     bool watchedSent = false;
     bool ended = false;  // The current recording played to its end.
     std::vector<std::string> technicalInfo;
+    struct HintPart {
+        float left;
+        float right;
+        brls::ControllerButton button;
+    };
+    std::vector<HintPart> hintParts;
+    brls::Rect skipPromptRect;
     int64_t shownAiringTime = -1;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;

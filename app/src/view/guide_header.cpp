@@ -1,16 +1,57 @@
 #include "view/guide_header.hpp"
 
 #include <algorithm>
+#include <cstdlib>
 #include <ctime>
 #include <iterator>
 
 #include "ui/style.hpp"
+#include "ui/touch.hpp"
 
 using namespace brls::literals;
 
 namespace twinlead {
 
-GuideHeader::GuideHeader() { this->setFocusable(false); }
+namespace {
+
+// Presses L or R count times, one press in each frame, so that each press goes to the screen
+// that the last press opened.
+void pressTimes(brls::ControllerButton button, int count)
+{
+    if (count <= 0) {
+        return;
+    }
+    touch::press(brls::Application::getCurrentFocus(), button);
+    brls::sync([button, count]() { pressTimes(button, count - 1); });
+}
+
+}  // namespace
+
+GuideHeader::GuideHeader()
+{
+    this->setFocusable(false);
+    touch::add(this)->onTap = [this](brls::Point point) { tapAt(point); };
+}
+
+brls::View* GuideHeader::hitTest(brls::Point point)
+{
+    // The header does not take the focus, but it takes taps.
+    if (getVisibility() != brls::Visibility::VISIBLE || getAlpha() == 0.0f) {
+        return nullptr;
+    }
+    return getFrame().pointInside(point) ? this : nullptr;
+}
+
+void GuideHeader::tapAt(brls::Point point)
+{
+    for (int i = 0; i < 4; i++) {
+        if (point.x >= tabLeft[i] && point.x < tabRight[i]) {
+            int from = (int)current;
+            pressTimes(i > from ? brls::BUTTON_RB : brls::BUTTON_LB, std::abs(i - from));
+            return;
+        }
+    }
+}
 
 GuideHeader::~GuideHeader()
 {
@@ -100,7 +141,11 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
     }
     float baseline = middle + 12;
     nvgTextAlign(vg, NVG_ALIGN_LEFT | (tabStyle == th::TabStyle::Standard ? NVG_ALIGN_MIDDLE : NVG_ALIGN_BASELINE));
-    for (const auto& tab : tabs) {
+    for (size_t i = 0; i < std::size(tabs); i++) {
+        const auto& tab = tabs[i];
+        // Half of the gap on each side of a tab also takes its taps.
+        tabLeft[i] = tabX - gap / 2;
+        tabRight[i] = tabX + tab.width + gap / 2;
         nvgFontSize(vg, tab.size);
         style::TextLook look{tab.current ? style::text() : style::secondaryText()};
         look.shadow = true;

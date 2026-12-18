@@ -7,6 +7,7 @@
 
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "ui/touch.hpp"
 
 using namespace brls::literals;
 
@@ -168,6 +169,16 @@ PlayerView::PlayerView(PlayQueue queue)
             return true;
         },
         true);
+
+    auto* gesture = touch::add(this);
+    gesture->onTap = [this](brls::Point point) { tapAt(point); };
+    gesture->onDrag = [this](const touch::Drag& drag, bool ended) {
+        // One step for each swipe, when the finger comes up. Live TV has no steps.
+        constexpr float kMinSwipe = 48;
+        if (ended && drag.horizontal && std::fabs(drag.dx()) >= kMinSwipe) {
+            touch::press(this, drag.dx() > 0 ? brls::BUTTON_NAV_RIGHT : brls::BUTTON_NAV_LEFT);
+        }
+    };
 
     playerSubscription = MpvPlayer::instance().getEvent()->subscribe([this](PlayerEvent event) {
         if (event == PlayerEvent::Failed) {
@@ -336,6 +347,90 @@ void PlayerView::changeItem(int delta)
 }
 
 void PlayerView::showOsd() { osdHideTime = brls::getCPUTimeUsec() + kOsdShowTimeUs; }
+
+void PlayerView::tapAt(brls::Point point)
+{
+    if (brls::getCPUTimeUsec() < skipPromptHideTime && skipPromptRect.pointInside(point)) {
+        touch::press(this, brls::BUTTON_X);
+        return;
+    }
+    if (!osdShown) {
+        showOsd();
+        return;
+    }
+    // The hints are in the top panel. Use the height of the panel: the label can have no height.
+    if (osdTop->getFrame().pointInside(point) && point.x >= hints->getX()) {
+        for (const auto& part : hintParts) {
+            if (point.x >= part.left && point.x < part.right) {
+                touch::press(this, part.button);
+                return;
+            }
+        }
+        showOsd();
+        return;
+    }
+    // The time line of a recording. The area is higher than the line, for a finger.
+    auto& player = MpvPlayer::instance();
+    const auto& item = queue.items[queue.index];
+    brls::Rect bar = progress->getFrame();
+    constexpr float kTouchMargin = 24;
+    if (!item.live && player.duration() > 0 && point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
+        std::fabs(point.y - bar.getMidY()) <= kTouchMargin) {
+        double target = player.duration() * std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
+        brls::Logger::info("Seek to {:.0f} s", target);
+        player.seekAbsolute(target);
+        lastPosition = target;
+        showOsd();
+        return;
+    }
+    if (osdTop->getFrame().pointInside(point) || osdBottom->getFrame().pointInside(point)) {
+        showOsd();
+        return;
+    }
+    // A tap on the video hides the OSD. While the video is paused, the OSD stays.
+    osdHideTime = 0;
+}
+
+void PlayerView::measureHints(NVGcontext* vg)
+{
+    const std::string& text = hints->getFullText();
+    hintParts.clear();
+    // The parts are separated by three spaces.
+    static const std::string kSeparator = "   ";
+    nvgSave(vg);
+    nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
+    nvgFontSize(vg, hints->getFontSize());
+    nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
+    float bounds[4];
+    float left = hints->getX();
+    size_t start = 0;
+    while (start < text.size()) {
+        size_t end = text.find(kSeparator, start);
+        size_t partEnd = end == std::string::npos ? text.size() : end;
+        size_t next = end == std::string::npos ? text.size() : end + kSeparator.size();
+        float right = hints->getX() + nvgTextBounds(vg, 0, 0, text.c_str(), text.c_str() + next, bounds);
+        // The icons are private use code points from U+E0E0: three bytes in UTF-8.
+        brls::ControllerButton button = brls::_BUTTON_MAX;
+        if (partEnd - start >= 3 && (unsigned char)text[start] == 0xEE) {
+            int code = (((unsigned char)text[start + 1] & 0x3F) << 6) | ((unsigned char)text[start + 2] & 0x3F);
+            switch (0xE000 | code) {
+                case 0xE0E0: button = brls::BUTTON_A; break;
+                case 0xE0E1: button = brls::BUTTON_B; break;
+                case 0xE0E2: button = brls::BUTTON_X; break;
+                case 0xE0E3: button = brls::BUTTON_Y; break;
+                case 0xE0EF: button = brls::BUTTON_START; break;
+                case 0xE0F0: button = brls::BUTTON_BACK; break;
+                default: break;  // The arrows: a swipe does what they do.
+            }
+        }
+        if (button != brls::_BUTTON_MAX) {
+            hintParts.push_back(HintPart{left, right, button});
+        }
+        left = right;
+        start = next;
+    }
+    nvgRestore(vg);
+}
 
 void PlayerView::close()
 {
@@ -572,6 +667,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     if (osdVisible) {
         drawProgress(vg);
+        measureHints(vg);
     }
     if (showTechnicalInfo) {
         drawTechnicalInfo(vg, x + 40, y + 110);
@@ -596,6 +692,7 @@ void PlayerView::drawSkipPrompt(NVGcontext* vg, float x, float y, float width, f
     float boxWidth = textWidth + 2 * kPaddingX;
     float boxX = x + width - kMargin - boxWidth;
     float boxY = y + height - kMargin / 2 - kHeight;
+    skipPromptRect = brls::Rect(boxX, boxY, boxWidth, kHeight);
 
     nvgBeginPath(vg);
     nvgRoundedRect(vg, boxX, boxY, boxWidth, kHeight, 8);

@@ -182,6 +182,24 @@ In the player:
 | Up, down | Go to the next or the previous channel. For a recording, show the time bar. |
 | Left, right | Go back 10 seconds or forward 30 seconds. This works only for recordings. |
 
+### Touch
+
+The touch screen of the Switch works in all screens. On a computer, the mouse does the same: the left button is a finger, and the right button is a long press.
+
+| Gesture | Function |
+|---|---|
+| Tap a button hint | Do the same as the button. |
+| Tap a tab | In a theme with tabs (MC7 and MCXP): go to the screen. |
+| Tap a guide cell | Focus the channel or the program, and open it as A does. |
+| Tap the filter name | Open the Filter menu. The name is above the channels or in the side tab. |
+| Drag up or down | Scroll the guide, On Now or a column of the library. The focus stays on the screen. |
+| Drag left or right in the guide | Move the times in steps of 30 minutes, when the finger comes up. |
+| Tap a tile or a recording | Watch the channel or play the recording. A tap on a show in the library focuses the show. |
+| Long press a tile or a recording | Do the same as +: the details of the program in On Now, the Options menu in the library. |
+| Tap the video | Show or hide the time bar and the program information. |
+| Tap the time bar | For a recording: go to that time. |
+| Swipe left or right in the player | For a recording: go back 10 seconds or forward 30 seconds. |
+
 The progress bar of a recording shows the commercial breaks in yellow. The player skips a break when playback goes into it. To watch a break, seek into it, or set "Commercial Skip" to Off in the options. With "Commercial Skip" off, a prompt shows for 10 seconds when a break starts. Press X to skip the break.
 
 The caption style is "Outline" (white text with a black outline, the default) or "Background" (white text on a black box for each line, as on a TV). The app keeps the style in `caption_style` (`outline` or `background`).

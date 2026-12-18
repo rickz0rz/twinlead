@@ -83,6 +83,7 @@ GuideView::GuideView()
     grid->onChannel = [this](size_t row) { showChannel(row); };
     grid->onDetails = [this](size_t row, const twinlead::Airing& airing) { showDetails(row, airing); };
     grid->onNeedMore = [this](int64_t from) { loadMore(from); };
+    grid->onFilters = [this]() { showFilters(); };
 
     this->registerAction("main/filter/title"_i18n, brls::BUTTON_Y, [this](brls::View*) {
         showFilters();
