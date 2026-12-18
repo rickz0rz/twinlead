@@ -80,6 +80,7 @@ PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index)
 GuideView::GuideView()
 {
     this->inflateFromXMLRes("xml/views/guide.xml");
+    addServerLostStrip(header.getView());
     applyLayout();
 
     grid->onFocusChange = [this]() { updateHeader(); };
@@ -146,6 +147,12 @@ GuideView::GuideView()
     // The red dots follow the schedule of the server.
     scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->loadJobs(); });
     playerClosed = twinlead::player_closed()->subscribe([this]() { this->focusPlayedChannel(); });
+    // When the server is back, a guide that did not load loads again. A guide that loaded stays.
+    serverLost = twinlead::server_lost_changed()->subscribe([this]() {
+        if (!twinlead::server_lost() && this->allRows.empty() && twinlead::backend()) {
+            this->load();
+        }
+    });
 
     load();
 }
@@ -224,6 +231,7 @@ GuideView::~GuideView()
     twinlead::server_changed()->unsubscribe(serverChanged);
     twinlead::schedule_changed()->unsubscribe(scheduleChanged);
     twinlead::player_closed()->unsubscribe(playerClosed);
+    twinlead::server_lost_changed()->unsubscribe(serverLost);
     twinlead::guide_refresh_requested()->unsubscribe(refreshRequested);
 }
 

@@ -162,6 +162,9 @@ RecordingsView::RecordingsView(std::string targetShow, std::string targetEpisode
         header->setCurrent(GuideHeader::Tab::Recordings);
         header->setVisibility(brls::Visibility::VISIBLE);
     }
+    if (!page) {
+        addServerLostStrip(header);
+    }
 
     serverChanged = twinlead::server_changed()->subscribe([this]() {
         channelsByNumber.clear();

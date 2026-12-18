@@ -338,6 +338,7 @@ OnNowView::OnNowView(GuideView* guide) : guide(guide)
         header->setMarginBottom(6);
         header->setCurrent(GuideHeader::Tab::OnNow);
         this->addView(header);
+        addServerLostStrip(header);
     } else {
         auto* title = new brls::Label();
         title->setText("main/on_now/title"_i18n);
@@ -346,6 +347,7 @@ OnNowView::OnNowView(GuideView* guide) : guide(guide)
         title->setMarginLeft(0);
         title->setMarginBottom(6);
         this->addView(title);
+        addServerLostStrip(title);
     }
 
     // The name of the channel filter, as above the channels of the guide.

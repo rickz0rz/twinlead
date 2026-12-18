@@ -210,6 +210,7 @@
     "not_supported": "twinlead can't show the recordings of this server yet."
   },
   "server": {
+    "lost": "Couldn't reach {}. Trying again...",
     "title": "Choose a Server",
     "intro": "Choose the type of server. You can change this later in Settings.",
     "channels": "Channels DVR Server",

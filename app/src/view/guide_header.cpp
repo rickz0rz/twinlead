@@ -5,6 +5,7 @@
 #include <ctime>
 #include <iterator>
 
+#include "app_config.hpp"
 #include "ui/style.hpp"
 #include "ui/touch.hpp"
 
@@ -238,6 +239,47 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         }
         tabX += tab.width + gap;
     }
+}
+
+ServerLostStrip::ServerLostStrip()
+{
+    this->setAxis(brls::Axis::ROW);
+    this->setAlignItems(brls::AlignItems::CENTER);
+    this->setPadding(6, 16, 6, 16);
+    this->setMarginBottom(8);
+    this->setCornerRadius(6);
+    this->setBackgroundColor(style::recording());
+    label = new brls::Label();
+    label->setFontSize(18);
+    label->setTextColor(style::osdText());
+    label->setSingleLine(true);
+    this->addView(label);
+    subscription = server_lost_changed()->subscribe([this]() { update(); });
+    update();
+}
+
+ServerLostStrip::~ServerLostStrip() { server_lost_changed()->unsubscribe(subscription); }
+
+void ServerLostStrip::update()
+{
+    const auto& settings = config();
+    bool lost = server_lost() && !settings.server_url.empty();
+    if (lost) {
+        label->setText(brls::getStr("main/server/lost",
+                                    settings.server_name.empty() ? settings.server_url : settings.server_name));
+    }
+    this->setVisibility(lost ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+}
+
+void addServerLostStrip(brls::View* view)
+{
+    auto* parent = dynamic_cast<brls::Box*>(view ? view->getParent() : nullptr);
+    if (!parent) {
+        return;
+    }
+    const auto& children = parent->getChildren();
+    auto position = std::find(children.begin(), children.end(), view);
+    parent->addView(new ServerLostStrip(), (size_t)(position - children.begin()) + 1);
 }
 
 }  // namespace twinlead

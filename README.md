@@ -27,6 +27,7 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 - Recordings, with the saved watch position and commercial skip.
 - Search of the guide and the recordings.
 - Live updates: when a recording is scheduled, cancelled, added or deleted on the server or in another app, the guide and the library show the change.
+- When the app cannot reach the server for 3 seconds, a strip under the header says so. The app tries again. When the server answers, the strip goes away and the screens load again.
 - Built-in themes, and themes that you make.
 
 With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can delete a recording when the server allows it.

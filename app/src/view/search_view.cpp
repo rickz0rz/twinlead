@@ -109,8 +109,11 @@ SearchView::SearchView()
         header->setMarginBottom(14);
         header->setCurrent(GuideHeader::Tab::Search);
         this->addView(header);
+        addServerLostStrip(header);
     } else {
-        addLabel(this, "main/search/title"_i18n, 32, style::text(), 14)->setMarginLeft(40);
+        auto* title = addLabel(this, "main/search/title"_i18n, 32, style::text(), 14);
+        title->setMarginLeft(40);
+        addServerLostStrip(title);
     }
 
     // The text box, with the state of the search on its right.

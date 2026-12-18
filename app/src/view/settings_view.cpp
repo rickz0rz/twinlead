@@ -156,8 +156,11 @@ SettingsView::SettingsView()
         header->setMarginBottom(14);
         header->setCurrent(GuideHeader::Tab::Settings);
         this->addView(header);
+        addServerLostStrip(header);
     } else {
-        addLabel(this, "main/settings/title"_i18n, 32, style::text(), 14)->setMarginLeft(40);
+        auto* title = addLabel(this, "main/settings/title"_i18n, 32, style::text(), 14);
+        title->setMarginLeft(40);
+        addServerLostStrip(title);
     }
 
     auto* columns = new brls::Box(brls::Axis::ROW);

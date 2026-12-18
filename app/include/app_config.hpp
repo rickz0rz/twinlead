@@ -137,6 +137,11 @@ brls::VoidEvent* schedule_changed();
 brls::VoidEvent* recordings_changed();
 // Closes the live updates connection. Call it before the app stops.
 void stop_live_updates();
+// True when the live updates could not reach the server for 3 seconds. The live updates try
+// again, and the value is false again when the server answers.
+bool server_lost();
+// Fired when server_lost() changes. When the server is back, the screens load again.
+brls::VoidEvent* server_lost_changed();
 
 // Sent when the person asks for the guide again, from the settings.
 brls::VoidEvent* guide_refresh_requested();

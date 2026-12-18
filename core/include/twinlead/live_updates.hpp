@@ -101,9 +101,15 @@ std::string handshake_request(const std::string& url, const std::vector<std::str
 // Keeps the connection of a feed in a thread, and opens it again after an error. on_change gets
 // the changes of each batch, in that thread. After the connection opens again, it gets
 // kAllChanges, because notices can be lost while there is no connection.
+//
+// on_reachable tells, in that thread, when the server answers and when it stops. The server is
+// not reachable when the app cannot connect to it, or when an open stream ends. The server is
+// reachable when the stream opens, and also when it answers with an error status, for example
+// a server without live updates. The value is given only when it changes.
 class LiveUpdates {
 public:
-    LiveUpdates(LiveFeed feed, std::function<void(int)> on_change, std::function<void(const std::string&)> on_log);
+    LiveUpdates(LiveFeed feed, std::function<void(int)> on_change, std::function<void(const std::string&)> on_log,
+                std::function<void(bool)> on_reachable = nullptr);
     // Stops the thread and waits for it. This can take up to approximately 1 second.
     ~LiveUpdates();
     LiveUpdates(const LiveUpdates&) = delete;
@@ -111,13 +117,16 @@ public:
 
 private:
     void run();
-    void read_events(bool& opened);
-    void read_websocket(bool& opened);
+    void read_events(bool& opened, bool& answered);
+    void read_websocket(bool& opened, bool& answered);
     void deliver(int changes);
+    void set_reachable(bool reachable);
 
     LiveFeed feed_;
     std::function<void(int)> on_change_;
     std::function<void(const std::string&)> on_log_;
+    std::function<void(bool)> on_reachable_;
+    int reachable_ = -1;  // -1 before the first value.
     std::atomic<bool> stop_{false};
     ChangeBatcher batcher_;
     bool connected_before_ = false;

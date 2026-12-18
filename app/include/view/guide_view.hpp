@@ -68,6 +68,7 @@ private:
     brls::VoidEvent::Subscription serverChanged;
     brls::VoidEvent::Subscription scheduleChanged;
     brls::VoidEvent::Subscription playerClosed;
+    brls::VoidEvent::Subscription serverLost;
     brls::VoidEvent::Subscription refreshRequested;
 
     void applyClassicDetails();

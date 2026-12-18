@@ -76,8 +76,12 @@ void wait_socket(curl_socket_t socket, bool write, int ms)
 
 }  // namespace
 
-LiveUpdates::LiveUpdates(LiveFeed feed, std::function<void(int)> on_change, std::function<void(const std::string&)> on_log)
-    : feed_(std::move(feed)), on_change_(std::move(on_change)), on_log_(std::move(on_log))
+LiveUpdates::LiveUpdates(LiveFeed feed, std::function<void(int)> on_change, std::function<void(const std::string&)> on_log,
+                         std::function<void(bool)> on_reachable)
+    : feed_(std::move(feed)),
+      on_change_(std::move(on_change)),
+      on_log_(std::move(on_log)),
+      on_reachable_(std::move(on_reachable))
 {
     // The transport calls curl_global_init one time. Make one before the thread starts.
     CurlTransport transport;
@@ -95,16 +99,24 @@ void LiveUpdates::deliver(int changes)
     if (changes != kNoChange && !stop_ && on_change_) on_change_(changes);
 }
 
+void LiveUpdates::set_reachable(bool reachable)
+{
+    if (stop_ || reachable_ == (int)reachable) return;
+    reachable_ = reachable;
+    if (on_reachable_) on_reachable_(reachable);
+}
+
 void LiveUpdates::run()
 {
     int wait_seconds = 0;
     while (!stop_) {
         bool opened = false;
+        bool answered = false;
         try {
             if (feed_.server == LiveServer::ChannelsDvr) {
-                read_events(opened);
+                read_events(opened, answered);
             } else {
-                read_websocket(opened);
+                read_websocket(opened, answered);
             }
             if (!stop_ && on_log_) on_log_("The live updates connection closed");
         } catch (const std::exception& error) {
@@ -112,6 +124,9 @@ void LiveUpdates::run()
         }
         // Changes that came just before the end still count.
         deliver(batcher_.take(INT64_MAX));
+        // A stream that ended, or no answer: the server went away. An error status: the server
+        // is there, but it has no live updates for the app.
+        set_reachable(!opened && answered);
         wait_seconds = opened ? 1 : next_reconnect_seconds(wait_seconds);
         for (int64_t end = now_ms() + wait_seconds * 1000LL; !stop_ && now_ms() < end;) {
             std::this_thread::sleep_for(std::chrono::milliseconds(kWaitMs));
@@ -119,7 +134,7 @@ void LiveUpdates::run()
     }
 }
 
-void LiveUpdates::read_events(bool& opened)
+void LiveUpdates::read_events(bool& opened, bool& answered)
 {
     Easy easy;
     CURLM* multi = curl_multi_init();
@@ -148,8 +163,10 @@ void LiveUpdates::read_events(bool& opened)
         if (!opened) {
             long status = 0;
             curl_easy_getinfo(easy.handle, CURLINFO_RESPONSE_CODE, &status);
+            if (status >= 100) answered = true;
             if (status == 200) {
                 opened = true;
+                set_reachable(true);
                 if (on_log_) on_log_("Live updates connected");
                 if (connected_before_) batcher_.add(kAllChanges, now_ms());
                 connected_before_ = true;
@@ -170,7 +187,7 @@ void LiveUpdates::read_events(bool& opened)
     if (!failure.empty()) throw std::runtime_error(failure);
 }
 
-void LiveUpdates::read_websocket(bool& opened)
+void LiveUpdates::read_websocket(bool& opened, bool& answered)
 {
     Easy easy;
     if (!easy.handle) throw std::runtime_error("curl_easy_init failed");
@@ -248,11 +265,13 @@ void LiveUpdates::read_websocket(bool& opened)
                 continue;
             }
             std::string status = head.substr(0, head.find("\r\n"));
+            answered = true;
             if (status.find(" 101") == std::string::npos) {
                 throw std::runtime_error("The server refused the WebSocket: " + status);
             }
             upgraded = true;
             opened = true;
+            set_reachable(true);
             if (on_log_) on_log_("Live updates connected");
             if (connected_before_) batcher_.add(kAllChanges, now);
             connected_before_ = true;

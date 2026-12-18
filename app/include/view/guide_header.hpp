@@ -51,4 +51,20 @@ private:
     int logoHeight = 0;
 };
 
+// The strip under the header that says "Couldn't reach <server>. Trying again..." while
+// server_lost() is true. The Xbox and Windows app shows the same strip.
+class ServerLostStrip : public brls::Box {
+public:
+    ServerLostStrip();
+    ~ServerLostStrip() override;
+
+private:
+    void update();
+    brls::Label* label = nullptr;
+    brls::VoidEvent::Subscription subscription;
+};
+
+// Puts a ServerLostStrip in the parent of view, just after view.
+void addServerLostStrip(brls::View* view);
+
 }  // namespace twinlead

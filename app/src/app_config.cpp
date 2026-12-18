@@ -29,6 +29,42 @@ brls::VoidEvent g_recordings_changed;
 // change of an old connection is not sent.
 std::unique_ptr<twinlead::LiveUpdates> g_live;
 int g_live_number = 0;
+// The server-lost strip waits this long, so that a server that restarts does not show it.
+constexpr long kServerLostDelayMs = 3000;
+bool g_server_lost = false;
+bool g_server_reachable = true;
+size_t g_server_lost_task = 0;
+brls::VoidEvent g_server_lost_changed;
+
+void set_server_lost(bool lost)
+{
+    if (lost == g_server_lost) {
+        return;
+    }
+    g_server_lost = lost;
+    g_server_lost_changed.fire();
+}
+
+// Called on the UI thread with the state of the server of the live updates.
+void set_server_reachable(bool reachable)
+{
+    g_server_reachable = reachable;
+    if (g_server_lost_task) {
+        brls::cancelDelay(g_server_lost_task);
+        g_server_lost_task = 0;
+    }
+    if (reachable) {
+        set_server_lost(false);
+        return;
+    }
+    int number = g_live_number;
+    g_server_lost_task = brls::delay(kServerLostDelayMs, [number]() {
+        g_server_lost_task = 0;
+        if (number == g_live_number && !g_server_reachable) {
+            set_server_lost(true);
+        }
+    });
+}
 
 // The configuration file in the folder with the given name.
 std::string config_file_path(const char* folder)
@@ -224,6 +260,8 @@ void start_live_updates()
         brls::async([old = std::shared_ptr<twinlead::LiveUpdates>(std::move(g_live))]() {});
     }
     int number = ++g_live_number;
+    // A new server, or no server: nothing is lost yet.
+    set_server_reachable(true);
     auto feed = g_backend ? g_backend->live_feed() : std::nullopt;
     if (!feed) {
         return;
@@ -241,7 +279,16 @@ void start_live_updates()
     };
     // The messages have no token and no URL.
     auto onLog = [](const std::string& text) { brls::Logger::info("{}", text); };
-    g_live = std::make_unique<twinlead::LiveUpdates>(std::move(*feed), onChange, onLog);
+    auto onReachable = [number](bool reachable) {
+        brls::sync([number, reachable]() {
+            if (number != g_live_number) {
+                return;
+            }
+            brls::Logger::info("Live updates: the server is {}", reachable ? "reachable" : "not reachable");
+            set_server_reachable(reachable);
+        });
+    };
+    g_live = std::make_unique<twinlead::LiveUpdates>(std::move(*feed), onChange, onLog, onReachable);
 }
 
 void set_backend(std::shared_ptr<twinlead::Backend> backend)
@@ -535,6 +582,10 @@ std::string take_played_channel()
     g_played_channel_set = true;
     return number;
 }
+
+bool server_lost() { return g_server_lost; }
+
+brls::VoidEvent* server_lost_changed() { return &g_server_lost_changed; }
 
 brls::VoidEvent* player_closed()
 {
