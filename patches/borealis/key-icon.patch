@@ -1,0 +1,33 @@
+--- a/library/include/borealis/views/hint.hpp
++++ b/library/include/borealis/views/hint.hpp
+@@ -31,6 +31,10 @@
+     Hint(std::shared_ptr<Action> action, bool allowAButtonTouch = false);
+     static std::string getKeyIcon(ControllerButton button, bool ignoreKeysSwap = false);
+ 
++    // When set, getKeyIcon calls this function first, with the button before the swap of the
++    // keys. An empty result gives the usual icon.
++    static std::function<std::string(ControllerButton)> keyIconOverride;
++
+   private:
+     std::shared_ptr<Action> action;
+ 
+--- a/library/lib/views/hint.cpp
++++ b/library/lib/views/hint.cpp
+@@ -79,8 +79,17 @@
+     }
+ }
+ 
++std::function<std::string(ControllerButton)> Hint::keyIconOverride;
++
+ std::string Hint::getKeyIcon(ControllerButton button, bool ignoreKeysSwap)
+ {
++    if (keyIconOverride)
++    {
++        std::string icon = keyIconOverride(button);
++        if (!icon.empty())
++            return icon;
++    }
++
+     if (!ignoreKeysSwap)
+         button = InputManager::mapControllerState(button);
+ 

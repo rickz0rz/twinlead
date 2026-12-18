@@ -6,6 +6,7 @@
 #include <ctime>
 
 #include "app_config.hpp"
+#include "ui/keys.hpp"
 #include "ui/style.hpp"
 #include "ui/touch.hpp"
 
@@ -98,6 +99,7 @@ PlayerView::PlayerView(PlayQueue queue)
     this->inflateFromXMLRes("xml/views/player.xml");
     this->setFocusable(true);
     this->setHideHighlight(true);
+    keysSubscription = keys::onChange([this]() { hints->setText(keys::text(hintText)); });
     this->setHideClickAnimation(true);
 
     this->registerAction("hints/back"_i18n, brls::BUTTON_B, [this](brls::View*) {
@@ -196,6 +198,7 @@ PlayerView::PlayerView(PlayQueue queue)
 
 PlayerView::~PlayerView()
 {
+    keysSubscription();
     MpvPlayer::instance().getEvent()->unsubscribe(playerSubscription);
     // Save the position before stop() clears it. The view that opened the player updates after
     // the server has the position.
@@ -221,10 +224,11 @@ void PlayerView::play(size_t index)
     // Up and down change the channel only for live TV with more than one channel. Left and right
     // seek only in a recording.
     if (item.live) {
-        hints->setText(queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n);
+        hintText = queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n;
     } else {
-        hints->setText("main/player/hints_recording"_i18n);
+        hintText = "main/player/hints_recording"_i18n;
     }
+    hints->setText(keys::text(hintText));
     stopLiveStream();
     playCount++;
     opening = false;
@@ -406,22 +410,18 @@ void PlayerView::measureHints(NVGcontext* vg)
     size_t start = 0;
     while (start < text.size()) {
         size_t end = text.find(kSeparator, start);
-        size_t partEnd = end == std::string::npos ? text.size() : end;
         size_t next = end == std::string::npos ? text.size() : end + kSeparator.size();
         float right = hints->getX() + nvgTextBounds(vg, 0, 0, text.c_str(), text.c_str() + next, bounds);
-        // The icons are private use code points from U+E0E0: three bytes in UTF-8.
-        brls::ControllerButton button = brls::_BUTTON_MAX;
-        if (partEnd - start >= 3 && (unsigned char)text[start] == 0xEE) {
-            int code = (((unsigned char)text[start + 1] & 0x3F) << 6) | ((unsigned char)text[start + 2] & 0x3F);
-            switch (0xE000 | code) {
-                case 0xE0E0: button = brls::BUTTON_A; break;
-                case 0xE0E1: button = brls::BUTTON_B; break;
-                case 0xE0E2: button = brls::BUTTON_X; break;
-                case 0xE0E3: button = brls::BUTTON_Y; break;
-                case 0xE0EF: button = brls::BUTTON_START; break;
-                case 0xE0F0: button = brls::BUTTON_BACK; break;
-                default: break;  // The arrows: a swipe does what they do.
-            }
+        // The arrows give no button: a swipe does what they do.
+        brls::ControllerButton button = keys::buttonAt(text, start);
+        switch (button) {
+            case brls::BUTTON_A:
+            case brls::BUTTON_B:
+            case brls::BUTTON_X:
+            case brls::BUTTON_Y:
+            case brls::BUTTON_START:
+            case brls::BUTTON_BACK: break;
+            default: button = brls::_BUTTON_MAX; break;
         }
         if (button != brls::_BUTTON_MAX) {
             hintParts.push_back(HintPart{left, right, button});
@@ -684,7 +684,7 @@ void PlayerView::drawSkipPrompt(NVGcontext* vg, float x, float y, float width, f
     constexpr float kMargin = 40;
     constexpr float kPaddingX = 22;
     constexpr float kHeight = 56;
-    std::string text = "\uE0E2  " + "main/player/skip_commercial"_i18n;
+    std::string text = keys::icon(brls::BUTTON_X) + "  " + "main/player/skip_commercial"_i18n;
     nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
     nvgFontSize(vg, 22);
     float bounds[4];

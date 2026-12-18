@@ -8,7 +8,8 @@ releases of the app cannot contain them. This script makes two fonts that replac
   Thus the text has the same line height as on the Switch, and the layouts stay the same.
 - TwinleadButtons.ttf: the button icons of the hints. The icons use the code points of the
   Switch icon font, so the text and Borealis need no changes. The labels are the labels of the
-  Steam Deck: L1, R1, L2, R2, the View button for - and the Menu button for +.
+  Steam Deck: L1, R1, L2, R2, the View button for - and the Menu button for +. From U+EE00,
+  the font also has the keyboard keys, for the hints when the last input was a keyboard.
 
 Both fonts are under the SIL Open Font License 1.1, because they come from Noto Sans.
 
@@ -199,7 +200,64 @@ def make_icons(bold):
     return icons
 
 
-def build_icon_font(icons, path):
+# The keyboard keys of the hints, from U+EE00. The Switch fonts and Material Icons have no
+# glyphs there. The order
+# is the same as in app/src/ui/keys.cpp.
+KEYS = ["Enter", "Esc", "X", "Y", "L", "R", "Q", "E", "+", "-", "up", "down", "left", "right"]
+KEY_FIRST = 0xEE00
+
+
+def make_keys(bold):
+    """Key caps: a rounded box with the key name cut out. A long name makes a wide box."""
+    icons = {}
+    advances = {}
+    half = 0.78 * R
+    word_height = 0.62 * R
+    for index, name in enumerate(KEYS):
+        code = KEY_FIRST + index
+        if name in ("up", "down", "left", "right"):
+            label = arrow(name)
+            width = 2 * half
+        else:
+            height = word_height if len(name) > 1 else 0.8 * R
+            # The + and - glyphs are smaller than the letters, so make them larger.
+            if name in ("+", "-"):
+                height = 1.1 * R
+            # Draw - as the minus sign, which is as wide as +.
+            name = "\u2212" if name == "-" else name
+            label = text(bold, name, 0, 0, height)
+            x0, _, x1, _ = label.bounds
+            width = max(2 * half, x1 - x0 + 0.9 * R)
+            # Move the label to the center of the box.
+            label = text(bold, name, width / 2 + 0.06 * R, CY, height)
+        box = rect(0.06 * R, CY - half, width + 0.06 * R, CY + half, 0.3 * R)
+        if name in ("up", "down", "left", "right"):
+            label = translate(label, width / 2 + 0.06 * R, CY)
+        icons[code] = minus(box, label)
+        advances[code] = round(width + 0.12 * R)
+    return icons, advances
+
+
+def arrow(direction):
+    """A triangle that points in the direction, with its center on (0, 0)."""
+    s = 0.36 * R
+    points = {
+        "up": [(-s, -0.6 * s), (s, -0.6 * s), (0, 0.8 * s)],
+        "down": [(-s, 0.6 * s), (s, 0.6 * s), (0, -0.8 * s)],
+        "left": [(0.6 * s, -s), (0.6 * s, s), (-0.8 * s, 0)],
+        "right": [(-0.6 * s, -s), (-0.6 * s, s), (0.8 * s, 0)],
+    }
+    return polygon(points[direction])
+
+
+def translate(path, dx, dy):
+    result = pathops.Path()
+    path.draw(TransformPen(result.getPen(), (1, 0, 0, 1, dx, dy)))
+    return result
+
+
+def build_icon_font(icons, path, advances=None):
+    advances = advances or {}
     names = [".notdef"] + [f"uni{code:04X}" for code in sorted(icons)]
     glyphs = {".notdef": TTGlyphPen(None).glyph()}
     metrics = {".notdef": (EM, 0)}
@@ -217,7 +275,8 @@ def build_icon_font(icons, path):
     for name in names:
         glyph = glyphs[name]
         glyph.recalcBounds(fb.font["glyf"])
-        metrics[name] = (EM, getattr(glyph, "xMin", 0))
+        code = int(name[3:], 16) if name.startswith("uni") else None
+        metrics[name] = (advances.get(code, EM), getattr(glyph, "xMin", 0))
     fb.setupHorizontalMetrics(metrics)
     fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT)
     fb.setupNameTable({
@@ -267,7 +326,10 @@ def main():
     cache.mkdir(exist_ok=True)
     regular = TTFont(download("NotoSans-Regular", cache))
     bold = TTFont(download("NotoSans-Bold", cache))
-    build_icon_font(make_icons(bold), output / "TwinleadButtons.ttf")
+    icons = make_icons(bold)
+    keys, advances = make_keys(bold)
+    icons.update(keys)
+    build_icon_font(icons, output / "TwinleadButtons.ttf", advances)
     build_text_font(regular, output / "TwinleadSans-Regular.ttf")
     print(f"Fonts: {output}")
     return 0

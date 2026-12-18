@@ -129,6 +129,10 @@ private:
     // False after the view is deleted. The callbacks of the background threads read it.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     brls::Event<PlayerEvent>::Subscription playerSubscription;
+    // The hint text before the change of the icons to keys, and the end of the subscription to
+    // the input type.
+    std::string hintText;
+    std::function<void()> keysSubscription;
 
     BRLS_BIND(brls::Box, osdTop, "player/osd_top");
     BRLS_BIND(brls::Box, osdBottom, "player/osd_bottom");

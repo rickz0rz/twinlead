@@ -31,6 +31,7 @@
 #include "log_timing.hpp"
 #include "platform/profile.hpp"
 #include "ui/image_cache.hpp"
+#include "ui/keys.hpp"
 #include "ui/style.hpp"
 #include "view/guide_grid.hpp"
 #include "view/guide_header.hpp"
@@ -116,7 +117,9 @@ static void addKeyboardButtons()
                 return;
             }
             // GLFW repeats a held key. Send one press for each press of the key.
-            if (!held.insert(state.key).second || state.mods != 0 || editingText()) {
+            // + is Shift and = on most keyboards. Thus Shift is allowed for =.
+            int mods = button == brls::BUTTON_START ? state.mods & ~brls::BRLS_KBD_MODIFIER_SHIFT : state.mods;
+            if (!held.insert(state.key).second || mods != 0 || editingText()) {
                 return;
             }
             brls::Application::onControllerButtonPressed(button, false);
@@ -302,8 +305,10 @@ int main(int argc, char* argv[])
     scheduleTestInput();
     addKeyboardButtons();
 #endif
+    twinlead::keys::init();
 
     while (brls::Application::mainLoop()) {
+        twinlead::keys::poll();
     }
 
     return EXIT_SUCCESS;

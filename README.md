@@ -73,13 +73,15 @@ On a computer, use these keys for the buttons of the Switch. A game controller a
 |---|---|
 | A | Enter |
 | B | Escape |
-| + | = (or + on the keypad) |
+| + | = or Shift and = (or + on the keypad) |
 | − | - (or - on the keypad) |
 | X, Y, L, R | X, Y, L, R |
 | ZL, ZR | Q, E |
 | D-pad | Arrow keys |
 
 The keys for +, −, X, Y, L and R do not operate in the text dialog, for example when you enter a server address.
+
+The hints at the bottom of the screen show the keys after you push a key. They show the buttons after you push a button on a controller. At the start, they show the buttons only if a controller is connected.
 
 In the guide:
 
