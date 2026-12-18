@@ -342,6 +342,38 @@ TEST_CASE("the Jellyfin recording settings have the default padding and the free
     CHECK_FALSE(settings.disk);
 }
 
+TEST_CASE("without a recordings library, the Jellyfin free space comes from the recording path")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Timers/Defaults"] = {200, R"({"PrePaddingSeconds": 0, "PostPaddingSeconds": 0})"};
+    transport->routes["GET /LiveTv/Recordings/Folders"] = {200, R"({"Items": []})"};
+    transport->routes["GET /System/Info/Storage"] = {200, R"json({
+      "ProgramDataFolder": {"Path": "/srv/jellyfin", "FreeSpace": 30, "UsedSpace": 70},
+      "Libraries": [
+        {"Id": "lib-media", "Name": "Media", "Folders": [{"Path": "/media", "FreeSpace": 100, "UsedSpace": 900}]},
+        {"Id": "lib-tv", "Name": "TV", "Folders": [{"Path": "/media/tv", "FreeSpace": 200, "UsedSpace": 800}]}]})json"};
+    transport->routes["GET /System/Configuration/livetv"] = {200, R"({"RecordingPath": "/media/tv/recordings/"})"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    // The folder with the longest path that has the recording path.
+    auto settings = backend.recording_settings();
+    REQUIRE(settings.disk);
+    CHECK(settings.disk->free == 200);
+    CHECK(settings.disk->total == 1000);
+
+    // Without a recording path, the server records into its program data folder.
+    transport->routes["GET /System/Configuration/livetv"] = {200, R"({"RecordingPath": ""})"};
+    settings = backend.recording_settings();
+    REQUIRE(settings.disk);
+    CHECK(settings.disk->free == 30);
+    CHECK(settings.disk->total == 100);
+
+    // A path that no folder has gives no free space.
+    transport->routes["GET /System/Configuration/livetv"] = {200, R"({"RecordingPath": "D:\\Recordings"})"};
+    CHECK_FALSE(backend.recording_settings().disk);
+}
+
 TEST_CASE("a Jellyfin timer with a conflict status has a conflict")
 {
     auto transport = std::make_shared<JellyfinTransport>();

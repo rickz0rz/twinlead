@@ -230,30 +230,86 @@ RecordingSettings Client::recording_settings() const
                                             (int)number(defaults, "PostPaddingSeconds").value_or(0)};
     }
     try {
-        const std::string folders_path = "/LiveTv/Recordings/Folders";
-        auto folders = parse_body(request("GET", folders_path + "?userId=" + encode(user_id_)), folders_path);
-        std::set<std::string> ids;
-        for (const auto& item : list(folders, "Items")) {
-            ids.insert(text(item, "Id"));
-        }
-        const std::string storage_path = "/System/Info/Storage";
-        auto storage = parse_body(request("GET", storage_path), storage_path);
-        for (const auto& library : list(storage, "Libraries")) {
-            if (!ids.count(text(library, "Id"))) continue;
-            for (const auto& folder : list(library, "Folders")) {
-                // -1 means that the server does not know, for example for a network folder.
-                int64_t free = number(folder, "FreeSpace").value_or(-1);
-                int64_t used = number(folder, "UsedSpace").value_or(-1);
-                if (free >= 0 && used >= 0) {
-                    settings.disk = DiskSpace{free, free + used};
-                    return settings;
-                }
-            }
-        }
+        settings.disk = recordings_disk();
     } catch (const std::exception&) {
         // Only an administrator can read the storage. The other users get status 403.
     }
     return settings;
+}
+
+namespace {
+
+// The space of a folder of /System/Info/Storage. -1 means that the server does not know, for
+// example for a network folder.
+std::optional<DiskSpace> folder_space(const json& folder)
+{
+    int64_t free = number(folder, "FreeSpace").value_or(-1);
+    int64_t used = number(folder, "UsedSpace").value_or(-1);
+    if (free < 0 || used < 0) return std::nullopt;
+    return DiskSpace{free, free + used};
+}
+
+// The path with "/" for each separator and no separator at the end, for a prefix match.
+std::string folder_key(std::string path)
+{
+    std::replace(path.begin(), path.end(), '\\', '/');
+    while (!path.empty() && path.back() == '/') path.pop_back();
+    return path + "/";
+}
+
+}  // namespace
+
+std::optional<DiskSpace> Client::recordings_disk() const
+{
+    const std::string storage_path = "/System/Info/Storage";
+    auto storage = parse_body(request("GET", storage_path), storage_path);
+
+    // 1. A library that the server gives as a recordings folder.
+    const std::string folders_path = "/LiveTv/Recordings/Folders";
+    auto folders = parse_body(request("GET", folders_path + "?userId=" + encode(user_id_)), folders_path);
+    std::set<std::string> ids;
+    for (const auto& item : list(folders, "Items")) {
+        ids.insert(text(item, "Id"));
+    }
+    for (const auto& library : list(storage, "Libraries")) {
+        if (!ids.count(text(library, "Id"))) continue;
+        for (const auto& folder : list(library, "Folders")) {
+            if (auto space = folder_space(folder)) return space;
+        }
+    }
+
+    // 2. The recording path of the Live TV settings: the folder that has it, with the longest
+    // path. Without a recording path, the server records into its program data folder.
+    const std::string config_path = "/System/Configuration/livetv";
+    auto config = parse_body(request("GET", config_path), config_path);
+    std::string recording;
+    for (const char* key : {"RecordingPath", "SeriesRecordingPath", "MovieRecordingPath"}) {
+        recording = text(config, key);
+        if (!recording.empty()) break;
+    }
+    if (recording.empty()) {
+        return folder_space(member(storage, "ProgramDataFolder"));
+    }
+    std::string target = folder_key(recording);
+    std::optional<DiskSpace> best;
+    size_t best_length = 0;
+    auto consider = [&](const json& folder) {
+        std::string path = text(folder, "Path");
+        if (path.empty()) return;
+        std::string key = folder_key(path);
+        auto space = folder_space(folder);
+        if (space && target.compare(0, key.size(), key) == 0 && key.size() > best_length) {
+            best = space;
+            best_length = key.size();
+        }
+    };
+    for (const auto& library : list(storage, "Libraries")) {
+        for (const auto& folder : list(library, "Folders")) consider(folder);
+    }
+    for (const auto& item : storage.items()) {
+        if (item.value().is_object()) consider(item.value());
+    }
+    return best;
 }
 
 bool Client::set_favorite(const std::string& item_id, bool favorite) const

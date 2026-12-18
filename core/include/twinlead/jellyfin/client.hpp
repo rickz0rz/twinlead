@@ -189,6 +189,8 @@ public:
     void delete_item(const std::string& item_id) const;
 
 private:
+    // The space of the disk of the recordings. Throws when the user is not an administrator.
+    std::optional<DiskSpace> recordings_disk() const;
     std::string authorization() const;
     std::string request(const std::string& method, const std::string& path_and_query,
                         const std::string& body = "") const;
