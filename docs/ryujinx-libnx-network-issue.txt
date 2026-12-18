@@ -1,0 +1,52 @@
+How it works:
+1. The cause: in libnx, recv() passes its buffer to the BSD service in one of two ways, depending on size.
+   - 32768 bytes or less: the buffer goes through the service's pointer buffer. Its size is a 16-bit value in the request.
+   - More than 32768 bytes: the buffer goes in a separate B descriptor.
+2. Bug 1: Ryujinx reads that 16-bit size as signed. 32768 is the only valid size that reads as negative (−32768), so recv() with exactly 32768 bytes makes Ryujinx throw.
+3. Bug 2: for more than 32768 bytes, Ryujinx takes the empty pointer-buffer entry instead of the B descriptor. recv() gets 0 bytes of room and returns 0.
+4. The test: you only need a socket that has data waiting, then a recv() of each size. A connection to yourself on 127.0.0.1 gives you that without a server.
+
+Minimal version:
+#include <switch.h>
+#include <stdio.h>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <arpa/inet.h>
+
+int main(void) {
+    consoleInit(NULL);
+    socketInitializeDefault();
+
+    struct sockaddr_in a = { .sin_family = AF_INET, .sin_port = htons(47123),
+                             .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+    int l = socket(AF_INET, SOCK_STREAM, 0);
+    bind(l, (struct sockaddr*)&a, sizeof a);
+    listen(l, 1);
+    int c = socket(AF_INET, SOCK_STREAM, 0);
+    connect(c, (struct sockaddr*)&a, sizeof a);
+    int s = accept(l, NULL, NULL);
+
+    static char buf[32769];
+    int sizes[] = { 32767, 32768, 32769 };
+    for (int i = 0; i < 3; i++) {
+        send(s, buf, sizes[i], 0);                        // put data in the socket
+        printf("recv(%d) = %zd\n", sizes[i], recv(c, buf, sizes[i], 0));
+        consoleUpdate(NULL);
+    }
+    while (appletMainLoop()) consoleUpdate(NULL);         // stay on screen
+}
+
+Expected output:
+- Console: all three lines show a positive number.
+- Stock Ryujinx: the 32768 line never prints, and the Ryujinx log shows OverflowException.
+- Ryujinx with only the first fix: the 32769 line prints 0.
+
+To build it: copy /opt/devkitpro/examples/switch/templates/application, put your main.c in source/, and run make. The template's Makefile already links libnx.
+
+Things I left out of the short version, because none of them is needed to show the bug:
+- error checks
+- the log file and its fsync (Ryujinx holds file writes in a buffer until the program calls fsync)
+- SO_REUSEADDR
+- the + button to exit
+- the 8192 case
+
