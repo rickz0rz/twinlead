@@ -6,6 +6,7 @@
 #include <ctime>
 #include <exception>
 #include <optional>
+#include <set>
 
 #include <nlohmann/json.hpp>
 
@@ -217,6 +218,42 @@ Client::Client(std::string base_url, ClientInfo client, std::string token, std::
     while (!base_url_.empty() && base_url_.back() == '/') {
         base_url_.pop_back();
     }
+}
+
+RecordingSettings Client::recording_settings() const
+{
+    RecordingSettings settings;
+    {
+        const std::string path = "/LiveTv/Timers/Defaults";
+        auto defaults = parse_body(request("GET", path), path);
+        settings.padding = RecordingPadding{(int)number(defaults, "PrePaddingSeconds").value_or(0),
+                                            (int)number(defaults, "PostPaddingSeconds").value_or(0)};
+    }
+    try {
+        const std::string folders_path = "/LiveTv/Recordings/Folders";
+        auto folders = parse_body(request("GET", folders_path + "?userId=" + encode(user_id_)), folders_path);
+        std::set<std::string> ids;
+        for (const auto& item : list(folders, "Items")) {
+            ids.insert(text(item, "Id"));
+        }
+        const std::string storage_path = "/System/Info/Storage";
+        auto storage = parse_body(request("GET", storage_path), storage_path);
+        for (const auto& library : list(storage, "Libraries")) {
+            if (!ids.count(text(library, "Id"))) continue;
+            for (const auto& folder : list(library, "Folders")) {
+                // -1 means that the server does not know, for example for a network folder.
+                int64_t free = number(folder, "FreeSpace").value_or(-1);
+                int64_t used = number(folder, "UsedSpace").value_or(-1);
+                if (free >= 0 && used >= 0) {
+                    settings.disk = DiskSpace{free, free + used};
+                    return settings;
+                }
+            }
+        }
+    } catch (const std::exception&) {
+        // Only an administrator can read the storage. The other users get status 403.
+    }
+    return settings;
 }
 
 bool Client::set_favorite(const std::string& item_id, bool favorite) const
@@ -518,6 +555,7 @@ std::vector<RecordingJob> Client::timers(const std::map<std::string, std::string
         job.rule_id = text(item, "SeriesTimerId");
         job.skipped = status == "Cancelled";
         job.failed = status == "Error" || status == "ConflictedNotOk";
+        job.conflict = status == "ConflictedOk" || status == "ConflictedNotOk";
         job.airing = std::move(airing);
         jobs.push_back(std::move(job));
     }

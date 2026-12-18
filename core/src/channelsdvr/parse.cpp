@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <nlohmann/json.hpp>
+#include <optional>
 #include <stdexcept>
 
 namespace twinlead::channelsdvr::parse {
@@ -387,21 +388,72 @@ std::vector<RecordingRule> recording_rules(std::string_view text) { return read_
 
 RecordingRule recording_rule(std::string_view text) { return read_rule(json::parse(text)); }
 
-std::string new_pass_request(const Airing& airing, bool new_only)
+namespace {
+
+// A number that the server sends as text or as a number. Empty text and other values give
+// nothing.
+std::optional<int64_t> number_value(const json& object, const char* key)
+{
+    auto found = object.find(key);
+    if (found == object.end()) return std::nullopt;
+    if (found->is_number_integer()) return found->get<int64_t>();
+    if (found->is_number()) return (int64_t)found->get<double>();
+    if (found->is_string()) {
+        try {
+            size_t used = 0;
+            auto text = found->get<std::string>();
+            int64_t value = std::stoll(text, &used);
+            if (used == text.size()) return value;
+        } catch (const std::exception&) {
+        }
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
+RecordingSettings dvr_settings(std::string_view text)
+{
+    json dvr = json::parse(text);
+    RecordingSettings settings;
+    if (!dvr.is_object()) return settings;
+    auto padding = dvr.find("padding");
+    if (padding != dvr.end() && padding->is_object()) {
+        settings.padding = RecordingPadding{(int)number_value(*padding, "start").value_or(0),
+                                            (int)number_value(*padding, "end").value_or(0)};
+    }
+    auto disk = dvr.find("disk");
+    if (disk != dvr.end() && disk->is_object()) {
+        auto free = number_value(*disk, "free");
+        auto total = number_value(*disk, "total");
+        if (free && total && *total > 0) {
+            settings.disk = DiskSpace{*free, *total};
+        }
+    }
+    return settings;
+}
+
+std::string new_pass_request(const Airing& airing, bool new_only, const RecordingPadding& padding)
 {
     json eq = {{"SeriesID", airing.series_id}};
     if (new_only) {
         eq["Tags"] = "New";
     }
-    json body = {{"Name", airing.title}, {"EQ", eq}};
+    json body = {{"Name", airing.title},
+                 {"EQ", eq},
+                 {"PaddingStart", std::max(0, padding.start_seconds)},
+                 {"PaddingEnd", std::max(0, padding.end_seconds)}};
     if (!airing.image.empty()) {
         body["Image"] = airing.image;
     }
     return body.dump();
 }
 
-std::string new_job_request(std::string_view guide_json, const Airing& airing)
+std::string new_job_request(std::string_view guide_json, const Airing& airing, const RecordingPadding& padding,
+                            int64_t now)
 {
+    int start = airing.time > now ? std::max(0, padding.start_seconds) : 0;
+    int end = std::max(0, padding.end_seconds);
     json guide = json::parse(guide_json);
     if (!guide.is_array()) {
         return "";
@@ -417,8 +469,8 @@ std::string new_job_request(std::string_view guide_json, const Airing& airing)
             }
             json body = {
                 {"Name", get<std::string>(item, "Title")},
-                {"Time", airing.time},
-                {"Duration", get<int>(item, "Duration")},
+                {"Time", airing.time - start},
+                {"Duration", get<int>(item, "Duration") + start + end},
                 {"Channels", json::array({airing.channel})},
                 {"Airing", item},
             };

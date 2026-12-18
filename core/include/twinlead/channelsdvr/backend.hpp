@@ -73,6 +73,8 @@ public:
         return now;
     }
 
+    RecordingSettings recording_settings() const override { return client_->recording_settings(); }
+
     // The event stream of the server.
     std::optional<LiveFeed> live_feed() const override
     {

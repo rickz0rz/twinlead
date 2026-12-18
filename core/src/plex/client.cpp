@@ -533,6 +533,11 @@ std::vector<Dvr> Client::dvrs() const
         dvr.uuid = text(item, "uuid");
         dvr.epg_identifier = text(item, "epgIdentifier");
         dvr.lineup_title = text(item, "lineupTitle");
+        for (const auto& setting : list(item, "Setting")) {
+            auto id = text(setting, "id");
+            if (id == "startOffsetMinutes") dvr.padding.start_seconds = (int)number(setting, "value") * 60;
+            if (id == "endOffsetMinutes") dvr.padding.end_seconds = (int)number(setting, "value") * 60;
+        }
         for (const auto& entry : list(item, "Device")) {
             TunerDevice device;
             device.key = text(entry, "key");
@@ -812,6 +817,11 @@ std::vector<RecordingJob> Client::scheduled_recordings() const
             job.rule_id = job.subscription_id;
         }
         job.failed = status == "error";
+        job.error = text(operation, "error");
+        // The other grabs that need the same tuners.
+        auto conflicts = operation.find("Conflicts");
+        job.conflict = conflicts != operation.end() && conflicts->is_object() &&
+                       !list(*conflicts, "MediaGrabOperation").empty();
         jobs.push_back(std::move(job));
     }
     return jobs;

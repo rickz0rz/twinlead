@@ -1,5 +1,7 @@
 #include "twinlead/channelsdvr/client.hpp"
 
+#include <ctime>
+
 #include "twinlead/channelsdvr/parse.hpp"
 
 namespace twinlead::channelsdvr {
@@ -117,12 +119,29 @@ void Client::set_watched(const std::string& file_id, bool watched) const
 
 void Client::delete_recording(const std::string& file_id) const { send("DELETE", "/dvr/files/" + escape_segment(file_id)); }
 
+namespace {
+
+// The default padding of the server. A new recording has no padding when the server does not
+// give it.
+RecordingPadding default_padding(const Client& client)
+{
+    try {
+        return client.recording_settings().padding.value_or(RecordingPadding{});
+    } catch (const std::exception&) {
+        return {};
+    }
+}
+
+}  // namespace
+
+RecordingSettings Client::recording_settings() const { return parse::dvr_settings(get("/dvr")); }
+
 RecordingJob Client::schedule_recording(const Airing& airing) const
 {
     // A window of one second gives the airings that are on at the start time.
     std::string guide = get(std::string("/devices/") + kAnyDevice + "/guide?time=" + std::to_string(airing.time) +
                             "&duration=1");
-    std::string body = parse::new_job_request(guide, airing);
+    std::string body = parse::new_job_request(guide, airing, default_padding(*this), (int64_t)std::time(nullptr));
     if (body.empty()) {
         throw std::runtime_error("The guide of the server does not have this airing");
     }
@@ -143,7 +162,8 @@ RecordingRule Client::create_series_pass(const Airing& airing, bool new_only) co
     if (airing.series_id.empty()) {
         throw std::invalid_argument("The airing has no series identifier");
     }
-    return parse::recording_rule(send("POST", "/dvr/rules/new", parse::new_pass_request(airing, new_only)));
+    return parse::recording_rule(
+        send("POST", "/dvr/rules/new", parse::new_pass_request(airing, new_only, default_padding(*this))));
 }
 
 void Client::delete_rule(const std::string& rule_id) const { send("DELETE", "/dvr/rules/" + escape_segment(rule_id)); }

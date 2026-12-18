@@ -507,8 +507,13 @@ void RecordingsList::drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, 
                           "   " + airing.channel + "   " +
                           std::to_string(std::max(1, airing.duration / 60)) + " " + "main/recordings/minutes"_i18n;
     int64_t now = (int64_t)std::time(nullptr);
+    // A recording that will not happen, or may not, says so.
     if (job.skipped) {
         details += "   " + "main/program/chip_skipped"_i18n;
+    } else if (job.failed) {
+        details += "   " + "main/recordings/failed"_i18n + (job.error.empty() ? "" : ": " + job.error);
+    } else if (job.conflict) {
+        details += "   " + "main/recordings/conflict"_i18n;
     } else if (airing.time <= now) {
         details += "   " + "main/recordings/recording"_i18n;
     }

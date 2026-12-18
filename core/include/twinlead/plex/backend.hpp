@@ -69,6 +69,9 @@ public:
     // plex.tv keeps the favorite channels of the account. A change sends the full list again,
     // with the favorites of other servers.
     bool can_favorite() const override { return true; }
+
+    // The padding of the first DVR. Plex gives no free space.
+    RecordingSettings recording_settings() const override;
     bool set_favorite(const GuideChannelInfo& channel, bool favorite) const override;
 
 private:

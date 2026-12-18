@@ -541,6 +541,22 @@ TEST_CASE("the Plex backend marks the favorite channels of plex.tv and changes t
     CHECK(list[1]["id"] == "free-1");
 }
 
+TEST_CASE("the Plex recording settings have the padding of the first DVR and no disk")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, R"json({"MediaContainer": {"Dvr": [{"key": "7",
+      "epgIdentifier": "tv.plex.providers.epg.cloud:7", "Setting": [
+        {"id": "startOffsetMinutes", "value": "2"}, {"id": "endOffsetMinutes", "value": "5"},
+        {"id": "recordPartials", "value": "true"}]}]}})json"};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    auto settings = backend.recording_settings();
+    REQUIRE(settings.padding);
+    CHECK(settings.padding->start_seconds == 120);
+    CHECK(settings.padding->end_seconds == 300);
+    CHECK_FALSE(settings.disk);
+}
+
 TEST_CASE("the Plex guide works when plex.tv does not give the favorites")
 {
     auto transport = std::make_shared<PlexTransport>();
@@ -804,6 +820,7 @@ TEST_CASE("the Channels DVR backend gives the recordings of the DVR")
 // operation without metadata and a news episode that records now. The app shows three of them.
 const char* kScheduled = R"json({"MediaContainer": {"size": 5, "MediaGrabOperation": [
   {"mediaSubscriptionID": 20, "mediaIndex": 0, "key": "/media/grabbers/operations/op-1", "status": "scheduled",
+   "Conflicts": {"MediaGrabOperation": [{"key": "/media/grabbers/operations/op-9"}]},
    "Metadata": {"type": "episode", "title": "The Pilot", "grandparentTitle": "Example Show",
      "guid": "plex://episode/e1", "grandparentGuid": "plex://show/s1", "grandparentSubscriptionID": "20",
      "parentIndex": 2, "index": 5, "summary": "A summary.",
@@ -816,6 +833,7 @@ const char* kScheduled = R"json({"MediaContainer": {"size": 5, "MediaGrabOperati
                {"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
                 "beginsAt": 1767319200, "endsAt": 1767321000}]}},
   {"mediaSubscriptionID": 22, "mediaIndex": 0, "key": "/media/grabbers/operations/op-2", "status": "error",
+   "error": "No tuner is free",
    "Metadata": {"type": "movie", "title": "Example Movie", "guid": "plex://movie/m1", "thumb": "/library/m1/thumb",
      "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "channelCallSign": "WAAA",
                 "beginsAt": 1767225600, "endsAt": 1767229200}]}},
@@ -866,6 +884,11 @@ TEST_CASE("the Plex backend lists the scheduled recordings with the channel numb
     guide_airing.channel = "4.1";
     guide_airing.time = 1767319200;
     CHECK_FALSE(episode.records(guide_airing));
+
+    // The grab of the episode has a conflict with another grab.
+    CHECK(episode.conflict);
+    CHECK(jobs[1].error == "No tuner is free");
+    CHECK_FALSE(jobs[1].conflict);
 
     const auto& movie = jobs[1];
     CHECK(movie.failed);

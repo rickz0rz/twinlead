@@ -199,6 +199,11 @@ public:
     // Null for the other server types.
     virtual std::shared_ptr<channelsdvr::Client> channels_dvr() const { return nullptr; }
 
+    // The default padding and the free space of the server, for the settings. A value that the
+    // server does not give, or that the user cannot read, is empty. Throws when the server does
+    // not answer.
+    virtual RecordingSettings recording_settings() const { return {}; }
+
     // True when the app can change the favorite channels of the server.
     virtual bool can_favorite() const { return false; }
     // Makes the channel a favorite when favorite is true, else removes it from the favorites.

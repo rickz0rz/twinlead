@@ -41,6 +41,8 @@ public:
 
     // A favorite is user data of the channel. Each user has different favorites.
     bool can_favorite() const override { return true; }
+
+    RecordingSettings recording_settings() const override { return client_->recording_settings(); }
     bool set_favorite(const GuideChannelInfo& channel, bool favorite) const override;
 
     // The timers of the server, with the channel numbers of the guide.

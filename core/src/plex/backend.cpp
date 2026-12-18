@@ -195,6 +195,16 @@ std::vector<Backend::Lineup> Backend::lineups() const
     return result;
 }
 
+RecordingSettings Backend::recording_settings() const
+{
+    RecordingSettings settings;
+    auto dvrs = client_->dvrs();
+    if (!dvrs.empty()) {
+        settings.padding = dvrs.front().padding;
+    }
+    return settings;
+}
+
 std::string Backend::machine_identifier() const
 {
     {

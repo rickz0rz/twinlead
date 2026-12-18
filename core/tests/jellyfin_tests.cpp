@@ -315,6 +315,53 @@ TEST_CASE("the Jellyfin backend changes the favorite of a channel and keeps it i
     CHECK(again[1].channel.favorite);
 }
 
+TEST_CASE("the Jellyfin recording settings have the default padding and the free space of the recordings")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Timers/Defaults"] = {200, R"({"PrePaddingSeconds": 60, "PostPaddingSeconds": 300})"};
+    transport->routes["GET /LiveTv/Recordings/Folders"] = {200, R"({"Items": [{"Id": "lib-rec", "Name": "Recordings"}]})"};
+    transport->routes["GET /System/Info/Storage"] = {200, R"json({"Libraries": [
+      {"Id": "lib-movies", "Name": "Movies", "Folders": [{"FreeSpace": 5, "UsedSpace": 5}]},
+      {"Id": "lib-rec", "Name": "Recordings", "Folders": [
+        {"FreeSpace": -1, "UsedSpace": -1}, {"FreeSpace": 400, "UsedSpace": 600}]}]})json"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    auto settings = backend.recording_settings();
+    REQUIRE(settings.padding);
+    CHECK(settings.padding->start_seconds == 60);
+    CHECK(settings.padding->end_seconds == 300);
+    REQUIRE(settings.disk);
+    CHECK(settings.disk->free == 400);
+    CHECK(settings.disk->total == 1000);
+
+    // A user that is not an administrator cannot read the storage.
+    transport->routes["GET /System/Info/Storage"] = {403, ""};
+    settings = backend.recording_settings();
+    CHECK(settings.padding);
+    CHECK_FALSE(settings.disk);
+}
+
+TEST_CASE("a Jellyfin timer with a conflict status has a conflict")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /LiveTv/Channels"] = {200, kChannels};
+    transport->routes["GET /LiveTv/Timers"] = {200, R"json({"Items": [
+      {"Id": "t1", "Name": "A", "ChannelId": "chan-a", "Status": "ConflictedOk",
+       "StartDate": "2099-01-01T00:00:00.0000000Z", "EndDate": "2099-01-01T00:30:00.0000000Z"},
+      {"Id": "t2", "Name": "B", "ChannelId": "chan-a", "Status": "ConflictedNotOk",
+       "StartDate": "2099-01-01T01:00:00.0000000Z", "EndDate": "2099-01-01T01:30:00.0000000Z"}]})json"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    auto jobs = backend.scheduled_recordings();
+    REQUIRE(jobs.size() == 2);
+    CHECK(jobs[0].conflict);
+    CHECK_FALSE(jobs[0].failed);
+    CHECK(jobs[1].conflict);
+    CHECK(jobs[1].failed);
+}
+
 TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the server without the token")
 {
     auto transport = std::make_shared<JellyfinTransport>();

@@ -159,6 +159,8 @@
   },
   "applet_mode": "Running in applet mode, so network and memory are limited. For the best experience, hold R while launching a game to open the app.",
   "recordings": {
+    "failed": "Won't record",
+    "conflict": "Conflict: no tuner may be free",
     "title": "Library",
     "loading": "Loading recordings...",
     "empty": "There are currently no recordings.",
@@ -255,6 +257,11 @@
     "error": "There was a problem searching your server."
   },
   "settings": {
+    "padding": "Recording padding",
+    "padding_value": "{} before, {} after",
+    "padding_none": "None",
+    "free_space": "Free space",
+    "free_space_value": "{} free of {}",
     "title": "Settings",
     "always_logos": "Always Show Channel Logos",
     "skip_commercials": "Skip Commercials Automatically",

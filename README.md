@@ -183,7 +183,9 @@ Press A on the text box and type the text. The search starts when the keyboard c
 
 In the settings:
 
-The settings are on the left. The About text is on the right: the version, the notices, the project page, and the type, name and address of the server.
+The settings are on the left. The About text is on the right: the version, the notices, the project page, and the type, name and address of the server. Below the server, the About text shows the default recording padding of the server and the free space of its recordings disk. Plex gives no free space. A Jellyfin server gives the free space only to an administrator. To change the padding, use the web UI of the server.
+
+A new recording or series pass on a Channels DVR server gets the default padding of the server, as in the web UI of the server. The Library shows "Won't record" for a scheduled recording that the server cannot make, and "Conflict: no tuner may be free" when Plex or Jellyfin reports a conflict.
 
 | Setting | Function |
 |---|---|

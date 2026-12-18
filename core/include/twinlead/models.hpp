@@ -174,6 +174,8 @@ struct RecordingJob {
     bool skipped = false;
     bool failed = false;
     std::string error;
+    // True when the server reports that no tuner may be free for the job (Plex and Jellyfin).
+    bool conflict = false;
     std::optional<Airing> airing;
     // For Plex and Jellyfin: the GuideChannelInfo::id and the name of the channel. Empty for
     // Channels DVR, which finds the channel from its number.
@@ -215,6 +217,23 @@ struct ChannelCollection {
     std::string slug;
     std::string name;
     std::vector<std::string> channel_ids;  // GuideChannelInfo::id values, in the order of the collection.
+};
+
+// The padding that the server adds to a new recording, in seconds.
+struct RecordingPadding {
+    int start_seconds = 0;
+    int end_seconds = 0;
+};
+
+// The space of the disk of the recordings, in bytes.
+struct DiskSpace {
+    int64_t free = 0;
+    int64_t total = 0;
+};
+
+struct RecordingSettings {
+    std::optional<RecordingPadding> padding;
+    std::optional<DiskSpace> disk;
 };
 
 }  // namespace twinlead

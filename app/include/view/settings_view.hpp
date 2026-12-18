@@ -31,6 +31,9 @@ private:
     brls::Label* aboutServer = nullptr;
     brls::Label* aboutServerType = nullptr;
     brls::Label* aboutServerUrl = nullptr;
+    // The default padding and the free space of the server.
+    brls::Label* aboutRecording = nullptr;
+    void loadRecordingSettings();
 };
 
 class SettingsActivity : public brls::Activity {

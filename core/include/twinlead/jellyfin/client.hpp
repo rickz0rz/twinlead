@@ -94,6 +94,10 @@ public:
 
     const std::string& base_url() const { return base_url_; }
 
+    // The padding of /LiveTv/Timers/Defaults, and the free space of the recordings folder from
+    // /System/Info/Storage. Only an administrator can read the free space.
+    RecordingSettings recording_settings() const;
+
     // Makes the item a favorite of the user, or removes it from the favorites. Returns the value
     // that the server keeps.
     bool set_favorite(const std::string& item_id, bool favorite) const;

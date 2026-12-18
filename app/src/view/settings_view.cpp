@@ -1,6 +1,7 @@
 #include "view/settings_view.hpp"
 
 #include "app_config.hpp"
+#include "twinlead/text_format.hpp"
 #include "ui/disk_cache.hpp"
 #include "ui/style.hpp"
 #include "view/recordings_view.hpp"
@@ -244,6 +245,8 @@ SettingsView::SettingsView()
     aboutServerType = addLabel(about, "", 18, style::secondaryText(), 20);
     aboutServer = addLabel(about, "", 17, style::text(), 4);
     aboutServerUrl = addLabel(about, "", 17, style::text(), 0);
+    aboutRecording = addLabel(about, "", 17, style::text(), 8);
+    aboutRecording->setVisibility(brls::Visibility::GONE);
     addLabel(about, "main/about/unofficial"_i18n, 17, style::text(), 20);
     addLabel(about, "main/about/project"_i18n + ": " + kProjectUrl, 17, style::text(), 8);
     addLabel(about, "main/about/libraries"_i18n, 17, style::text(), 8);
@@ -264,6 +267,48 @@ SettingsView::SettingsView()
 }
 
 SettingsView::~SettingsView() { twinlead::server_changed()->unsubscribe(serverChanged); }
+
+void SettingsView::loadRecordingSettings()
+{
+    aboutRecording->setVisibility(brls::Visibility::GONE);
+    auto backend = twinlead::backend();
+    if (!backend) {
+        return;
+    }
+    ASYNC_RETAIN
+    brls::async([ASYNC_TOKEN, backend]() {
+        twinlead::RecordingSettings settings;
+        try {
+            settings = backend->recording_settings();
+        } catch (const std::exception& e) {
+            // The rest of the About text does not need it.
+            brls::Logger::warning("Cannot get the recording settings: {}", e.what());
+        }
+        brls::sync([ASYNC_TOKEN, backend, settings]() {
+            ASYNC_RELEASE
+            if (backend != twinlead::backend()) {
+                return;
+            }
+            std::string text;
+            if (settings.padding) {
+                const auto& padding = *settings.padding;
+                std::string value = padding.start_seconds <= 0 && padding.end_seconds <= 0
+                                        ? "main/settings/padding_none"_i18n
+                                        : brls::getStr("main/settings/padding_value",
+                                                       twinlead::format_minutes(padding.start_seconds),
+                                                       twinlead::format_minutes(padding.end_seconds));
+                text += "main/settings/padding"_i18n + ": " + value;
+            }
+            if (settings.disk) {
+                text += (text.empty() ? "" : "\n") + "main/settings/free_space"_i18n + ": " +
+                        brls::getStr("main/settings/free_space_value", twinlead::format_bytes(settings.disk->free),
+                                     twinlead::format_bytes(settings.disk->total));
+            }
+            this->aboutRecording->setText(text);
+            this->aboutRecording->setVisibility(text.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        });
+    });
+}
 
 void SettingsView::updateRows()
 {
@@ -289,6 +334,7 @@ void SettingsView::updateRows()
     bool showUrl = !config.server_url.empty() && !config.server_name.empty();
     aboutServerUrl->setText(showUrl ? config.server_url : "");
     aboutServerUrl->setVisibility(showUrl ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    loadRecordingSettings();
     // For a Channels DVR server, show the version of the server after its name, as the Xbox and Windows app does.
     auto client = twinlead::client();
     if (client && !config.server_name.empty()) {

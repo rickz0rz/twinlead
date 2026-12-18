@@ -123,6 +123,8 @@ struct Dvr {
     std::string epg_identifier;
     std::string lineup_title;
     std::vector<TunerDevice> devices;
+    // The default padding of a new recording, from the settings of the DVR.
+    RecordingPadding padding;
 
     // True when an enabled mapping of a device has the channel.
     bool can_tune(const std::string& channel_key) const;

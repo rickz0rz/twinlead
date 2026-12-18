@@ -69,7 +69,10 @@ public:
     // Schedules a recording of one airing of the guide, without padding. The request body has
     // the airing as the server sends it in the guide, so the client first gets the guide for the
     // start time of the airing. Returns the new job.
+    // Records the airing with the default padding of the server, as the web UI does.
     RecordingJob schedule_recording(const Airing& airing) const;
+    // GET /dvr: the default padding and the disk of the recordings.
+    RecordingSettings recording_settings() const;
     // Deletes a recording job. When the recording has started, the server stops it.
     void cancel_recording(const std::string& job_id) const;
     // Skips a job of a recording rule (pass), or records it again. The pass stays. Returns the

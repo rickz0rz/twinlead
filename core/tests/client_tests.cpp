@@ -99,18 +99,50 @@ TEST_CASE_FIXTURE(Fixture, "schedule_recording sends the airing from the guide o
     transport->requests.clear();
 
     client.schedule_recording(airing);
-    REQUIRE(transport->requests.size() == 2);
+    REQUIRE(transport->requests.size() == 3);
     CHECK(transport->requests[0] == "http://dvr.test:8089/devices/ANY/guide?time=1796436000&duration=1");
-    CHECK(transport->requests[1] == "POST http://dvr.test:8089/dvr/jobs/new");
+    CHECK(transport->requests[1] == "http://dvr.test:8089/dvr");
+    CHECK(transport->requests[2] == "POST http://dvr.test:8089/dvr/jobs/new");
     auto body = nlohmann::json::parse(transport->bodies.at(0));
     CHECK(body["Name"] == "The Wild, Wild West");
+    // The airing started in the past, so the job has no start padding. The end padding of the
+    // server (60 seconds) is added.
     CHECK(body["Time"] == 1796436000);
-    CHECK(body["Duration"] == airing.duration);
+    CHECK(body["Duration"] == airing.duration + 60);
     CHECK(body["Channels"] == nlohmann::json::array({"2.4"}));
     CHECK(body["Airing"]["Channel"] == "2.4");
     CHECK(body["Airing"]["Time"] == 1796436000);
     // The airing keeps the fields that the app does not read.
     CHECK(body["Airing"].contains("FullSummary"));
+}
+
+TEST_CASE("a job for an airing that has not started gets both paddings")
+{
+    const char* guide = R"json([{"Channel": {"Number": "2.1"}, "Airings": [
+      {"Channel": "2.1", "Time": 2000, "Duration": 1800, "Title": "Example"}]}])json";
+    twinlead::Airing airing;
+    airing.channel = "2.1";
+    airing.time = 2000;
+    auto body = nlohmann::json::parse(parse::new_job_request(guide, airing, {120, 300}, 1000));
+    CHECK(body["Time"] == 2000 - 120);
+    CHECK(body["Duration"] == 1800 + 120 + 300);
+    // An airing that is on now gets only the end padding.
+    body = nlohmann::json::parse(parse::new_job_request(guide, airing, {120, 300}, 2500));
+    CHECK(body["Time"] == 2000);
+    CHECK(body["Duration"] == 1800 + 300);
+}
+
+TEST_CASE_FIXTURE(Fixture, "recording_settings reads the padding and the disk of /dvr")
+{
+    auto settings = client.recording_settings();
+    REQUIRE(settings.padding);
+    CHECK(settings.padding->start_seconds == 60);
+    CHECK(settings.padding->end_seconds == 60);
+    REQUIRE(settings.disk);
+    CHECK(settings.disk->free == 247743504384);
+    CHECK(settings.disk->total == 999826612224);
+    CHECK_FALSE(parse::dvr_settings("{}").padding);
+    CHECK(parse::dvr_settings(R"({"padding": {"start": "", "end": 30}})").padding->end_seconds == 30);
 }
 
 TEST_CASE_FIXTURE(Fixture, "schedule_recording fails when the guide does not have the airing")
@@ -211,15 +243,18 @@ TEST_CASE_FIXTURE(Fixture, "a series pass sends the body of the web UI")
     client.create_series_pass(airing, true);
     client.create_series_pass(airing, false);
     client.delete_rule("7");
-    REQUIRE(transport->requests.size() == 3);
-    CHECK(transport->requests[0] == "POST http://dvr.test:8089/dvr/rules/new");
+    REQUIRE(transport->requests.size() == 5);
+    CHECK(transport->requests[0] == "http://dvr.test:8089/dvr");
+    CHECK(transport->requests[1] == "POST http://dvr.test:8089/dvr/rules/new");
     auto newOnly = nlohmann::json::parse(transport->bodies[0]);
     CHECK(newOnly["Name"] == "Example Show");
+    CHECK(newOnly["PaddingStart"] == 60);
+    CHECK(newOnly["PaddingEnd"] == 60);
     CHECK(newOnly["Image"] == "https://example.com/p.jpg");
     CHECK(newOnly["EQ"] == nlohmann::json({{"SeriesID", "10002"}, {"Tags", "New"}}));
     auto all = nlohmann::json::parse(transport->bodies[1]);
     CHECK(all["EQ"] == nlohmann::json({{"SeriesID", "10002"}}));
-    CHECK(transport->requests[2] == "DELETE http://dvr.test:8089/dvr/rules/7");
+    CHECK(transport->requests[4] == "DELETE http://dvr.test:8089/dvr/rules/7");
 
     airing.series_id.clear();
     CHECK_THROWS_AS(client.create_series_pass(airing, true), std::invalid_argument);
