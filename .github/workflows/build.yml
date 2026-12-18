@@ -2,7 +2,8 @@
 #
 # Each push and pull request: run the tests of the client library, and build the Switch NRO. The
 # NRO links an FFmpeg with the patches in patches/ffmpeg (see scripts/build-switch-ffmpeg.sh).
-# Each push and pull request also builds the Linux AppImage (see packaging/linux).
+# Each push and pull request also builds the Linux AppImage (see packaging/linux) and the macOS
+# app (see packaging/macos). The macOS app is not in the releases yet, because it is not signed.
 # The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub
 # container registry, and makes a new container only when its Dockerfile changes (see
 # scripts/ci-image.sh).
@@ -131,6 +132,48 @@ jobs:
         with:
           name: twinlead-linux
           path: build_linux/twinlead-x86_64.AppImage
+          if-no-files-found: error
+
+  macos:
+    name: macOS app
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      # The tools of the build, and the libraries that mpv uses. make-app.sh copies the libraries
+      # into the app.
+      - name: Install dependencies
+        run: brew install meson ninja pkgconf libass uchardet zimg jpeg-turbo little-cms2
+
+      # FFmpeg, libplacebo and libmpv take some minutes to build. The cache keeps them until the
+      # script or a patch changes.
+      - name: Cache the macOS libraries
+        uses: actions/cache@v6
+        with:
+          path: build-deps/macos-arm64
+          key: macos-deps-arm64-${{ hashFiles('scripts/build-desktop-deps.sh', 'patches/ffmpeg/*.patch') }}
+
+      - name: Build the macOS libraries
+        run: scripts/build-desktop-deps.sh
+
+      # Without a signing identity, the script signs the app ad hoc.
+      - name: Build the app
+        run: packaging/macos/make-app.sh
+
+      # The app must not use X11. FFmpeg finds the X11 libraries of Homebrew when it can.
+      - name: Check the libraries of the app
+        run: |
+          if otool -L build_macos/twinlead.app/Contents/Frameworks/*.dylib | grep -i -E 'libX11|libxcb'; then
+            echo "::error::The app links to X11."
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: twinlead-macos
+          path: build_macos/twinlead-macos-arm64.zip
           if-no-files-found: error
 
   release:

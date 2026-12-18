@@ -326,7 +326,7 @@ git submodule update --init --recursive --depth 1
 Install the tools and the libraries that mpv uses:
 
 ```sh
-brew install meson ninja libass
+brew install meson ninja pkgconf libass uchardet zimg jpeg-turbo little-cms2
 ```
 
 Build FFmpeg, libplacebo and libmpv. FFmpeg gets the patches in `patches/ffmpeg`, the same as in the Switch build. The build takes some minutes. The result goes to `build-deps/macos-<arch>`. The script does nothing when the result is up to date.
@@ -348,6 +348,8 @@ cd build && ./twinlead
 Run the app from the build folder. It reads its resources from `./resources`.
 
 CMake uses the libmpv in `build-deps/macos-<arch>` when it exists. Without it, CMake uses the libmpv of Homebrew (`brew install mpv`) and shows a warning. The FFmpeg of Homebrew does not have the patches, so the captions of some channels show as broken text.
+
+To make `twinlead.app`, run `packaging/macos/make-app.sh` after `scripts/build-desktop-deps.sh`. The app contains its libraries and no Switch fonts. The script writes the app and a zip to `build_macos`. The comments at the top of the script tell how to sign and notarize the app. CI makes the app for each push and keeps the zip as the `twinlead-macos` artifact. The app is not in the releases yet, because CI does not sign it.
 
 ### Build for the Switch
 

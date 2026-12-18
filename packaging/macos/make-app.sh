@@ -37,6 +37,11 @@ GENERATOR=()
 if command -v ninja >/dev/null; then
     GENERATOR=(-G Ninja)
 fi
+# CMake cannot change the generator of a build folder. When ninja is new or gone, start again.
+WANTED=$([ ${#GENERATOR[@]} -gt 0 ] && echo Ninja || echo "Unix Makefiles")
+if [ -f "$BUILD/CMakeCache.txt" ] && ! grep -q "^CMAKE_GENERATOR:INTERNAL=$WANTED\$" "$BUILD/CMakeCache.txt"; then
+    rm -rf "$BUILD/CMakeCache.txt" "$BUILD/CMakeFiles"
+fi
 cmake -S "$ROOT" -B "$BUILD" ${GENERATOR[@]+"${GENERATOR[@]}"} -DPLATFORM_DESKTOP=ON -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_PREFIX_PATH="$DEPS" -DTWINLEAD_MAC_APP=ON
 cmake --build "$BUILD" --parallel

@@ -11,7 +11,8 @@
 #
 # The script needs meson 1.3 or newer, ninja, git and the libraries that mpv uses.
 #   Linux: also nasm and the -dev packages in packaging/linux/Dockerfile.
-#   macOS: Homebrew with libass ("brew install meson ninja libass").
+#   macOS: Homebrew with the libraries of mpv
+#          ("brew install meson ninja pkgconf libass uchardet zimg jpeg-turbo little-cms2").
 # It does nothing when the output is up to date with this script and the patches.
 
 set -euo pipefail
@@ -86,9 +87,13 @@ tar -xJf "$TARBALL" -C "$WORK"
     done
     # The app plays streams. It does not encode or write files, and it does not need the programs.
     # On Linux, VA-API decodes the video. On macOS, VideoToolbox does, and FFmpeg finds it.
+    # On macOS, FFmpeg also finds the X11 libraries of Homebrew and links all its libraries to
+    # them. The app does not use X11, so the macOS build disables X11.
     platform_options=()
     if [ "$OS" = linux ]; then
         platform_options=(--enable-vaapi)
+    else
+        platform_options=(--disable-xlib --disable-libxcb)
     fi
     ./configure --prefix="$PREFIX" --enable-gpl --enable-shared --disable-static \
         --disable-programs --disable-doc --disable-debug \
@@ -112,7 +117,7 @@ meson install -C "$WORK/libplacebo/build"
 if [ "$OS" = linux ]; then
     mpv_options=(-Dpulse=enabled -Dalsa=enabled -Dvaapi=enabled)
 else
-    mpv_options=(-Dcoreaudio=enabled -Dcocoa=disabled -Dswift-build=disabled)
+    mpv_options=(-Dcoreaudio=enabled -Dcocoa=disabled -Dswift-build=disabled -Dx11=disabled)
 fi
 clone https://github.com/mpv-player/mpv.git "$MPV_TAG" "$MPV_COMMIT" "$WORK/mpv"
 meson setup "$WORK/mpv/build" "$WORK/mpv" --prefix="$PREFIX" --libdir=lib --buildtype=release \
