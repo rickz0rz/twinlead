@@ -162,6 +162,9 @@ public:
     RecordingList recordings(bool* can_delete = nullptr) const;
     // The file of a recording, with the token in a header line. This method sends no request.
     StreamRequest recording_stream(const Episode& episode) const;
+    // The commercial segments of an item (GET /MediaSegments/<id>), as start and end pairs in
+    // seconds. A media segment provider plugin makes them. Without one, the list is empty.
+    std::vector<std::pair<double, double>> commercial_segments(const std::string& item_id) const;
     // Saves the resume position of an item for the user.
     void set_position(const std::string& item_id, int64_t position_ms) const;
     // Marks an item as played or not played for the user. "Played" also removes the position.

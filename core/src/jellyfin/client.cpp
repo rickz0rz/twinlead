@@ -846,6 +846,26 @@ StreamRequest Client::recording_stream(const Episode& episode) const
     return stream;
 }
 
+std::vector<std::pair<double, double>> Client::commercial_segments(const std::string& item_id) const
+{
+    const std::string path = "/MediaSegments/" + escape_segment(item_id);
+    auto body = parse_body(request("GET", path + "?includeSegmentTypes=Commercial"), path);
+    std::vector<std::pair<double, double>> breaks;
+    constexpr double kTicksPerSecond = 10000000.0;
+    for (const auto& segment : list(body, "Items")) {
+        if (text(segment, "Type") != "Commercial") {
+            continue;
+        }
+        double start = number(segment, "StartTicks").value_or(0) / kTicksPerSecond;
+        double end = number(segment, "EndTicks").value_or(0) / kTicksPerSecond;
+        if (end > start) {
+            breaks.emplace_back(start, end);
+        }
+    }
+    std::sort(breaks.begin(), breaks.end());
+    return breaks;
+}
+
 void Client::set_position(const std::string& item_id, int64_t position_ms) const
 {
     json payload = {{"PlaybackPositionTicks", (position_ms < 0 ? 0 : position_ms) * kTicksPerMillisecond}};

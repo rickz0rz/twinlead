@@ -81,6 +81,16 @@ public:
     // Marks a recording as watched or unwatched. Unwatched also sets the position to the start.
     virtual void set_watched(const std::string& episode_id, bool watched) const = 0;
 
+    // True when the player must call commercial_breaks(), because the list has no breaks.
+    virtual bool loads_commercials() const { return false; }
+
+    // The commercial breaks of a recording, as start and end pairs in seconds. Can send a request.
+    // Returns an empty list when the server has no breaks for the recording.
+    virtual std::vector<std::pair<double, double>> commercial_breaks(const Episode& episode) const
+    {
+        return episode.commercial_breaks();
+    }
+
     // True when delete_recording() is available.
     virtual bool can_delete() const { return false; }
 

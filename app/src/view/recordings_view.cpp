@@ -116,6 +116,9 @@ PlayItem makeItem(const std::shared_ptr<twinlead::Recordings>& recordings, const
     item.image = episode.image_url.empty() ? episode.thumbnail_url : ImageCache::sized(episode.image_url, 480, 270);
     item.summary = episode.summary;
     item.commercials = episode.commercial_breaks();
+    if (recordings->loads_commercials()) {
+        item.loadCommercials = [recordings, episode]() { return recordings->commercial_breaks(episode); };
+    }
     item.fileId = episode.id;
     return item;
 }

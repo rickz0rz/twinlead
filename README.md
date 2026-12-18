@@ -176,7 +176,7 @@ The settings are on the left. The About text is on the right: the version, the n
 | Theme | Select the theme. |
 | Always Show Channel Logos | Only in a theme that shows channel names (MC7 and MCXP): show the logo of the channel in place of its name. A channel without a logo shows its name. |
 | Stream Format | "Original" plays the stream as the tuner sends it. "Transcoded" plays an HLS stream that the server converts to H.264 and AAC. Try "Transcoded" when a channel does not play. The setting applies to live TV and recordings. Plex and Jellyfin convert to 1080p at 8 Mbit/s at most. A recording that the server converts can start more slowly. |
-| Skip Commercials Automatically | Only with a Channels DVR server. The start value of the commercial skip of the player. The Options menu of the player changes it for the current recording only. |
+| Skip Commercials Automatically | The start value of the commercial skip of the player. The Options menu of the player changes it for the current recording only. Plex needs "Detect commercials" on in the DVR settings. Jellyfin needs a media segment plugin that finds commercials. |
 | Refresh Guide | Get the guide again from the server, then go back to the guide. |
 | Channel Numbers | Only with a Plex server: show the channel numbers as "2" or "002". |
 | Clear Image Cache | Delete the saved images. |

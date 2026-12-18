@@ -45,6 +45,9 @@ struct PlayItem {
     // For a recording that the server converts: the length from the list, in seconds. The length
     // that the player reads from a converted stream can be wrong.
     double durationSeconds = 0;
+    // For a recording on Plex or Jellyfin: gets the commercial breaks from the server. The player
+    // calls it on a worker thread after the start.
+    std::function<std::vector<std::pair<double, double>>()> loadCommercials;
 };
 
 // The items that the player can change between. For live TV, these are the channels, and the
@@ -95,6 +98,8 @@ private:
     // Stops the live stream of the backend, if there is one. The request goes on a background
     // thread, so the tuner becomes free while the next channel opens.
     void stopLiveStream();
+    // Gets the commercial breaks of the item from the server, when the list did not have them.
+    void loadCommercials(size_t index);
     // The length of the recording that plays, in seconds. 0 when it is not known.
     double length() const;
     // Tells the server each 10 seconds that the live stream still plays, when the backend needs it.

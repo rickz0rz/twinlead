@@ -75,6 +75,13 @@ public:
 
     StreamRequest stream(const Episode& episode) const override { return client_->recording_stream(episode); }
 
+    bool loads_commercials() const override { return true; }
+
+    std::vector<std::pair<double, double>> commercial_breaks(const Episode& episode) const override
+    {
+        return client_->commercial_segments(episode.id);
+    }
+
     // With "Transcoded", the server converts the recording.
     bool needs_open() const override { return client_->transcode(); }
 

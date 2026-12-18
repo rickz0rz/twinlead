@@ -999,6 +999,27 @@ StreamRequest Client::transcoded_stream(const std::string& rating_key, const std
     return stream;
 }
 
+std::vector<std::pair<double, double>> Client::commercial_markers(const std::string& rating_key) const
+{
+    const std::string path = "/library/metadata/" + escape_segment(rating_key);
+    auto document = parse_body(request("GET", path + "?includeMarkers=1"), path);
+    std::vector<std::pair<double, double>> breaks;
+    for (const auto& item : list(container(document), "Metadata")) {
+        for (const auto& marker : list(item, "Marker")) {
+            if (text(marker, "type") != "commercial") {
+                continue;
+            }
+            double start = number(marker, "startTimeOffset") / 1000.0;
+            double end = number(marker, "endTimeOffset") / 1000.0;
+            if (end > start) {
+                breaks.emplace_back(start, end);
+            }
+        }
+    }
+    std::sort(breaks.begin(), breaks.end());
+    return breaks;
+}
+
 void Client::stop_transcode(const std::string& playback_session) const
 {
     try {

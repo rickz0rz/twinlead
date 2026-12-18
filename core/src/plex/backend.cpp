@@ -87,6 +87,13 @@ public:
 
     StreamRequest stream(const Episode& episode) const override { return client_->media_stream(episode.media_key); }
 
+    bool loads_commercials() const override { return true; }
+
+    std::vector<std::pair<double, double>> commercial_breaks(const Episode& episode) const override
+    {
+        return client_->commercial_markers(episode.id);
+    }
+
     // With "Transcoded", the server converts the recording. Episode::id is the rating key.
     bool needs_open() const override { return client_->transcode(); }
 

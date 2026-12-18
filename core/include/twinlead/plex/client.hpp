@@ -256,6 +256,11 @@ public:
     // conversion with stop_transcode() and the same playback_session.
     StreamRequest transcoded_stream(const std::string& rating_key, const std::string& playback_session) const;
 
+    // The commercial markers of a library item (GET /library/metadata/<key>?includeMarkers=1),
+    // as start and end pairs in seconds. The server makes them when "Detect commercials" is on
+    // for the DVR.
+    std::vector<std::pair<double, double>> commercial_markers(const std::string& rating_key) const;
+
     // Stops the conversion of a transcoded_stream().
     void stop_transcode(const std::string& playback_session) const;
 

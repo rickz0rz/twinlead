@@ -283,6 +283,7 @@ void PlayerView::play(size_t index)
         stopLiveStream();
         MpvPlayer::instance().load(item.url, item.startSeconds, item.headers);
     }
+    loadCommercials(index);
     shownAiringTime = -1;
     lastPosition = -1;
     savedPosition = item.startSeconds;
@@ -366,6 +367,33 @@ void PlayerView::stopLiveStream()
     }
     stopStreamLater(std::move(liveStream));
     liveStream = nullptr;
+}
+
+void PlayerView::loadCommercials(size_t index)
+{
+    const auto& item = queue.items[index];
+    if (!item.loadCommercials || !item.commercials.empty()) {
+        return;
+    }
+    auto load = item.loadCommercials;
+    int count = playCount;
+    auto viewAlive = alive;
+    brls::async([this, load, index, count, viewAlive]() {
+        std::vector<std::pair<double, double>> breaks;
+        try {
+            breaks = load();
+        } catch (const std::exception& e) {
+            brls::Logger::warning("Cannot get the commercial breaks: {}", e.what());
+            return;
+        }
+        brls::sync([this, breaks, index, count, viewAlive]() {
+            if (!*viewAlive || count != this->playCount || index >= this->queue.items.size()) {
+                return;
+            }
+            brls::Logger::info("The recording has {} commercial breaks", breaks.size());
+            this->queue.items[index].commercials = breaks;
+        });
+    });
 }
 
 double PlayerView::length() const

@@ -325,6 +325,20 @@ TEST_CASE_FIXTURE(Fixture, "with transcode, live TV and recordings are converted
     CHECK(transport->sent.back().url == "http://192.0.2.10:32400/video/:/transcode/universal/stop?session=play-2");
 }
 
+TEST_CASE_FIXTURE(Fixture, "commercial_markers reads only the commercial markers, in seconds")
+{
+    transport->routes["GET /library/metadata/1234"] = {200, R"json({"MediaContainer": {"Metadata": [{
+      "ratingKey": "1234", "Marker": [
+        {"type": "commercial", "startTimeOffset": 1124000, "endTimeOffset": 1339500},
+        {"type": "intro", "startTimeOffset": 0, "endTimeOffset": 30000},
+        {"type": "commercial", "startTimeOffset": 300000, "endTimeOffset": 420000}]}]}})json"};
+    auto breaks = client.commercial_markers("1234");
+    CHECK(transport->sent.back().url.find("/library/metadata/1234?includeMarkers=1") != std::string::npos);
+    REQUIRE(breaks.size() == 2);
+    CHECK(breaks[0] == std::pair<double, double>(300, 420));
+    CHECK(breaks[1] == std::pair<double, double>(1124, 1339.5));
+}
+
 TEST_CASE_FIXTURE(Fixture, "timeline and stop send the session requests")
 {
     plex::LiveSession session;

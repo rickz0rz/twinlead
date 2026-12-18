@@ -338,6 +338,26 @@ TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the serv
     CHECK_FALSE(recordings->needs_open());
 }
 
+TEST_CASE("the Jellyfin backend reads the commercial segments of a recording")
+{
+    auto transport = std::make_shared<JellyfinTransport>();
+    transport->routes["GET /MediaSegments/rec-1"] = {200, R"json({"Items": [
+      {"Id": "s1", "ItemId": "rec-1", "Type": "Commercial", "StartTicks": 6000000000, "EndTicks": 7800000000},
+      {"Id": "s2", "ItemId": "rec-1", "Type": "Intro", "StartTicks": 0, "EndTicks": 300000000}]})json"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK(recordings->loads_commercials());
+    Episode episode;
+    episode.id = "rec-1";
+    auto breaks = recordings->commercial_breaks(episode);
+    CHECK(transport->sent.back().url.find("/MediaSegments/rec-1?includeSegmentTypes=Commercial") != std::string::npos);
+    REQUIRE(breaks.size() == 1);
+    CHECK(breaks[0] == std::pair<double, double>(600, 780));
+}
+
 TEST_CASE("the Jellyfin backend opens a channel, reports the playback and closes the stream")
 {
     auto transport = std::make_shared<JellyfinTransport>();
