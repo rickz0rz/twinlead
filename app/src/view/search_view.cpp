@@ -112,7 +112,6 @@ SearchView::SearchView()
         addServerLostStrip(header);
     } else {
         auto* title = addLabel(this, "main/search/title"_i18n, 32, style::text(), 14);
-        title->setMarginLeft(40);
         addServerLostStrip(title);
     }
 

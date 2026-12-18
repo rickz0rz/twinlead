@@ -1065,4 +1065,9 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
     nvgRestore(vg);
 }
 
+void drawFocusedRow(NVGcontext* vg, float x, float y, float width, float height)
+{
+    drawFocusedCell(vg, x, y, width, height, style::programFocused(), true);
+}
+
 }  // namespace twinlead

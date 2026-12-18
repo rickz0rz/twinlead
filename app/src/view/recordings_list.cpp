@@ -6,6 +6,7 @@
 
 #include "ui/image_cache.hpp"
 #include "ui/style.hpp"
+#include "view/guide_grid.hpp"
 
 using namespace brls::literals;
 
@@ -379,8 +380,11 @@ void RecordingsList::drawShow(NVGcontext* vg, size_t index, float x, float y, fl
     bool selected = index == showIndex;
     bool focused = selected && !episodeColumn && this->isFocused();
     // The selected show stays light purple while the episodes have the focus.
-    NVGcolor background = focused ? style::programFocused() : selected ? style::channelCell() : style::programLater();
-    fillRow(vg, x, y, width, background);
+    if (focused) {
+        drawFocusedRow(vg, x, y, width, kRowHeight);
+    } else {
+        fillRow(vg, x, y, width, selected ? style::channelCell() : style::programLater());
+    }
 
     int texture = entry.upcoming ? 0 : ImageCache::instance().texture(ImageCache::sized(entry.show.image_url, 192, 144));
     if (entry.upcoming) {
@@ -425,7 +429,11 @@ void RecordingsList::drawShow(NVGcontext* vg, size_t index, float x, float y, fl
 void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y,
                                  float width)
 {
-    fillRow(vg, x, y, width, focused ? style::programFocused() : style::programNow());
+    if (focused) {
+        drawFocusedRow(vg, x, y, width, kRowHeight);
+    } else {
+        fillRow(vg, x, y, width, style::programNow());
+    }
 
     // A dot marks an episode that is not watched.
     float textX = x + 16;
@@ -475,7 +483,11 @@ void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episod
 void RecordingsList::drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, bool focused, float x, float y,
                              float width)
 {
-    fillRow(vg, x, y, width, focused ? style::programFocused() : style::programNow());
+    if (focused) {
+        drawFocusedRow(vg, x, y, width, kRowHeight);
+    } else {
+        fillRow(vg, x, y, width, style::programNow());
+    }
     const twinlead::Airing& airing = *job.airing;
 
     // A red dot for a job that records. A red ring for a skipped job.

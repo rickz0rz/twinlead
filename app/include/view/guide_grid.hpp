@@ -139,4 +139,8 @@ void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::G
 // Compares guide numbers such as "4.1" and "4.10" by their numeric parts.
 bool channelNumberLess(const std::string& a, const std::string& b);
 
+// Draws a focused row as the guide draws its focused program, in the focus style of the theme.
+// The Library uses it, so that the focus looks the same on all screens.
+void drawFocusedRow(NVGcontext* vg, float x, float y, float width, float height);
+
 }  // namespace twinlead
