@@ -96,7 +96,7 @@ The remote has no X, Y, +, -, L, R, ZL or ZR. These functions need another contr
 
 The hints must show the remote when the last input was the remote, and the controller when the last input was a controller. The rule is the same as for the keyboard hints on the desktop. The remote hints show only the buttons of the remote: select, Back and the long press.
 
-The Xbox and Windows app must use the same design for the Xbox Media Remote. That remote has OK, Back, a d-pad, View, Menu, play/pause and channel up and down, but no X, Y, LB, RB or triggers. These items are different on the Xbox:
+The Xbox and Windows app must use the same design for the Xbox Media Remote. The buttons below are from memory. Test them with a real remote, which the project has. The remote has OK, Back, a d-pad, View, Menu, play/pause and channel up and down, but no X, Y, LB, RB or triggers. These items are different on the Xbox:
 
 - Menu opens Options. The long press is a second way to open Options.
 - Channel up and down change the page in the guide, because the Xbox remote has no swipe.
