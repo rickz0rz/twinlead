@@ -104,7 +104,8 @@ In the guide:
 | L | Open On Now. |
 | −, R | Open the library. Press R again to open the settings. |
 | + | Open the settings. |
-| B | Exit the app. The app asks first. |
+| B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Settings and Exit. |
+| B on the tabs | Exit the app. The app asks first. |
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
 

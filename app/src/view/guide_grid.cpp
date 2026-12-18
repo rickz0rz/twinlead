@@ -417,6 +417,10 @@ void GuideGrid::moveRow(int delta)
     }
     int target = std::clamp((int)focusRow + delta, 0, (int)rows.size() - 1);
     if (target == (int)focusRow) {
+        if (delta < 0 && onTopEdge) {
+            onTopEdge();
+            return;
+        }
         this->shakeHighlight(delta < 0 ? brls::FocusDirection::UP : brls::FocusDirection::DOWN);
         return;
     }

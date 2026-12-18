@@ -53,6 +53,69 @@ void GuideHeader::tapAt(brls::Point point)
     }
 }
 
+void GuideHeader::enableFocus(brls::View* backView, std::function<void()> exit)
+{
+    back = backView;
+    this->setFocusable(true);
+    this->setHideHighlight(true);
+    this->registerAction("", brls::BUTTON_NAV_LEFT, [this](brls::View*) {
+        if (selected > 0) {
+            selected--;
+        }
+        return true;
+    }, true, true);
+    this->registerAction("", brls::BUTTON_NAV_RIGHT, [this](brls::View*) {
+        if (selected < 3) {
+            selected++;
+        }
+        return true;
+    }, true, true);
+    this->registerAction("", brls::BUTTON_NAV_DOWN, [this](brls::View*) {
+        brls::Application::giveFocus(back);
+        return true;
+    }, true);
+    this->registerAction("main/guide/details"_i18n, brls::BUTTON_A, [this](brls::View*) {
+        go(selected);
+        return true;
+    }, false, false, brls::SOUND_CLICK);
+    // B on the tabs asks to close the app. The hint is hidden, as on the guide.
+    this->registerAction("hints/exit"_i18n, brls::BUTTON_B, [exit](brls::View*) {
+        exit();
+        return true;
+    }, true);
+}
+
+void GuideHeader::focus()
+{
+    selected = (int)current;
+    brls::Application::giveFocus(this);
+}
+
+void GuideHeader::onFocusGained()
+{
+    brls::View::onFocusGained();
+    focused = true;
+}
+
+void GuideHeader::onFocusLost()
+{
+    brls::View::onFocusLost();
+    focused = false;
+}
+
+// Goes to the screen of a tab, with the button that goes there from the guide. The focus goes back
+// to the guide first, so that the guide has it again when the screen closes.
+void GuideHeader::go(int tab)
+{
+    brls::Application::giveFocus(back);
+    if (tab == (int)current) {
+        return;
+    }
+    static const brls::ControllerButton kButtons[] = {brls::BUTTON_LB, brls::BUTTON_B, brls::BUTTON_RB,
+                                                      brls::BUTTON_START};
+    touch::press(back, kButtons[tab]);
+}
+
 GuideHeader::~GuideHeader()
 {
     if (logo) {
@@ -159,6 +222,14 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         }
         style::drawText(vg, tabX, tabStyle == th::TabStyle::Standard ? middle : baseline, tab.width + 10, tab.text,
                         look);
+        // With the focus, a line under the selected tab shows the tab that A goes to.
+        if (focused && (int)i == selected) {
+            nvgBeginPath(vg);
+            float lineY = (tabStyle == th::TabStyle::Standard ? middle + tab.size / 2 : baseline) + 8;
+            nvgRoundedRect(vg, tabX, lineY, tab.width, 4, 2);
+            nvgFillColor(vg, brls::Application::getTheme()["brls/highlight/color1"]);
+            nvgFill(vg);
+        }
         tabX += tab.width + gap;
     }
 }

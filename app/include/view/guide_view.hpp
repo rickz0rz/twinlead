@@ -31,6 +31,8 @@ public:
     void showChannel(size_t row);
     // The Filter menu (Y): the channel filters and the channel collections of the server.
     void showFilters();
+    void showScreens();
+    static void askExit();
     // Plays live TV, from the channel of the row. Up and down change to the other shown channels.
     void watch(size_t row);
     void showDetails(size_t row, const twinlead::Airing& airing);

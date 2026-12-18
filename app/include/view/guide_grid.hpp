@@ -57,6 +57,8 @@ public:
     std::function<void(int64_t loadedUntil)> onNeedMore;
     // Called when the filter name in the corner or in the side tab is tapped.
     std::function<void()> onFilters;
+    // Up on the first row. Without it, the highlight shakes.
+    std::function<void()> onTopEdge;
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;

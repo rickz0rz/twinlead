@@ -11,7 +11,10 @@
 #include "activity/player_activity.hpp"
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
+#include "platform/profile.hpp"
 #include "ui/style.hpp"
+#include "ui/touch.hpp"
+#include "view/guide_header.hpp"
 #include "view/on_now_view.hpp"
 #include "view/recordings_view.hpp"
 #include "view/settings_view.hpp"
@@ -111,14 +114,22 @@ GuideView::GuideView()
         style::pushScreen(new SettingsActivity());
         return true;
     });
-    // B on the guide exits the app. The app asks first. This replaces the dialog of Borealis, which
-    // has an "OK" button. The hint is hidden, as in the Xbox and Windows app, so that the hints of
-    // the guide fit next to the clock.
-    this->registerAction("hints/exit"_i18n, brls::BUTTON_B, [](brls::View*) {
-        auto* dialog = new brls::Dialog("hints/exit_hint"_i18n);
-        dialog->addButton("hints/cancel"_i18n, []() {});
-        dialog->addButton("hints/exit"_i18n, []() { brls::Application::quit(); });
-        dialog->open();
+    // B on the guide goes to the other screens, so that a remote without L and R can reach them.
+    // With a tab header, B moves the focus to the tabs. Without one, B opens a menu with the
+    // screens and Exit. B on the tabs, or Exit in the menu, closes the app. The hint is hidden, as
+    // in the Xbox and Windows app, so that the hints of the guide fit next to the clock.
+    auto* tabs = dynamic_cast<GuideHeader*>(header.getView());
+    bool hasTabs = style::layout().header == twinlead::theme::HeaderStyle::Tabs && tabs;
+    if (hasTabs) {
+        tabs->enableFocus(grid, []() { askExit(); });
+        grid->onTopEdge = [tabs]() { tabs->focus(); };
+    }
+    this->registerAction("hints/back"_i18n, brls::BUTTON_B, [this, hasTabs, tabs](brls::View*) {
+        if (hasTabs) {
+            tabs->focus();
+        } else {
+            showScreens();
+        }
         return true;
     }, true);
 
@@ -232,6 +243,37 @@ std::string GuideView::filterName() const
         }
     }
     return filterLabel(twinlead::filter_from_id(id).value_or(twinlead::GuideFilter::All));
+}
+
+void GuideView::askExit()
+{
+    auto* dialog = new brls::Dialog("hints/exit_hint"_i18n);
+    dialog->addButton("hints/cancel"_i18n, []() {});
+    dialog->addButton("hints/exit"_i18n, []() { brls::Application::quit(); });
+    dialog->open();
+}
+
+// The menu of B on a guide without tabs. Each item does what the button of the screen does.
+void GuideView::showScreens()
+{
+    std::vector<std::string> items = {"main/on_now/title"_i18n, "main/recordings/title"_i18n,
+                                      "main/settings/title"_i18n, "hints/exit"_i18n};
+    static const brls::ControllerButton kButtons[] = {brls::BUTTON_LB, brls::BUTTON_RB, brls::BUTTON_START};
+    auto* dropdown = new brls::Dropdown(
+        platform::text("title"), items,
+        [this](int index) {
+            if (index < 0 || index > 3) return;
+            // Wait until the menu has closed, so that the button goes to the guide.
+            brls::sync([this, index]() {
+                if (index == 3) {
+                    brls::Application::quit();
+                    return;
+                }
+                touch::press(grid, kButtons[index]);
+            });
+        },
+        -1);
+    brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
 void GuideView::showFilters()
