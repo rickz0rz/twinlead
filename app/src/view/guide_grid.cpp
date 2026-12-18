@@ -18,7 +18,10 @@ namespace {
 constexpr float kRulerHeight = 40;
 // The width of the vertical filter tab, with "filter": "side".
 constexpr float kSideTabWidth = 48;
+// The time range on the screen in a 16:9 window. A wider window shows more, in steps of 30
+// minutes.
 constexpr int64_t kVisibleSeconds = 90 * 60;
+constexpr float kBaseWidth = 1280;
 constexpr int64_t kStepSeconds = 30 * 60;
 // Ask for more of the guide when the focus comes this near to its end.
 constexpr int64_t kPrefetchSeconds = 90 * 60;
@@ -494,7 +497,7 @@ void GuideGrid::moveColumn(int delta)
     const auto& airing = airings[focusColumn];
     cursorTime = std::max(airing.time, guideStart);
     // Move the time line in steps of 30 minutes, so the start of the airing is on the screen.
-    while (airing.time >= windowStart + kVisibleSeconds - kStepSeconds / 2) {
+    while (airing.time >= windowStart + visibleSeconds - kStepSeconds / 2) {
         windowStart += kStepSeconds;
     }
     while (airing.time < windowStart && windowStart > guideStart) {
@@ -615,12 +618,12 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
     // A focused airing that is not on the screen now gives the focus to the airing at the left edge.
     if (focusColumn >= 0) {
         const auto* airing = focusedAiring();
-        if (!airing || airing->ends_at() <= windowStart || airing->time >= windowStart + kVisibleSeconds) {
+        if (!airing || airing->ends_at() <= windowStart || airing->time >= windowStart + visibleSeconds) {
             cursorTime = windowStart;
             focusColumn = airingIndexAt(rows[focusRow], windowStart);
         }
     }
-    checkNeedMore(windowStart + kVisibleSeconds);
+    checkNeedMore(windowStart + visibleSeconds);
     focusChanged();
 }
 
@@ -647,6 +650,10 @@ void GuideGrid::setJobs(const std::vector<twinlead::RecordingJob>& jobs)
 void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
                      brls::FrameContext* ctx)
 {
+    // Keep the width of 30 minutes approximately the same in a wide window.
+    float ratio = brls::Application::contentWidth / kBaseWidth;
+    int64_t steps = std::lround(kVisibleSeconds * ratio / kStepSeconds);
+    visibleSeconds = std::max<int64_t>(kVisibleSeconds, steps * kStepSeconds);
     style::AlphaScope fade(vg, getAlpha());
     nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
     const auto& sizes = style::guideSizes();
@@ -671,7 +678,7 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
     layout.rulerY = y;
     layout.rowsY = y + kRulerHeight;
     layout.programX = gridX + sizes.channel_width + sizes.cell_gap;
-    layout.scale = (gridWidth - sizes.channel_width - sizes.cell_gap) / kVisibleSeconds;
+    layout.scale = (gridWidth - sizes.channel_width - sizes.cell_gap) / visibleSeconds;
     layout.rowCount = 0;
 
     if (rows.empty() && !emptyText.empty()) {
@@ -710,7 +717,7 @@ void GuideGrid::drawRuler(NVGcontext* vg, float x, float y, float width)
     const auto& sizes = style::guideSizes();
     float programX = x + sizes.channel_width + sizes.cell_gap;
     float programWidth = width - sizes.channel_width - sizes.cell_gap;
-    float scale = programWidth / kVisibleSeconds;
+    float scale = programWidth / visibleSeconds;
 
     nvgFontSize(vg, sizes.time_size);
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
@@ -733,13 +740,13 @@ void GuideGrid::drawRuler(NVGcontext* vg, float x, float y, float width)
         style::drawText(vg, x + 4, y + kRulerHeight / 2 - 4, sizes.channel_width - 8, cornerText, look);
     }
     nvgFillColor(vg, style::palette().timeText);
-    for (int64_t t = windowStart; t < windowStart + kVisibleSeconds; t += kStepSeconds) {
+    for (int64_t t = windowStart; t < windowStart + visibleSeconds; t += kStepSeconds) {
         float labelX = programX + (t - windowStart) * scale;
         nvgText(vg, labelX + 4, y + kRulerHeight / 2 - 4, style::clockTime(t).c_str(), nullptr);
     }
 
     int64_t t = now();
-    if (t >= windowStart && t < windowStart + kVisibleSeconds) {
+    if (t >= windowStart && t < windowStart + visibleSeconds) {
         float nowX = programX + (t - windowStart) * scale;
         nvgBeginPath(vg);
         nvgCircle(vg, nowX, y + kRulerHeight - 6, 3);
@@ -774,7 +781,7 @@ void GuideGrid::drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float
 {
     const auto& sizes = style::guideSizes();
     const float rowHeight = sizes.row_height;
-    int64_t windowEnd = windowStart + kVisibleSeconds;
+    int64_t windowEnd = windowStart + visibleSeconds;
     int64_t t = now();
 
     bool onNow = airing.is_on_at(t);
@@ -1016,8 +1023,8 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
     // The programs.
     float programX = x + sizes.channel_width + cellGap;
     float programWidth = width - sizes.channel_width - cellGap;
-    float scale = programWidth / kVisibleSeconds;
-    int64_t windowEnd = windowStart + kVisibleSeconds;
+    float scale = programWidth / visibleSeconds;
+    int64_t windowEnd = windowStart + visibleSeconds;
 
     nvgSave(vg);
     nvgIntersectScissor(vg, programX, y, programWidth, rowHeight);

@@ -20,6 +20,7 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 ## Features
 
 - The guide of the server, with filters for HD channels, favorites, categories and channel collections.
+- On a computer, a larger window shows a longer time range in the guide: 90 minutes at 1280 points wide, and 30 minutes more for each additional third.
 - The guide opens on the channel that you watched last. After the player closes, the guide shows the channel that played last.
 - On Now: a tile for each channel, with the program on now.
 - Live TV, with captions. Up and down in the player change the channel.

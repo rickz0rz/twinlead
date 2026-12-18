@@ -113,6 +113,7 @@ private:
     size_t topRow = 0;
     int64_t cursorTime = 0;   // The time that up and down keep.
     int64_t windowStart = 0;  // The time at the left edge of the program area.
+    int64_t visibleSeconds = 90 * 60;  // The time range on the screen. draw() sets it.
     int64_t guideStart = 0;   // The earliest time that the grid can show.
     int64_t loadedUntil = 0;
     // The key is "<channel>@<start time>". The value is true for a skipped job.
