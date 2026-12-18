@@ -28,6 +28,11 @@ brls::DetailCell* addRow(brls::Box* box, const std::string& title, std::function
 {
     auto* cell = new brls::DetailCell();
     cell->setText(title);
+    // A long value, such as a server address, must not cut the title.
+    // The value becomes shorter and ends with an ellipsis.
+    cell->title->setShrink(0);
+    cell->detail->setShrink(1);
+    cell->detail->setSingleLine(true);
     // The hint says "Select", as on the guide and in the Xbox and Windows app.
     cell->registerAction("main/guide/details"_i18n, brls::BUTTON_A, [action](brls::View*) {
         action();
