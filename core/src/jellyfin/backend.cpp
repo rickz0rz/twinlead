@@ -140,6 +140,19 @@ std::vector<GuideChannelInfo> Backend::channels() const
     return result;
 }
 
+bool Backend::set_favorite(const GuideChannelInfo& channel, bool favorite) const
+{
+    bool now = client_->set_favorite(channel.id, favorite);
+    // The guide gets the channels from the copy for some minutes. Change the copy too.
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& known : channels_) {
+        if (known.id == channel.id) {
+            known.favorite = now;
+        }
+    }
+    return now;
+}
+
 std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duration_seconds) const
 {
     auto all = channels();

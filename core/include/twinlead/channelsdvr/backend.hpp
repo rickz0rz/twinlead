@@ -61,6 +61,18 @@ public:
     }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
+    // The server only toggles a favorite. Toggle again when the result is not the value that
+    // the app asked for, for example after a change in another app.
+    bool can_favorite() const override { return true; }
+    bool set_favorite(const GuideChannelInfo& channel, bool favorite) const override
+    {
+        bool now = client_->toggle_favorite(channel.device_id, channel.number);
+        if (now != favorite) {
+            now = client_->toggle_favorite(channel.device_id, channel.number);
+        }
+        return now;
+    }
+
     // The event stream of the server.
     std::optional<LiveFeed> live_feed() const override
     {

@@ -94,6 +94,10 @@ public:
 
     const std::string& base_url() const { return base_url_; }
 
+    // Makes the item a favorite of the user, or removes it from the favorites. Returns the value
+    // that the server keeps.
+    bool set_favorite(const std::string& item_id, bool favorite) const;
+
     // The WebSocket of the server, with the Authorization header of the client.
     LiveFeed live_feed() const;
 

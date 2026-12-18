@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include <map>
 #include <chrono>
 #include <memory>
 #include <mutex>
@@ -65,11 +66,21 @@ public:
     RecordingRule record_series(const Airing& airing, const GuideChannelInfo& channel, bool new_only) const override;
     void cancel_series(const RecordingRule& rule) const override;
 
+    // plex.tv keeps the favorite channels of the account. A change sends the full list again,
+    // with the favorites of other servers.
+    bool can_favorite() const override { return true; }
+    bool set_favorite(const GuideChannelInfo& channel, bool favorite) const override;
+
 private:
     struct Lineup {
         Dvr dvr;
         std::vector<GuideChannelInfo> channels;
+        // The channel numbers as the server sends them, before strip_leading_zeros.
+        std::map<std::string, std::string> server_numbers;
     };
+
+    // The identifier of the server. The backend gets it one time.
+    std::string machine_identifier() const;
 
     // The DVRs and their channels. The backend keeps them for some minutes, because the guide
     // asks for them each time it gets more hours.
@@ -81,6 +92,7 @@ private:
     mutable std::mutex mutex_;
     mutable std::vector<Lineup> lineups_;
     mutable std::chrono::steady_clock::time_point lineups_time_;
+    mutable std::string machine_identifier_;
 };
 
 }  // namespace twinlead::plex

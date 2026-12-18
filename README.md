@@ -68,9 +68,9 @@ At the first start, the app shows the "Choose a Server" screen. Select the type 
 
 For a Channels DVR server, select "Channels DVR Server". The screen lists the Channels DVR servers that the app finds on the local network with Bonjour. Select a server, or select "Enter Address" and type the address of the server, for example `192.0.2.10` or `dvr.local:9000`. The app adds `http://` and the port 8089 when they are not in the address.
 
-For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It can delete a recording when the Jellyfin user can delete content. It does not have the favorites.
+For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It can delete a recording when the Jellyfin user can delete content. Each Jellyfin user has different favorite channels.
 
-For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app can delete a recording when the server setting "Allow media deletion" is on. It is off by default. The app does not have the favorites.
+For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app can delete a recording when the server setting "Allow media deletion" is on. It is off by default. The favorite channels are the favorites of the Plex account. plex.tv keeps them.
 
 The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
 
@@ -119,7 +119,7 @@ The Filter menu (Y) selects the channels that the guide shows. The name of the f
 |---|---|
 | All Channels | All channels that are not hidden. |
 | HD Channels, SD Channels | The channels that the server marks as HD, or the other channels. |
-| Favorite Channels | The channels that the server marks as favorites. To add or remove a favorite, use the channel screen. The other Channels apps use the same favorites. |
+| Favorite Channels | The favorite channels of the server, or of the Plex account. To add or remove a favorite, use the channel screen. The other apps of the server use the same favorites. |
 | Movies, Sports, News, Kids, Drama | The channels that show a program of the category now. The rules are the same as in the guide of the web UI of the server. Drama also uses the genres of the program. The app selects the channels when the filter changes and when it gets the guide. |
 | A channel collection | The channels of the collection, in the order of the collection. The menu shows the channel collections of the server after the other filters. |
 
@@ -130,7 +130,7 @@ The channel screen shows the logo and the names of the channel:
 | Button | Function |
 |---|---|
 | Watch Channel | Watch the channel. |
-| Add to Favorites, Remove from Favorites | Change the favorite value of the channel on the server. |
+| Add to Favorites, Remove from Favorites | Change the favorite value of the channel on the server. For a Plex server, plex.tv keeps the value. |
 | Collections | Add the channel to a channel collection of the server, or remove it. The button shows only when the server has channel collections. |
 
 In the details of a program:

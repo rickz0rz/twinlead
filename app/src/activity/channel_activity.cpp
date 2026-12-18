@@ -67,10 +67,11 @@ ChannelView::ChannelView(const twinlead::GuideChannelInfo& channelValue,
         onCollectionsPressed();
         return true;
     });
-    // A favorite needs the source of the channel.
-    // Only a Channels DVR server has favorites in the app now.
-    favorite->setVisibility(channel.device_id.empty() || !twinlead::client() ? brls::Visibility::GONE
-                                                                              : brls::Visibility::VISIBLE);
+    // A favorite of a Channels DVR server needs the source of the channel.
+    auto backend = twinlead::backend();
+    bool canFavorite = backend && backend->can_favorite() &&
+                       !(backend->channels_dvr() ? channel.device_id.empty() : channel.id.empty());
+    favorite->setVisibility(canFavorite ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     // Collections are made in the web UI of the server. Without one, the button has no use.
     collectionsButton->setVisibility(collections.empty() || channel.id.empty() ? brls::Visibility::GONE
                                                                                : brls::Visibility::VISIBLE);
@@ -106,19 +107,19 @@ void ChannelView::updateState()
 
 void ChannelView::onFavoritePressed()
 {
-    auto client = twinlead::client();
-    if (busy || !client) {
+    auto backend = twinlead::backend();
+    if (busy || !backend || !backend->can_favorite()) {
         return;
     }
     busy = true;
     updateState();
     twinlead::GuideChannelInfo value = channel;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, value]() {
+    brls::async([ASYNC_TOKEN, backend, value]() {
         bool favorite = false;
         std::string error;
         try {
-            favorite = client->toggle_favorite(value.device_id, value.number);
+            favorite = backend->set_favorite(value, !value.favorite);
         } catch (const std::exception& e) {
             error = e.what();
         }

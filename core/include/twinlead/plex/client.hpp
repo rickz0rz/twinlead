@@ -160,6 +160,21 @@ struct LibrarySection {
     std::string title;
 };
 
+// A favorite channel of the Plex account. plex.tv keeps the list, with the channels of each server
+// and of the Plex channels.
+struct FavoriteChannel {
+    // "server://<machine identifier>/<epg identifier>" for a channel of a DVR.
+    std::string source;
+    // The channel key of the lineup, the same as GuideChannelInfo::id.
+    std::string id;
+    std::string title;
+    std::string thumb;
+    std::string vcn;
+};
+
+// The source of the favorite channels of a DVR.
+std::string favorite_source(const std::string& machine_identifier, const Dvr& dvr);
+
 // A client for one Plex Media Server.
 class Client {
 public:
@@ -175,6 +190,14 @@ public:
 
     // The name of the server.
     std::string friendly_name() const;
+    // The identifier of the server, for example for the favorite channels.
+    std::string machine_identifier() const;
+
+    // The favorite channels of the account, from plex.tv. The token of the server is enough for
+    // the owner of the server.
+    std::vector<FavoriteChannel> favorite_channels() const;
+    // Replaces the list on plex.tv. Send all entries, also the entries of other sources.
+    void set_favorite_channels(const std::vector<FavoriteChannel>& channels) const;
 
     std::vector<Dvr> dvrs() const;
 

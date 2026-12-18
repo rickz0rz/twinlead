@@ -290,6 +290,31 @@ TEST_CASE("the Jellyfin backend shows each channel with its airings and keeps th
     CHECK(transport->sent.back().url.find("/LiveTv/Programs") != std::string::npos);
 }
 
+TEST_CASE("the Jellyfin backend changes the favorite of a channel and keeps it in the guide")
+{
+    auto transport = guide_transport();
+    transport->routes["POST /UserFavoriteItems/chan-b"] = {200, R"({"IsFavorite": true, "Played": false})"};
+    transport->routes["DELETE /UserFavoriteItems/chan-a"] = {200, R"({"IsFavorite": false, "Played": false})"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+    CHECK(backend.can_favorite());
+
+    auto guide = backend.guide(1767225600, 3 * 60 * 60);
+    REQUIRE(guide.size() == 3);
+    CHECK(guide[0].channel.favorite);
+    CHECK_FALSE(guide[1].channel.favorite);
+
+    CHECK(backend.set_favorite(guide[1].channel, true));
+    CHECK(transport->sent.back().url == "http://192.0.2.10:8096/UserFavoriteItems/chan-b?userId=user-1");
+    CHECK_FALSE(backend.set_favorite(guide[0].channel, false));
+    CHECK(transport->sent.back().method == "DELETE");
+
+    auto again = backend.guide(1767225600, 3 * 60 * 60);
+    CHECK_FALSE(again[0].channel.favorite);
+    CHECK(again[1].channel.favorite);
+}
+
 TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the server without the token")
 {
     auto transport = std::make_shared<JellyfinTransport>();

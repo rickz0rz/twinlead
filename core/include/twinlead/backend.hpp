@@ -199,6 +199,13 @@ public:
     // Null for the other server types.
     virtual std::shared_ptr<channelsdvr::Client> channels_dvr() const { return nullptr; }
 
+    // True when the app can change the favorite channels of the server.
+    virtual bool can_favorite() const { return false; }
+    // Makes the channel a favorite when favorite is true, else removes it from the favorites.
+    // Returns the value that the server keeps. Throws std::logic_error when can_favorite() is
+    // false.
+    virtual bool set_favorite(const GuideChannelInfo& channel, bool favorite) const;
+
     // The connection for the live updates of the server (live_updates.hpp), or nothing.
     virtual std::optional<LiveFeed> live_feed() const { return std::nullopt; }
 };

@@ -219,6 +219,13 @@ Client::Client(std::string base_url, ClientInfo client, std::string token, std::
     }
 }
 
+bool Client::set_favorite(const std::string& item_id, bool favorite) const
+{
+    const std::string path = "/UserFavoriteItems/" + escape_segment(item_id);
+    auto body = parse_body(request(favorite ? "POST" : "DELETE", path + "?userId=" + encode(user_id_)), path);
+    return flag(body, "IsFavorite");
+}
+
 LiveFeed Client::live_feed() const
 {
     return LiveFeed{LiveServer::Jellyfin, base_url_ + "/socket", {authorization()}, R"({"MessageType":"KeepAlive"})"};

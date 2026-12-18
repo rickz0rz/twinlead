@@ -44,4 +44,9 @@ RecordingJob Backend::set_skipped(const RecordingJob& job, bool skip) const
     throw std::logic_error("the server type cannot skip an airing");
 }
 
+bool Backend::set_favorite(const GuideChannelInfo&, bool) const
+{
+    throw std::logic_error("the server type cannot change the favorite channels");
+}
+
 }  // namespace twinlead

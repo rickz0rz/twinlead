@@ -460,6 +460,62 @@ void Client::delete_item(const std::string& rating_key) const
     request("DELETE", "/library/metadata/" + escape_segment(rating_key));
 }
 
+std::string favorite_source(const std::string& machine_identifier, const Dvr& dvr)
+{
+    return "server://" + machine_identifier + "/" + dvr.epg_identifier;
+}
+
+std::string Client::machine_identifier() const
+{
+    return text(container(parse_body(request("GET", "/"), "/")), "machineIdentifier");
+}
+
+namespace {
+
+// The service of plex.tv that keeps the favorite channels. Plex Web sends the provider version.
+constexpr const char* kFavoriteChannelsUrl = "https://epg.provider.plex.tv/settings/favoriteChannels";
+constexpr const char* kFavoriteChannelsPath = "/settings/favoriteChannels";
+
+}  // namespace
+
+std::vector<FavoriteChannel> Client::favorite_channels() const
+{
+    auto lines = headers("");
+    lines.push_back("X-Plex-Provider-Version: 5.1");
+    auto response = transport_->send_with_headers("GET", kFavoriteChannelsUrl, lines);
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, kFavoriteChannelsPath, body_start(response.body));
+    }
+    auto document = parse_body(response.body, kFavoriteChannelsPath);
+    std::vector<FavoriteChannel> channels;
+    for (const auto& item : list(container(document), "FavoriteChannel")) {
+        FavoriteChannel channel{text(item, "source"), text(item, "id"), text(item, "title"), text(item, "thumb"),
+                                text(item, "vcn")};
+        if (!channel.source.empty() && !channel.id.empty()) {
+            channels.push_back(std::move(channel));
+        }
+    }
+    return channels;
+}
+
+void Client::set_favorite_channels(const std::vector<FavoriteChannel>& channels) const
+{
+    json body = json::array();
+    for (const auto& channel : channels) {
+        body.push_back({{"source", channel.source},
+                        {"id", channel.id},
+                        {"title", channel.title},
+                        {"thumb", channel.thumb},
+                        {"vcn", channel.vcn}});
+    }
+    auto lines = headers("");
+    lines.push_back("X-Plex-Provider-Version: 5.1");
+    auto response = transport_->send_with_headers("PUT", kFavoriteChannelsUrl, lines, body.dump());
+    if (response.status < 200 || response.status >= 300) {
+        throw ApiError(response.status, kFavoriteChannelsPath, body_start(response.body));
+    }
+}
+
 std::string Client::friendly_name() const
 {
     return text(container(parse_body(request("GET", "/"), "/")), "friendlyName");

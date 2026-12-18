@@ -2,6 +2,7 @@
 // 1.43 and plex.tv. They contain no real server, account or station.
 
 #include <doctest/doctest.h>
+#include <nlohmann/json.hpp>
 
 #include <map>
 
@@ -42,10 +43,14 @@ public:
     {
         return send_with_headers(method, url, {});
     }
+    // The body of each request, in the order of sent.
+    std::vector<std::string> bodies;
+
     HttpResponse send_with_headers(const std::string& method, const std::string& url,
-                                   const std::vector<std::string>& headers, const std::string& = "") override
+                                   const std::vector<std::string>& headers, const std::string& body = "") override
     {
         sent.push_back({method, url, headers});
+        bodies.push_back(body);
         auto path = url.substr(url.find('/', url.find("://") + 3));
         path = path.substr(0, path.find('?'));
         auto route = routes.find(method + " " + path);
@@ -484,6 +489,70 @@ TEST_CASE("the Plex backend can keep the zeros at the start of channel numbers")
     REQUIRE(guide.size() == 3);
     CHECK(guide[0].channel.number == "4.1");
     CHECK(guide[2].channel.number == "009");
+}
+
+TEST_CASE("the Plex backend marks the favorite channels of plex.tv and changes the full list")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, kGrid};
+    transport->routes["GET /"] = {200, R"({"MediaContainer": {"machineIdentifier": "machine-1"}})"};
+    // A favorite of this DVR, a favorite of another server and a favorite of the Plex channels.
+    transport->routes["GET /settings/favoriteChannels"] = {200, R"json({"MediaContainer": {"FavoriteChannel": [
+      {"source": "server://machine-1/tv.plex.providers.epg.cloud:7", "id": "lineup1-chanA", "title": "Network A",
+       "thumb": "", "vcn": "4.1"},
+      {"source": "server://machine-2/tv.plex.providers.epg.cloud:3", "id": "lineup1-chanB", "title": "Other",
+       "thumb": "", "vcn": "2"},
+      {"source": "provider://tv.plex.provider.epg", "id": "free-1", "title": "Free", "thumb": "", "vcn": "1"}]}})json"};
+    transport->routes["PUT /settings/favoriteChannels"] = {200, ""};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    CHECK(backend.can_favorite());
+
+    auto guide = backend.guide(1767225600, 3 * 60 * 60);
+    REQUIRE(guide.size() == 3);
+    CHECK(guide[0].channel.favorite);
+    // The other server has a channel with the same key. It is not a favorite of this server.
+    CHECK_FALSE(guide[1].channel.favorite);
+    CHECK_FALSE(guide[2].channel.favorite);
+
+    CHECK(backend.set_favorite(guide[2].channel, true));
+    const auto& put = transport->sent.back();
+    CHECK(put.method == "PUT");
+    CHECK(put.url == "https://epg.provider.plex.tv/settings/favoriteChannels");
+    CHECK(put.has_header("X-Plex-Provider-Version: 5.1"));
+    CHECK(put.has_header("X-Plex-Token: secret-token"));
+    auto list = nlohmann::json::parse(transport->bodies.back());
+    REQUIRE(list.size() == 4);
+    CHECK(list[1]["source"] == "server://machine-2/tv.plex.providers.epg.cloud:3");
+    CHECK(list[2]["id"] == "free-1");
+    CHECK(list[3]["source"] == "server://machine-1/tv.plex.providers.epg.cloud:7");
+    CHECK(list[3]["id"] == guide[2].channel.id);
+    // The list keeps the number of the server, with its zeros.
+    CHECK(list[3]["vcn"] == "009");
+    // The guide keeps the new value.
+    CHECK(backend.guide(1767225600, 3 * 60 * 60)[2].channel.favorite);
+
+    CHECK_FALSE(backend.set_favorite(guide[0].channel, false));
+    list = nlohmann::json::parse(transport->bodies.back());
+    REQUIRE(list.size() == 2);
+    CHECK(list[0]["id"] == "lineup1-chanB");
+    CHECK(list[1]["id"] == "free-1");
+}
+
+TEST_CASE("the Plex guide works when plex.tv does not give the favorites")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/grid"] = {200, kGrid};
+    transport->routes["GET /"] = {200, R"({"MediaContainer": {"machineIdentifier": "machine-1"}})"};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+    auto guide = backend.guide(1767225600, 3 * 60 * 60);
+    REQUIRE(guide.size() == 3);
+    CHECK_FALSE(guide[0].channel.favorite);
 }
 
 TEST_CASE("strip_leading_zeros removes only the zeros at the start of a number")

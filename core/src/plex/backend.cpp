@@ -3,8 +3,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cctype>
-#include <map>
 #include <ctime>
+#include <map>
+#include <set>
 #include <stdexcept>
 
 #include "twinlead/search.hpp"
@@ -159,12 +160,27 @@ std::vector<Backend::Lineup> Backend::lineups() const
     // Send the requests without the lock. Two threads can send them at the same time, and the
     // last result stays.
     std::vector<Lineup> result;
+    // The guide works without the favorites, for example when plex.tv does not answer.
+    std::set<std::string> favorites;
+    std::string machine;
+    try {
+        machine = machine_identifier();
+        for (const auto& favorite : client_->favorite_channels()) {
+            favorites.insert(favorite.source + " " + favorite.id);
+        }
+    } catch (const std::exception&) {
+    }
     for (auto& dvr : client_->dvrs()) {
         if (dvr.epg_identifier.empty()) {
             continue;
         }
         Lineup lineup;
         lineup.channels = client_->channels(dvr);
+        std::string source = favorite_source(machine, dvr);
+        for (auto& channel : lineup.channels) {
+            lineup.server_numbers[channel.id] = channel.number;
+            channel.favorite = favorites.count(source + " " + channel.id) > 0;
+        }
         if (options_.strip_leading_zeros) {
             for (auto& channel : lineup.channels) {
                 channel.number = strip_leading_zeros(channel.number);
@@ -177,6 +193,64 @@ std::vector<Backend::Lineup> Backend::lineups() const
     lineups_ = result;
     lineups_time_ = std::chrono::steady_clock::now();
     return result;
+}
+
+std::string Backend::machine_identifier() const
+{
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        if (!machine_identifier_.empty()) {
+            return machine_identifier_;
+        }
+    }
+    auto value = client_->machine_identifier();
+    if (value.empty()) {
+        throw std::runtime_error("The server has no machine identifier");
+    }
+    std::lock_guard<std::mutex> lock(mutex_);
+    machine_identifier_ = value;
+    return value;
+}
+
+bool Backend::set_favorite(const GuideChannelInfo& channel, bool favorite) const
+{
+    std::optional<Lineup> found;
+    for (const auto& lineup : lineups()) {
+        bool match = lineup.dvr.key == channel.device_id;
+        if (!match && channel.device_id.empty()) {
+            match = lineup.server_numbers.count(channel.id) > 0;
+        }
+        if (match) {
+            found = lineup;
+            break;
+        }
+    }
+    if (!found) {
+        throw std::runtime_error("The server has no DVR " + channel.device_id);
+    }
+    std::string source = favorite_source(machine_identifier(), found->dvr);
+
+    // Read the list just before the change, so that a change in another app stays.
+    auto list = client_->favorite_channels();
+    list.erase(std::remove_if(list.begin(), list.end(),
+                              [&](const FavoriteChannel& item) { return item.source == source && item.id == channel.id; }),
+               list.end());
+    if (favorite) {
+        auto number = found->server_numbers.find(channel.id);
+        list.push_back({source, channel.id, channel.name, channel.image,
+                        number != found->server_numbers.end() ? number->second : channel.number});
+    }
+    client_->set_favorite_channels(list);
+
+    // The guide gets the channels from the copy for some minutes. Change the copy too.
+    std::lock_guard<std::mutex> lock(mutex_);
+    for (auto& lineup : lineups_) {
+        if (lineup.dvr.key != found->dvr.key) continue;
+        for (auto& known : lineup.channels) {
+            if (known.id == channel.id) known.favorite = favorite;
+        }
+    }
+    return favorite;
 }
 
 std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duration_seconds) const
