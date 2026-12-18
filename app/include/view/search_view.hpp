@@ -45,6 +45,7 @@ private:
     // Expires when the view is deleted. Callbacks that come later check it.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     brls::VoidEvent::Subscription serverChanged;
+    brls::VoidEvent::Subscription recordingsChanged;
     // The number of the newest search. The results of an older search are not shown.
     int version = 0;
     // The text of the search in progress, or empty.

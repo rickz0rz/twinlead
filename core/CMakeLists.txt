@@ -21,6 +21,8 @@ add_library(twinlead_core STATIC
     src/guide_filter.cpp
     src/http.cpp
     src/models.cpp
+    src/live_connection.cpp
+    src/live_updates.cpp
     src/saved_servers.cpp
     src/search.cpp
     src/channelsdvr/backend.cpp
@@ -50,7 +52,7 @@ if (TWINLEAD_BUILD_TESTS)
 
     add_executable(twinlead_tests tests/client_tests.cpp tests/discovery_tests.cpp tests/guide_filter_tests.cpp
         tests/jellyfin_tests.cpp tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp
-        tests/saved_servers_tests.cpp tests/search_tests.cpp tests/theme_tests.cpp)
+        tests/live_updates_tests.cpp tests/saved_servers_tests.cpp tests/search_tests.cpp tests/theme_tests.cpp)
     target_link_libraries(twinlead_tests PRIVATE twinlead_core doctest::doctest_with_main)
     target_include_directories(twinlead_tests PRIVATE ${TWINLEAD_JSON_INCLUDE})
     # The theme tests read the built-in theme files.

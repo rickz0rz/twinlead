@@ -168,10 +168,17 @@ RecordingsView::RecordingsView(std::string targetShow, std::string targetEpisode
         list->setShows({});
         this->load();
     });
+    scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->load(true); });
+    recordingsChanged = twinlead::recordings_changed()->subscribe([this]() { this->load(true); });
     load();
 }
 
-RecordingsView::~RecordingsView() { twinlead::server_changed()->unsubscribe(serverChanged); }
+RecordingsView::~RecordingsView()
+{
+    twinlead::server_changed()->unsubscribe(serverChanged);
+    twinlead::schedule_changed()->unsubscribe(scheduleChanged);
+    twinlead::recordings_changed()->unsubscribe(recordingsChanged);
+}
 
 void RecordingsView::showMessage(const std::string& text)
 {
@@ -179,7 +186,7 @@ void RecordingsView::showMessage(const std::string& text)
     status->setVisibility(brls::Visibility::VISIBLE);
 }
 
-void RecordingsView::load()
+void RecordingsView::load(bool live)
 {
     auto recordings = twinlead::recordings();
     if (!recordings) {
@@ -196,7 +203,7 @@ void RecordingsView::load()
 
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
-    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames]() {
+    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames, live]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
         std::string error;
@@ -221,8 +228,12 @@ void RecordingsView::load()
                 brls::Logger::warning("Cannot get the recording jobs: {}", e.what());
             }
         }
-        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), error]() mutable {
+        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), error, live]() mutable {
             ASYNC_RELEASE
+            if (!error.empty() && live && !this->list->getShows().empty()) {
+                brls::Logger::warning("Cannot get the recordings: {}", error);
+                return;
+            }
             if (!error.empty()) {
                 brls::Logger::error("Cannot get the recordings: {}", error);
                 this->showMessage("main/recordings/error"_i18n + "\n" + error);
@@ -248,7 +259,7 @@ void RecordingsView::load()
             this->list->setShows(std::move(shows));
 
             auto stack = brls::Application::getActivitiesStack();
-            if (!stack.empty() && stack.back() == this->getParentActivity()) {
+            if (!live && !stack.empty() && stack.back() == this->getParentActivity()) {
                 brls::Application::giveFocus(this->list);
             }
         });

@@ -170,6 +170,9 @@ public:
 
     const std::string& base_url() const { return base_url_; }
 
+    // The notification WebSocket of the server.
+    LiveFeed live_feed() const;
+
     // The name of the server.
     std::string friendly_name() const;
 

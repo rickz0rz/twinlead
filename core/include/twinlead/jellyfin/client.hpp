@@ -94,6 +94,9 @@ public:
 
     const std::string& base_url() const { return base_url_; }
 
+    // The WebSocket of the server, with the Authorization header of the client.
+    LiveFeed live_feed() const;
+
     // The requests before the sign-in. They need no token.
     ServerInfo public_info() const;
     bool quick_connect_enabled() const;

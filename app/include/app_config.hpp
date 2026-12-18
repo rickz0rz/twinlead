@@ -128,6 +128,13 @@ twinlead::SavedServer current_server();
 // Sent after use_server() changes the server.
 brls::VoidEvent* server_changed();
 
+// Sent on the main thread when the server tells the app that the recording schedule changed, or
+// that the recordings changed (live updates). After the connection opens again, both are sent.
+brls::VoidEvent* schedule_changed();
+brls::VoidEvent* recordings_changed();
+// Closes the live updates connection. Call it before the app stops.
+void stop_live_updates();
+
 // Sent when the person asks for the guide again, from the settings.
 brls::VoidEvent* guide_refresh_requested();
 

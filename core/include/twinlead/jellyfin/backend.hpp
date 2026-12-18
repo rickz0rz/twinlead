@@ -37,6 +37,8 @@ public:
     // The recordings of the user. Delete needs a user that can delete content.
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
+    std::optional<LiveFeed> live_feed() const override { return client_->live_feed(); }
+
     // The timers of the server, with the channel numbers of the guide.
     std::vector<RecordingJob> scheduled_recordings() const override;
 

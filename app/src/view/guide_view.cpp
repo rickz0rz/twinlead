@@ -143,6 +143,8 @@ GuideView::GuideView()
         grid->setRows({}, 0, 0);
         this->load();
     });
+    // The red dots follow the schedule of the server.
+    scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->loadJobs(); });
 
     load();
 }
@@ -219,6 +221,7 @@ const std::vector<GuideRow>& GuideView::shownRows() { return grid->getRows(); }
 GuideView::~GuideView()
 {
     twinlead::server_changed()->unsubscribe(serverChanged);
+    twinlead::schedule_changed()->unsubscribe(scheduleChanged);
     twinlead::guide_refresh_requested()->unsubscribe(refreshRequested);
 }
 

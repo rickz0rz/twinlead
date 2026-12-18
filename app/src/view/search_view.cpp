@@ -164,12 +164,15 @@ SearchView::SearchView()
         clearResults();
         setStatus("");
     });
+    // The next search gets the recordings again. The results on the screen stay.
+    recordingsChanged = twinlead::recordings_changed()->subscribe([this]() { recordingList.reset(); });
 }
 
 SearchView::~SearchView()
 {
     *alive = false;
     twinlead::server_changed()->unsubscribe(serverChanged);
+    twinlead::recordings_changed()->unsubscribe(recordingsChanged);
 }
 
 void SearchView::askText()

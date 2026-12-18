@@ -61,6 +61,12 @@ public:
     }
     std::shared_ptr<Client> channels_dvr() const override { return client_; }
 
+    // The event stream of the server.
+    std::optional<LiveFeed> live_feed() const override
+    {
+        return LiveFeed{LiveServer::ChannelsDvr, client_->base_url() + "/dvr/events/subscribe", {}, ""};
+    }
+
 private:
     std::shared_ptr<Client> client_;
     std::shared_ptr<twinlead::Recordings> recordings_;

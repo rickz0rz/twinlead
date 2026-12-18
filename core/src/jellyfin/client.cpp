@@ -219,6 +219,11 @@ Client::Client(std::string base_url, ClientInfo client, std::string token, std::
     }
 }
 
+LiveFeed Client::live_feed() const
+{
+    return LiveFeed{LiveServer::Jellyfin, base_url_ + "/socket", {authorization()}, R"({"MessageType":"KeepAlive"})"};
+}
+
 std::string Client::authorization() const
 {
     std::string value = "MediaBrowser Client=\"" + header_value(client_.client) + "\", Device=\"" +

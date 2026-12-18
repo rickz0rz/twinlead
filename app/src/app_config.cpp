@@ -1,6 +1,7 @@
 #include "app_config.hpp"
 
 #include <borealis/core/logger.hpp>
+#include <borealis/core/thread.hpp>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -13,6 +14,7 @@
 #include "ui/image_cache.hpp"
 #include "twinlead/channelsdvr/backend.hpp"
 #include "twinlead/jellyfin/backend.hpp"
+#include "twinlead/live_updates.hpp"
 #include "twinlead/plex/backend.hpp"
 
 namespace twinlead {
@@ -21,6 +23,12 @@ namespace {
 std::shared_ptr<twinlead::Backend> g_backend;
 AppConfig g_config;
 brls::VoidEvent g_server_changed;
+brls::VoidEvent g_schedule_changed;
+brls::VoidEvent g_recordings_changed;
+// The live updates of the current server. The number changes with each backend, so that a
+// change of an old connection is not sent.
+std::unique_ptr<twinlead::LiveUpdates> g_live;
+int g_live_number = 0;
 
 // The configuration file in the folder with the given name.
 std::string config_file_path(const char* folder)
@@ -208,9 +216,37 @@ std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
 
 // Keeps the backend. The images of a Plex library need the token. Images from other servers do
 // not get it.
+void start_live_updates()
+{
+    // Stopping a connection can take up to 1 second. Do it in the background.
+    if (g_live) {
+        brls::async([old = std::shared_ptr<twinlead::LiveUpdates>(std::move(g_live))]() {});
+    }
+    int number = ++g_live_number;
+    auto feed = g_backend ? g_backend->live_feed() : std::nullopt;
+    if (!feed) {
+        return;
+    }
+    auto onChange = [number](int changes) {
+        brls::sync([number, changes]() {
+            if (number != g_live_number) {
+                return;
+            }
+            brls::Logger::info("Live update: {}{}", changes & twinlead::kScheduleChange ? "schedule " : "",
+                               changes & twinlead::kRecordingsChange ? "recordings" : "");
+            if (changes & twinlead::kScheduleChange) g_schedule_changed.fire();
+            if (changes & twinlead::kRecordingsChange) g_recordings_changed.fire();
+        });
+    };
+    // The messages have no token and no URL.
+    auto onLog = [](const std::string& text) { brls::Logger::info("{}", text); };
+    g_live = std::make_unique<twinlead::LiveUpdates>(std::move(*feed), onChange, onLog);
+}
+
 void set_backend(std::shared_ptr<twinlead::Backend> backend)
 {
     g_backend = std::move(backend);
+    start_live_updates();
     if (g_backend && g_config.server_type == "plex") {
         std::string prefix = g_config.server_url;
         while (!prefix.empty() && prefix.back() == '/') {
@@ -410,6 +446,14 @@ twinlead::SavedServer current_server()
 }
 
 brls::VoidEvent* server_changed() { return &g_server_changed; }
+brls::VoidEvent* schedule_changed() { return &g_schedule_changed; }
+brls::VoidEvent* recordings_changed() { return &g_recordings_changed; }
+
+void stop_live_updates()
+{
+    ++g_live_number;
+    g_live.reset();
+}
 
 brls::VoidEvent* guide_refresh_requested()
 {

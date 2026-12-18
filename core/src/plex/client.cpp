@@ -420,6 +420,13 @@ std::vector<std::string> Client::headers(const std::string& playback_session) co
     return lines;
 }
 
+LiveFeed Client::live_feed() const
+{
+    auto lines = client_headers(client_);
+    lines.push_back("X-Plex-Token: " + token_);
+    return LiveFeed{LiveServer::Plex, base_url_ + "/:/websockets/notifications", lines, ""};
+}
+
 std::string Client::request(const std::string& method, const std::string& path_and_query,
                             const std::string& playback_session) const
 {

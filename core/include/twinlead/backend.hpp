@@ -98,6 +98,21 @@ public:
     virtual void delete_recording(const std::string& episode_id) const;
 };
 
+enum class LiveServer { ChannelsDvr, Jellyfin, Plex };
+
+// The connection for the live updates of a server.
+struct LiveFeed {
+    LiveServer server = LiveServer::ChannelsDvr;
+    // An http or https URL. A WebSocket uses the same URL with the WebSocket upgrade.
+    std::string url;
+    // More header lines, for example the token. Never write them to the log.
+    std::vector<std::string> headers;
+    // A text message that the app sends every 30 seconds, so that the server keeps the
+    // connection. Empty for none.
+    std::string keep_alive;
+};
+
+
 class Backend {
 public:
     virtual ~Backend() = default;
@@ -183,6 +198,9 @@ public:
     // The Channels DVR client, for the features that only Channels DVR has in the app now.
     // Null for the other server types.
     virtual std::shared_ptr<channelsdvr::Client> channels_dvr() const { return nullptr; }
+
+    // The connection for the live updates of the server (live_updates.hpp), or nothing.
+    virtual std::optional<LiveFeed> live_feed() const { return std::nullopt; }
 };
 
 }  // namespace twinlead

@@ -47,6 +47,8 @@ public:
     // "Allow media deletion".
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
 
+    std::optional<LiveFeed> live_feed() const override { return client_->live_feed(); }
+
     // The scheduled recordings of the DVR. The airing of a job has the channel number that the
     // guide shows.
     std::vector<RecordingJob> scheduled_recordings() const override;

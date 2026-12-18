@@ -63,6 +63,7 @@ private:
     int64_t loadedUntil = 0;
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
+    brls::VoidEvent::Subscription scheduleChanged;
     brls::VoidEvent::Subscription refreshRequested;
 
     void applyClassicDetails();

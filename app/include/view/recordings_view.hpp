@@ -22,7 +22,8 @@ public:
 
 private:
     // Gets the shows and the episodes on a background thread, then shows them.
-    void load();
+    // live is true for a live update: the focus stays where it is, and an error keeps the list.
+    void load(bool live = false);
     void showMessage(const std::string& text);
     void updateHeader();
     void play(size_t show, size_t episode, bool fromStart);
@@ -42,6 +43,8 @@ private:
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     // The settings tab can change the server while this screen is open below it.
     brls::VoidEvent::Subscription serverChanged;
+    brls::VoidEvent::Subscription scheduleChanged;
+    brls::VoidEvent::Subscription recordingsChanged;
     // The channels by number: the names for the program details of a job, and the logos for
     // the player.
     std::unordered_map<std::string, twinlead::Channel> channelsByNumber;

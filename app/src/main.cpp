@@ -327,5 +327,6 @@ int main(int argc, char* argv[])
         twinlead::keys::poll();
     }
 
+    twinlead::stop_live_updates();
     return EXIT_SUCCESS;
 }

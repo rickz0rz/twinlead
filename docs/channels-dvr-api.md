@@ -34,7 +34,7 @@ An unknown path returns status 404 with the text body `404 not found`.
 | `GET /api/v1/episodes` | All recorded episodes | `episodes` |
 | `GET /api/v1/episodes/{id}` | One episode | `episode` |
 | `GET /dvr/jobs` | Scheduled recordings | `recording_jobs` |
-| `GET /dvr/events/subscribe` | An event stream that stays open | Not yet |
+| `GET /dvr/events/subscribe` | An event stream that stays open | `LiveUpdates` (live_updates.hpp) |
 
 ### Guide
 
