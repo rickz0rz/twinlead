@@ -45,6 +45,9 @@ brls::DetailCell* addRow(brls::Box* box, const std::string& title, std::function
 std::string serverText()
 {
     const auto& config = twinlead::config();
+    if (config.server_url.empty()) {
+        return "main/about/no_server"_i18n;
+    }
     return config.server_name.empty() ? config.server_url : config.server_name;
 }
 
@@ -163,6 +166,11 @@ SettingsView::SettingsView()
     columns->addView(rows);
     server = addRow(rows, "main/guide/change_server"_i18n, []() { style::pushScreen(new ServerActivity(false)); });
     theme = addRow(rows, "main/theme/title"_i18n, []() { showThemes(); });
+    addRow(rows, "main/guide/refresh"_i18n, []() {
+        // Go back to the guide, so that the person sees it load.
+        twinlead::guide_refresh_requested()->fire();
+        brls::sync([]() { style::popScreens(2); });
+    })->detail->setVisibility(brls::Visibility::GONE);
     auto notifySaveError = []() {
         brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
     };
@@ -175,6 +183,14 @@ SettingsView::SettingsView()
             updateRows();
         });
     }
+    // Plex lineups can have numbers such as "002". The row shows the current format. It is for a
+    // Plex server only.
+    channelNumbers = addRow(rows, "main/guide/channel_numbers"_i18n, [this, notifySaveError]() {
+        if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
+            notifySaveError();
+        }
+        updateRows();
+    });
     // These rows are for a Channels DVR server only. updateRows() shows them.
     streamFormat = addRow(rows, "main/settings/stream_format"_i18n, [this, notifySaveError]() {
         std::vector<std::string> items = {
@@ -200,19 +216,6 @@ SettingsView::SettingsView()
         }
         updateRows();
     });
-    // Plex lineups can have numbers such as "002". The row shows the current format. It is for a
-    // Plex server only.
-    channelNumbers = addRow(rows, "main/guide/channel_numbers"_i18n, [this, notifySaveError]() {
-        if (!twinlead::save_plex_channel_zeros(!twinlead::config().plex_channel_zeros)) {
-            notifySaveError();
-        }
-        updateRows();
-    });
-    addRow(rows, "main/guide/refresh"_i18n, []() {
-        // Go back to the guide, so that the person sees it load.
-        twinlead::guide_refresh_requested()->fire();
-        brls::sync([]() { style::popScreens(2); });
-    })->detail->setVisibility(brls::Visibility::GONE);
     auto* cache = addRow(rows, "main/guide/clear_cache"_i18n, []() {
         // Deleting many files on the SD card takes time. A thread deletes them.
         brls::async([]() {
@@ -229,14 +232,17 @@ SettingsView::SettingsView()
     about->setMarginLeft(50);
     about->setMarginTop(14);
     columns->addView(about);
-    addLabel(about, "main/about/tagline"_i18n, 20, style::text(), 0);
-    addLabel(about, brls::getStr("main/about/version", APP_VERSION), 18, style::secondaryText(), 4);
+    // The same order and text as in the Xbox and Windows app.
+    addLabel(about, "main/about/title"_i18n, 26, style::text(), 0);
+    addLabel(about, std::string("twinlead  \u00b7  ") + brls::getStr("main/about/version", APP_VERSION), 18,
+             style::secondaryText(), 4);
+    addLabel(about, "main/about/tagline"_i18n, 17, style::text(), 4);
+    aboutServerType = addLabel(about, "", 18, style::secondaryText(), 20);
+    aboutServer = addLabel(about, "", 17, style::text(), 4);
+    aboutServerUrl = addLabel(about, "", 17, style::text(), 0);
     addLabel(about, "main/about/unofficial"_i18n, 17, style::text(), 20);
-    addLabel(about, "main/about/project"_i18n, 17, style::secondaryText(), 20);
-    addLabel(about, kProjectUrl, 20, style::text(), 4);
-    aboutServerType = addLabel(about, "", 17, style::secondaryText(), 20);
-    aboutServer = addLabel(about, "", 20, style::text(), 4);
-    addLabel(about, "main/about/libraries"_i18n, 16, style::secondaryText(), 24);
+    addLabel(about, "main/about/project"_i18n + ": " + kProjectUrl, 17, style::text(), 8);
+    addLabel(about, "main/about/libraries"_i18n, 17, style::text(), 8);
 
     // L goes to the library tab, the tab on the left of this one. B and + go to the guide.
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
@@ -273,10 +279,13 @@ void SettingsView::updateRows()
     streamFormat->setDetailText(config.stream_format == "hls" ? "main/settings/stream_transcoded"_i18n
                                                                      : "main/settings/stream_original"_i18n);
     skipCommercials->setDetailText(config.skip_commercials ? "main/player/on"_i18n : "main/player/off"_i18n);
-    std::string text = config.server_url.empty() ? "main/about/no_server"_i18n
+    std::string name = config.server_url.empty()    ? "main/about/no_server"_i18n
                        : config.server_name.empty() ? config.server_url
-                                                    : config.server_name + "   " + config.server_url;
-    aboutServer->setText(text);
+                                                    : config.server_name;
+    aboutServer->setText(name);
+    bool showUrl = !config.server_url.empty() && !config.server_name.empty();
+    aboutServerUrl->setText(showUrl ? config.server_url : "");
+    aboutServerUrl->setVisibility(showUrl ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     // For a Channels DVR server, show the version of the server after its name, as the Xbox and Windows app does.
     auto client = twinlead::client();
     if (client && !config.server_name.empty()) {
@@ -296,7 +305,7 @@ void SettingsView::updateRows()
                 if (version.empty() || config.server_url != url) {
                     return;
                 }
-                this->aboutServer->setText(config.server_name + " \u00b7 " + version + "   " + config.server_url);
+                this->aboutServer->setText(config.server_name + "  \u00b7  " + version);
             });
         });
     }

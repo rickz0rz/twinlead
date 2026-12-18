@@ -30,6 +30,7 @@ private:
     brls::DetailCell* skipCommercials = nullptr;
     brls::Label* aboutServer = nullptr;
     brls::Label* aboutServerType = nullptr;
+    brls::Label* aboutServerUrl = nullptr;
 };
 
 class SettingsActivity : public brls::Activity {

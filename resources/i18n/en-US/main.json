@@ -229,6 +229,7 @@
     "exit": "Exit"
   },
   "about": {
+    "title": "About",
     "version": "Version {}",
     "tagline": "An unofficial app for live and recorded TV from Channels DVR, Plex and Jellyfin",
     "unofficial": "twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. or the Jellyfin project. Report problems on the twinlead project page, not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.",
