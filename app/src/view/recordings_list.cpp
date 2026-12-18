@@ -28,6 +28,35 @@ void fillRow(NVGcontext* vg, float x, float y, float width, NVGcolor color)
     nvgFill(vg);
 }
 
+// The relative luminance of a color (WCAG 2).
+float luminance(NVGcolor color)
+{
+    auto channel = [](float c) { return c <= 0.03928f ? c / 12.92f : std::pow((c + 0.055f) / 1.055f, 2.4f); };
+    return 0.2126f * channel(color.r) + 0.7152f * channel(color.g) + 0.0722f * channel(color.b);
+}
+
+// The contrast ratio of two colors (WCAG 2), from 1 to 21.
+float contrast(NVGcolor a, NVGcolor b)
+{
+    float la = luminance(a);
+    float lb = luminance(b);
+    return (std::max(la, lb) + 0.05f) / (std::min(la, lb) + 0.05f);
+}
+
+// True when a mark in the accent color does not show on a focused row, because the fill of the
+// focused row is near the accent (the Light theme).
+bool accentHidden(bool focused)
+{
+    return focused && contrast(style::progress(), style::programFocused()) < 1.5f;
+}
+
+// The color of a mark on a row: the badge of a show and the dot of an unwatched episode. When the
+// accent does not show, the mark has the text color of the focused row.
+NVGcolor markColor(bool focused)
+{
+    return accentHidden(focused) ? style::textOnFocused() : style::progress();
+}
+
 }  // namespace
 
 double watchedFraction(const twinlead::Episode& episode)
@@ -413,9 +442,10 @@ void RecordingsList::drawShow(NVGcontext* vg, size_t index, float x, float y, fl
         float badgeX = x + width - 12 - countWidth;
         nvgBeginPath(vg);
         nvgRoundedRect(vg, badgeX, y + kRowHeight / 2 - 13, countWidth, 26, 13);
-        nvgFillColor(vg, style::progress());
+        nvgFillColor(vg, markColor(focused));
         nvgFill(vg);
-        nvgFillColor(vg, style::textOnAccent());
+        // A badge in the text color has its number in the color of the focused row.
+        nvgFillColor(vg, accentHidden(focused) ? style::programFocused() : style::textOnAccent());
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
         nvgText(vg, badgeX + countWidth / 2, y + kRowHeight / 2, count.c_str(), nullptr);
     }
@@ -440,7 +470,7 @@ void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episod
     if (!episode.watched && episode.playback_time <= 0) {
         nvgBeginPath(vg);
         nvgCircle(vg, x + 16, y + kRowHeight / 2, 5);
-        nvgFillColor(vg, focused ? style::progress() : style::secondaryText());
+        nvgFillColor(vg, focused ? markColor(true) : style::secondaryText());
         nvgFill(vg);
     }
     textX += 16;
@@ -474,7 +504,7 @@ void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episod
         nvgIntersectScissor(vg, x, y, width, kRowHeight);
         nvgBeginPath(vg);
         nvgRect(vg, x, y + kRowHeight - 4, width * (float)fraction, 4);
-        nvgFillColor(vg, style::progress());
+        nvgFillColor(vg, markColor(focused));
         nvgFill(vg);
         nvgRestore(vg);
     }
