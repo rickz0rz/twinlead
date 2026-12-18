@@ -13,14 +13,25 @@
 #include <vector>
 
 #include "twinlead/channelsdvr/discovery.hpp"
+#include "twinlead/saved_servers.hpp"
 
 namespace twinlead {
 
-// The first server screen: one item for each server type.
+// The first server screen: the saved servers, then one item for each server type. A on a saved
+// server uses it with its saved token. X forgets it, after a question.
 class ServerView : public brls::Box {
 public:
     // firstRun is true when no server is chosen. Then B does not close the screen.
     explicit ServerView(bool firstRun);
+
+private:
+    // Makes the rows of the saved servers again. focusIndex is the row that gets the focus, or -1.
+    void fillSaved(int focusIndex);
+    void openSaved(const twinlead::SavedServer& server);
+    void askForget(size_t index);
+
+    brls::Box* saved = nullptr;
+    brls::Box* types = nullptr;
 };
 
 class ServerActivity : public brls::Activity {

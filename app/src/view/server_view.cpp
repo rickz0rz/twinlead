@@ -36,8 +36,19 @@ ServerView::ServerView(bool firstRun)
     this->addView(makeLabel("main/server/title"_i18n, 32, style::text()));
     auto* intro = makeLabel("main/server/intro"_i18n, 20, style::secondaryText());
     intro->setMarginTop(10);
-    intro->setMarginBottom(24);
+    intro->setMarginBottom(14);
     this->addView(intro);
+
+    // The saved servers and the server types scroll together, because the list can be long.
+    auto* scroll = new brls::ScrollingFrame();
+    scroll->setGrow(1);
+    auto* content = new brls::Box(brls::Axis::COLUMN);
+    saved = new brls::Box(brls::Axis::COLUMN);
+    content->addView(saved);
+    types = new brls::Box(brls::Axis::COLUMN);
+    content->addView(types);
+    scroll->setContentView(content);
+    this->addView(scroll);
 
     // The detail text of the type of the current server shows its name.
     const auto& config = twinlead::config();
@@ -70,9 +81,10 @@ ServerView::ServerView(bool firstRun)
         style::pushScreen(new JellyfinServerActivity());
         return true;
     });
-    this->addView(channels);
-    this->addView(jellyfin);
-    this->addView(plex);
+    types->addView(channels);
+    types->addView(jellyfin);
+    types->addView(plex);
+    fillSaved(-1);
 
     if (firstRun) {
         // There is no screen to go back to, so + closes the app. ServerActivity disables B.
@@ -81,6 +93,107 @@ ServerView::ServerView(bool firstRun)
             return true;
         });
     }
+}
+
+namespace {
+
+std::string typeName(const std::string& type)
+{
+    if (type == "plex") return "main/server/plex"_i18n;
+    if (type == "jellyfin") return "main/server/jellyfin"_i18n;
+    return "main/server/channels"_i18n;
+}
+
+std::string serverTitle(const twinlead::SavedServer& server) { return server.name.empty() ? server.url : server.name; }
+
+}  // namespace
+
+void ServerView::fillSaved(int focusIndex)
+{
+    saved->clearViews();
+    const auto& servers = twinlead::config().servers;
+    if (servers.empty()) {
+        types->setMarginTop(0);
+        if (focusIndex >= 0) {
+            // The last saved server is gone.
+            brls::Application::giveFocus(types->getChildren().front());
+        }
+        return;
+    }
+    auto* title = makeLabel("main/servers/saved"_i18n, 24, style::text());
+    title->setMarginBottom(8);
+    saved->addView(title);
+    auto current = twinlead::current_server();
+    for (size_t i = 0; i < servers.size(); i++) {
+        const auto& server = servers[i];
+        bool isCurrent = !current.url.empty() && twinlead::same_server(server, current);
+        auto* cell = new brls::DetailCell();
+        cell->setText(serverTitle(server));
+        cell->setDetailText(isCurrent ? "main/server/current"_i18n + "  \u00b7  " + typeName(server.type)
+                                      : typeName(server.type));
+        cell->title->setShrink(1);
+        cell->title->setSingleLine(true);
+        cell->detail->setMaxWidth(500);
+        cell->detail->setShrink(0);
+        cell->registerAction("main/guide/details"_i18n, brls::BUTTON_A, [this, server](brls::View*) {
+            openSaved(server);
+            return true;
+        }, false, false, brls::SOUND_CLICK);
+        cell->registerAction("main/servers/forget"_i18n, brls::BUTTON_X, [this, i](brls::View*) {
+            askForget(i);
+            return true;
+        });
+        saved->addView(cell);
+        if ((int)i == focusIndex) {
+            brls::Application::giveFocus(cell);
+        }
+    }
+    types->setMarginTop(24);
+    if (focusIndex >= (int)servers.size()) {
+        brls::Application::giveFocus(saved->getChildren().back());
+    }
+}
+
+void ServerView::openSaved(const twinlead::SavedServer& server)
+{
+    auto current = twinlead::current_server();
+    if (!current.url.empty() && twinlead::same_server(server, current)) {
+        // The current server: go back to the screen that opened this one.
+        twinlead::closeServerScreens();
+        return;
+    }
+    // A Plex or Jellyfin server needs a token. Without one, the sign-in opens.
+    if (server.token.empty() && server.type == "plex") {
+        style::pushScreen(new PlexSignInActivity());
+        return;
+    }
+    if (server.token.empty() && server.type == "jellyfin") {
+        style::pushScreen(new JellyfinSignInActivity(server.url, server.name));
+        return;
+    }
+    if (!twinlead::use_saved_server(server)) {
+        brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
+    }
+    twinlead::closeServerScreens();
+}
+
+void ServerView::askForget(size_t index)
+{
+    const auto& servers = twinlead::config().servers;
+    if (index >= servers.size()) {
+        return;
+    }
+    auto server = servers[index];
+    auto* dialog = new brls::Dialog(brls::getStr("main/servers/forget_confirm", serverTitle(server)));
+    dialog->addButton("hints/cancel"_i18n, []() {});
+    dialog->addButton("main/servers/forget"_i18n, [this, server, index]() {
+        if (!twinlead::forget_saved_server(server)) {
+            brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
+        }
+        // Wait until the dialog has closed, then move the focus to the next row.
+        brls::sync([this, index]() { fillSaved((int)index); });
+    });
+    dialog->open();
 }
 
 brls::View* ServerActivity::createContentView()

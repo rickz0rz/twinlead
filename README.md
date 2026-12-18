@@ -73,6 +73,8 @@ For a Plex Media Server with Live TV, select "Plex Media Server". The app shows 
 
 The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
 
+"Choose a Server" also lists the saved servers, the last used first. The app saves each server that you use, with its sign-in. Select a saved server to use it again with no new sign-in. To remove a saved server and its sign-in, press X on it. The app asks first. The current server stays in use until you select another server.
+
 On macOS, the search needs the Local Network permission. macOS asks for it the first time the app searches. If the app starts from a terminal, macOS asks for the permission of the terminal app.
 
 ## Controls
@@ -253,7 +255,9 @@ For a Plex server, the file also has `server_type` (`plex`), `server_token` and 
 
 For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format` and `skip_commercials`. When it writes them, it keeps the other values. The other values are optional.
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `server_id`, `servers`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format` and `skip_commercials`. When it writes them, it keeps the other values. The other values are optional.
+
+`servers` is the list of saved servers, the last used first. Each entry has `name`, `url` and `type`, and can have `user`, `id` (the machine identifier of a Plex server) and `token`. The tokens are in the file without encryption. `server_id` is the machine identifier of the current Plex server.
 
 The theme is `dark` (the default), `light`, `purple`, `mc7`, `mcxp` or `system`. With `system`, the app uses the dark or the light theme of the Switch or of macOS, as the setting is when the app starts. To change the theme in the app, go to the settings and select "Theme". The player always has dark panels, because they show on the video.
 

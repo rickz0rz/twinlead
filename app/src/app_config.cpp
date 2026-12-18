@@ -37,6 +37,9 @@ std::string config_file_path(const char* folder)
 constexpr const char* kOldFolder = "channels-switch";
 constexpr const char* kFolder = "twinlead";
 
+// True when the configuration file has no "servers" value.
+bool servers_missing = false;
+
 // Reads the configuration file into result. A missing file is not an error.
 void read_config_file(AppConfig& result)
 {
@@ -69,6 +72,18 @@ void read_config_file(AppConfig& result)
         result.always_show_logos = json.value("always_show_logos", false);
         result.skip_commercials = json.value("skip_commercials", true);
         result.stream_format = json.value("stream_format", "");
+        result.server_id = json.value("server_id", "");
+        // An older version wrote no list. Then the list starts with the current server, and
+        // load_config() writes it.
+        servers_missing = !json.contains("servers");
+        twinlead::SavedServer current;
+        current.name = result.server_name;
+        current.url = result.server_url;
+        current.type = result.server_type;
+        current.user = result.server_user;
+        current.id = result.server_id;
+        current.token = result.server_token;
+        result.servers = twinlead::read_saved_servers(json, current);
     } catch (const std::exception& error) {
         brls::Logger::error("Cannot read {}: {}", result.config_path, error.what());
     }
@@ -148,6 +163,8 @@ bool save_server(const AppConfig& config)
         set_or_erase("server_type", config.server_type);
         set_or_erase("server_token", config.server_token);
         set_or_erase("server_user", config.server_user);
+        set_or_erase("server_id", config.server_id);
+        json["servers"] = twinlead::saved_servers_json(config.servers);
     });
 }
 
@@ -211,6 +228,7 @@ bool change_server()
     brls::Logger::info("Use the {} server {}", g_config.server_type.empty() ? "channels" : g_config.server_type,
                        g_config.server_url);
     set_backend(make_backend(g_config));
+    twinlead::put_first(g_config.servers, current_server());
     bool saved = save_server(g_config);
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);
@@ -250,6 +268,12 @@ AppConfig load_config(int argc, char* argv[])
         }
     }
 
+    if (servers_missing && !result.servers.empty()) {
+        auto servers = twinlead::saved_servers_json(result.servers);
+        if (!save_values(result.config_path, [&](nlohmann::json& json) { json["servers"] = servers; })) {
+            brls::Logger::error("Cannot write {}", result.config_path);
+        }
+    }
     return result;
 }
 
@@ -322,16 +346,19 @@ bool use_server(const std::string& url, const std::string& name)
     g_config.server_name = name;
     g_config.server_token.clear();
     g_config.server_user.clear();
+    g_config.server_id.clear();
     return change_server();
 }
 
-bool use_plex_server(const std::string& url, const std::string& name, const std::string& token)
+bool use_plex_server(const std::string& url, const std::string& name, const std::string& token,
+                     const std::string& id)
 {
     g_config.server_type = "plex";
     g_config.server_url = url;
     g_config.server_name = name;
     g_config.server_token = token;
     g_config.server_user.clear();
+    g_config.server_id = id;
     return change_server();
 }
 
@@ -343,7 +370,43 @@ bool use_jellyfin_server(const std::string& url, const std::string& name, const 
     g_config.server_name = name;
     g_config.server_token = token;
     g_config.server_user = user_id;
+    g_config.server_id.clear();
     return change_server();
+}
+
+bool use_saved_server(const twinlead::SavedServer& server)
+{
+    g_config.server_type = server.type == "channels" ? "" : server.type;
+    g_config.server_url = server.url;
+    g_config.server_name = server.name;
+    g_config.server_token = server.token;
+    g_config.server_user = server.user;
+    g_config.server_id = server.id;
+    return change_server();
+}
+
+bool forget_saved_server(const twinlead::SavedServer& server)
+{
+    brls::Logger::info("Forget the {} server {}", server.type.empty() ? "channels" : server.type, server.url);
+    twinlead::forget_server(g_config.servers, server);
+    auto servers = twinlead::saved_servers_json(g_config.servers);
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["servers"] = servers; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    return saved;
+}
+
+twinlead::SavedServer current_server()
+{
+    twinlead::SavedServer server;
+    server.name = g_config.server_name;
+    server.url = g_config.server_url;
+    server.type = g_config.server_type;
+    server.user = g_config.server_user;
+    server.id = g_config.server_id;
+    server.token = g_config.server_token;
+    return server;
 }
 
 brls::VoidEvent* server_changed() { return &g_server_changed; }

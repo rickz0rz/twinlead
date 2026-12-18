@@ -311,7 +311,7 @@ void PlexSignInView::connect(const twinlead::plex::Server& server)
                 this->setStatus(brls::getStr("main/plex/connect_error", server.name) + "\n" + result.error);
                 return;
             }
-            if (!twinlead::use_plex_server(result.url, server.name, server.access_token)) {
+            if (!twinlead::use_plex_server(result.url, server.name, server.access_token, server.machine_identifier)) {
                 brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
             }
             twinlead::closeServerScreens();

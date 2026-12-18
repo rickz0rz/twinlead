@@ -229,6 +229,11 @@
     "save_error": "Couldn't save the server settings to {}",
     "exit": "Exit"
   },
+  "servers": {
+    "saved": "Saved servers",
+    "forget": "Forget",
+    "forget_confirm": "Forget {}? You will need to sign in again."
+  },
   "about": {
     "title": "About",
     "version": "Version {}",

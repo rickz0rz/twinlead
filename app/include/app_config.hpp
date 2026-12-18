@@ -6,11 +6,13 @@
 #include <borealis/core/view.hpp>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "twinlead/backend.hpp"
 #include "twinlead/channelsdvr/client.hpp"
 #include "twinlead/jellyfin/client.hpp"
 #include "twinlead/plex/client.hpp"
+#include "twinlead/saved_servers.hpp"
 
 namespace twinlead {
 
@@ -23,6 +25,11 @@ struct AppConfig {
     std::string server_token;
     // The user identifier of a Jellyfin server.
     std::string server_user;
+    // The machine identifier of a Plex server. Empty for other server types.
+    std::string server_id;
+    // The servers that the app used before, the last used first (saved_servers.hpp). The current
+    // server is in the list too.
+    std::vector<twinlead::SavedServer> servers;
     // The DeviceId of this installation for Jellyfin. The app makes it at the first Jellyfin
     // sign-in.
     std::string jellyfin_device_id;
@@ -103,11 +110,20 @@ twinlead::jellyfin::ClientInfo jellyfin_client_info();
 // sends server_changed(). Returns false when the app cannot write the file. The app then still
 // uses the server until it stops.
 bool use_server(const std::string& url, const std::string& name);
-// The same for a Plex server. token is the access token of the server.
-bool use_plex_server(const std::string& url, const std::string& name, const std::string& token);
+// The same for a Plex server. token is the access token of the server, and id is its machine
+// identifier.
+bool use_plex_server(const std::string& url, const std::string& name, const std::string& token,
+                     const std::string& id);
 // The same for a Jellyfin server. user_id is the user of the token.
 bool use_jellyfin_server(const std::string& url, const std::string& name, const std::string& token,
                          const std::string& user_id);
+
+// Uses a saved server with its saved token, with no sign-in.
+bool use_saved_server(const twinlead::SavedServer& server);
+// Removes a server from the saved servers, with its token. The current server stays in use.
+bool forget_saved_server(const twinlead::SavedServer& server);
+// The current server as an entry of the saved servers.
+twinlead::SavedServer current_server();
 
 // Sent after use_server() changes the server.
 brls::VoidEvent* server_changed();
