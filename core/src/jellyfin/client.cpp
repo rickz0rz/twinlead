@@ -509,7 +509,18 @@ LiveSession Client::open(const std::string& channel_id) const
         {"DeviceProfile", device_profile()},
     };
     std::string path = "/Items/" + escape_segment(channel_id) + "/PlaybackInfo";
-    auto body = parse_body(request("POST", path, payload.dump()), path);
+    std::string response;
+    try {
+        response = request("POST", path, payload.dump());
+    } catch (const ApiError& e) {
+        // When it cannot open a tuner, the server sends status 500 with no reason. Its log has
+        // "Error opening tuner". The Xbox and Windows app shows the same text.
+        if (e.status() == 500) {
+            throw TuneError("The server could not open a tuner for the channel. All of its tuners may be in use.");
+        }
+        throw;
+    }
+    auto body = parse_body(response, path);
     auto error = text(body, "ErrorCode");
     const auto& sources = list(body, "MediaSources");
     if (!error.empty() || sources.empty()) {

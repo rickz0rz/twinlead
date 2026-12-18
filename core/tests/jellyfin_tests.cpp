@@ -352,6 +352,16 @@ TEST_CASE("the stream closes also when the stop report fails, and a refused chan
 
     transport->routes["POST /Items/chan-a/PlaybackInfo"] = {200, R"({"ErrorCode": "NoCompatibleStream"})"};
     CHECK_THROWS_AS(client->open("chan-a"), jellyfin::TuneError);
+
+    // Status 500: no free tuner.
+    transport->routes["POST /Items/chan-a/PlaybackInfo"] = {500, ""};
+    std::string message;
+    try {
+        client->open("chan-a");
+    } catch (const jellyfin::TuneError& e) {
+        message = e.what();
+    }
+    CHECK(message.find("tuners may be in use") != std::string::npos);
 }
 
 namespace {

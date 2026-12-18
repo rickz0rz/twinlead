@@ -2,6 +2,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <borealis.hpp>
 #include <functional>
 #include <memory>
@@ -83,7 +84,8 @@ private:
     void saveProgress(bool force, std::function<void()> then = nullptr);
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
     // Opens a live channel of the guide with the backend, on a background thread, then plays it.
-    void openChannel(size_t index);
+    // Opens the live channel of the item. It first stops previous, the stream of the last channel.
+    void openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous);
     // Stops the live stream of the backend, if there is one. The request goes on a background
     // thread, so the tuner becomes free while the next channel opens.
     void stopLiveStream();
@@ -120,6 +122,8 @@ private:
     int64_t shownAiringTime = -1;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;
+    // The value of playCount for the worker threads. -1 after the player closes.
+    std::shared_ptr<std::atomic<int>> playToken = std::make_shared<std::atomic<int>>(0);
     // Changes for each item that plays. A channel that opens after the user changed the item
     // again is stopped and not played.
     int playCount = 0;

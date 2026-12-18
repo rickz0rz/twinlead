@@ -1,5 +1,9 @@
 #include "activity/player_activity.hpp"
 
+#include <atomic>
+#include <chrono>
+#include <mutex>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +18,41 @@ using namespace brls::literals;
 
 namespace twinlead {
 namespace {
+
+
+// Opens and stops of live streams go one after the other. A server with one free tuner keeps it
+// until the stop of the old stream ends. If the next channel opens before that, the server has no
+// tuner for it. The Xbox and Windows app waits in the same way, for 5 seconds at most.
+std::timed_mutex& tunerMutex()
+{
+    static std::timed_mutex mutex;
+    return mutex;
+}
+
+constexpr auto kTunerWait = std::chrono::seconds(5);
+
+// Stops a live stream. Call it on a worker thread, with the tuner lock.
+void stopStream(const std::shared_ptr<twinlead::LiveStream>& stream)
+{
+    try {
+        stream->stop();
+        brls::Logger::info("Stopped the live stream");
+    } catch (const std::exception& e) {
+        brls::Logger::warning("Cannot stop the live stream: {}", e.what());
+    }
+}
+
+// Stops a live stream on a worker thread.
+void stopStreamLater(std::shared_ptr<twinlead::LiveStream> stream)
+{
+    brls::async([stream]() {
+        std::unique_lock<std::timed_mutex> lock(tunerMutex(), std::defer_lock);
+        if (!lock.try_lock_for(kTunerWait)) {
+            brls::Logger::warning("The tuner lock is busy. Stop the live stream without it.");
+        }
+        stopStream(stream);
+    });
+}
 
 constexpr brls::Time kOsdShowTimeUs = 5 * 1000 * 1000;
 constexpr brls::Time kTechnicalInfoRefreshUs = 500 * 1000;
@@ -205,6 +244,7 @@ PlayerView::~PlayerView()
     saveProgress(true, queue.onClose);
     MpvPlayer::instance().stop();
     *alive = false;
+    *playToken = -1;
     stopLiveStream();
     ImageCache::instance().setPaused(false);
     brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
@@ -229,14 +269,18 @@ void PlayerView::play(size_t index)
         hintText = "main/player/hints_recording"_i18n;
     }
     hints->setText(keys::text(hintText));
-    stopLiveStream();
     playCount++;
+    *playToken = playCount;
     opening = false;
     openError.clear();
     if (item.url.empty() && item.live) {
         MpvPlayer::instance().stop();
-        openChannel(index);
+        // The open of the next channel first stops this stream.
+        std::shared_ptr<twinlead::LiveStream> previous = std::move(liveStream);
+        liveStream = nullptr;
+        openChannel(index, previous);
     } else {
+        stopLiveStream();
         MpvPlayer::instance().load(item.url, item.startSeconds, item.headers);
     }
     shownAiringTime = -1;
@@ -250,10 +294,13 @@ void PlayerView::play(size_t index)
     showOsd();
 }
 
-void PlayerView::openChannel(size_t index)
+void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous)
 {
     auto backend = twinlead::backend();
     if (!backend) {
+        if (previous) {
+            stopStreamLater(previous);
+        }
         openError = "main/guide/no_server"_i18n;
         return;
     }
@@ -261,25 +308,37 @@ void PlayerView::openChannel(size_t index)
     twinlead::GuideChannelInfo channel = queue.items[index].channel;
     int count = playCount;
     auto viewAlive = alive;
-    brls::async([this, backend, channel, count, viewAlive]() {
+    auto token = playToken;
+    brls::async([this, backend, channel, count, viewAlive, token, previous]() {
         std::shared_ptr<twinlead::LiveStream> stream;
         std::string error;
-        try {
-            stream = backend->open_channel(channel);
-        } catch (const std::exception& e) {
-            error = e.what();
+        {
+            std::unique_lock<std::timed_mutex> lock(tunerMutex(), std::defer_lock);
+            if (!lock.try_lock_for(kTunerWait)) {
+                brls::Logger::warning("The stop of the last live stream takes too long. Open the channel now.");
+            }
+            if (previous) {
+                stopStream(previous);
+            }
+            // After fast channel changes, open only the last channel.
+            if (*token != count) {
+                return;
+            }
+            try {
+                stream = backend->open_channel(channel);
+            } catch (const std::exception& e) {
+                error = e.what();
+            }
+            if (stream && *token != count) {
+                stopStream(stream);
+                return;
+            }
         }
         brls::sync([this, stream, error, count, viewAlive, channel]() {
             if (!*viewAlive || count != this->playCount) {
                 // The player closed or plays another item now. Free the tuner.
                 if (stream) {
-                    brls::async([stream]() {
-                        try {
-                            stream->stop();
-                        } catch (const std::exception& e) {
-                            brls::Logger::warning("Cannot stop a live stream: {}", e.what());
-                        }
-                    });
+                    stopStreamLater(stream);
                 }
                 return;
             }
@@ -303,16 +362,8 @@ void PlayerView::stopLiveStream()
     if (!liveStream) {
         return;
     }
-    auto stream = std::move(liveStream);
+    stopStreamLater(std::move(liveStream));
     liveStream = nullptr;
-    brls::async([stream]() {
-        try {
-            stream->stop();
-            brls::Logger::info("Stopped the live stream");
-        } catch (const std::exception& e) {
-            brls::Logger::warning("Cannot stop the live stream: {}", e.what());
-        }
-    });
 }
 
 void PlayerView::reportLiveStream()
