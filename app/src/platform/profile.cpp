@@ -102,12 +102,21 @@ void applyBeforeInit()
         brls::FontLoader::USER_FONT_PATH = BRLS_ASSET("font/TwinleadSans-Regular.ttf");
         brls::FontLoader::USER_ICON_PATH = BRLS_ASSET("font/TwinleadButtons.ttf");
     }
+    if (profile() != Profile::SteamDeck) {
+        // A window that is larger than 1280x720 shows more of the guide, not larger text. The
+        // Steam Deck fills its screen at the original size.
+        brls::Application::FIXED_SCALE = 1;
+    }
     if (profile() == Profile::SteamDeck) {
         // The screen of the Steam Deck is 1280x800. The layouts use the additional height.
         brls::Application::ORIGINAL_WINDOW_HEIGHT = 800;
         // On a Steam Deck, the app fills the screen. With the TWINLEAD_PROFILE variable on
         // another computer, it shows a window of the size of the screen of the Steam Deck.
         ::VideoContext::FULLSCREEN = isSteamDeck();
+    }
+    // TWINLEAD_FULLSCREEN=1 starts the app in full screen, for tests of large screens.
+    if (const char* fullscreen = std::getenv("TWINLEAD_FULLSCREEN"); fullscreen && std::strcmp(fullscreen, "1") == 0) {
+        ::VideoContext::FULLSCREEN = true;
     }
 #endif
 }

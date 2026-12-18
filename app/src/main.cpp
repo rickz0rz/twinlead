@@ -264,6 +264,11 @@ int main(int argc, char* argv[])
     }
 
     brls::Application::createWindow(twinlead::platform::text("title"));
+#ifndef __SWITCH__
+    // Borealis sets the first size of the content before it knows the scale factor of the
+    // display. Set the size again, so that a large first window gets the correct scale.
+    brls::Application::setWindowSize(brls::Application::windowWidth, brls::Application::windowHeight);
+#endif
 #ifdef __SWITCH__
     // In applet mode (from the album), the app has little memory and only 2 network sessions.
     if (brls::Application::getPlatform()->isApplicationMode()) {

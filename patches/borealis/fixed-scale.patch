@@ -1,0 +1,35 @@
+--- a/library/include/borealis/core/application.hpp
++++ b/library/include/borealis/core/application.hpp
+@@ -62,6 +62,11 @@
+     static inline uint32_t ORIGINAL_WINDOW_WIDTH  = 1280;
+     static inline uint32_t ORIGINAL_WINDOW_HEIGHT = 720;
+ 
++    // When it is more than 0, a window that is larger than the original size shows more content
++    // instead of larger content. The value is the scale of the content in window points. A window
++    // that is smaller than the original size makes the content smaller, as usual.
++    static inline float FIXED_SCALE = 0;
++
+     /**
+      * Inits the borealis application.
+      * Returns true if it succeeded, false otherwise.
+--- a/library/lib/core/application.cpp
++++ b/library/lib/core/application.cpp
+@@ -1174,6 +1174,18 @@
+     Application::contentWidth  = (float)ORIGINAL_WINDOW_WIDTH;
+     Application::contentHeight = std::ceil((float)height / Application::windowScale);
+ 
++    if (FIXED_SCALE > 0 && width > 0 && height > 0)
++    {
++        // The window size is in pixels. The scale factor gives the pixels of one window point.
++        // At the start, the platform has no video context yet. Use 1 until the next resize.
++        VideoContext* video = Application::getPlatform() ? Application::getPlatform()->getVideoContext() : nullptr;
++        float fixed = FIXED_SCALE * (video ? (float)video->getScaleFactor() : 1.0f);
++        float fit   = std::min((float)width / (float)ORIGINAL_WINDOW_WIDTH, (float)height / (float)ORIGINAL_WINDOW_HEIGHT);
++        Application::windowScale   = std::min(fit, fixed);
++        Application::contentWidth  = std::floor((float)width / Application::windowScale);
++        Application::contentHeight = std::floor((float)height / Application::windowScale);
++    }
++
+     for (Activity* activity : Application::activitiesStack)
+         activity->onWindowSizeChanged();
+ 
