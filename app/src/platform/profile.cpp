@@ -8,6 +8,9 @@
 #include <string>
 #include <unistd.h>
 #include <climits>
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 
 namespace twinlead::platform {
 namespace {
@@ -46,6 +49,9 @@ Profile findProfile()
     }
 #if defined(__linux__) && !defined(__SWITCH__)
     return isSteamDeck() ? Profile::SteamDeck : Profile::Desktop;
+#elif defined(TWINLEAD_MAC_APP)
+    // The macOS app has no fonts of the Switch. It shows the desktop UI.
+    return Profile::Desktop;
 #else
     return Profile::Switch;
 #endif
@@ -76,6 +82,20 @@ std::string text(const std::string& key)
 
 void findResources()
 {
+#if defined(__APPLE__) && defined(TWINLEAD_MAC_APP)
+    // In twinlead.app, the program is in Contents/MacOS and the resources are in
+    // Contents/Resources/resources.
+    char path[PATH_MAX];
+    uint32_t size = sizeof(path);
+    if (_NSGetExecutablePath(path, &size) != 0) {
+        return;
+    }
+    std::string program(path);
+    std::string folder = program.substr(0, program.find_last_of('/')) + "/../Resources";
+    if (access((folder + "/resources").c_str(), F_OK) == 0 && chdir(folder.c_str()) == 0) {
+        brls::Logger::info("Resources: {}/resources", folder);
+    }
+#endif
 #if defined(__linux__) && !defined(__SWITCH__)
     if (access("resources", F_OK) == 0) {
         return;

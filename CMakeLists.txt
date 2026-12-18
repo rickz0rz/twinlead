@@ -141,6 +141,13 @@ if (PLATFORM_SWITCH)
 endif ()
 target_compile_definitions(${PROJECT_NAME} PRIVATE
     APP_VERSION="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}")
+# TWINLEAD_MAC_APP=ON builds the program of twinlead.app (packaging/macos/make-app.sh). It has no
+# fonts of the Switch and shows the desktop UI. Without it, the macOS build is a test build that
+# shows the UI of the Switch.
+option(TWINLEAD_MAC_APP "Build the program of the macOS app" OFF)
+if (TWINLEAD_MAC_APP)
+    target_compile_definitions(${PROJECT_NAME} PRIVATE TWINLEAD_MAC_APP)
+endif ()
 
 # Resources. The build puts the app resources and the Borealis resources that the app needs
 # into one folder. The desktop build reads it from ./resources. The Switch build puts it in romfs.
@@ -159,7 +166,7 @@ if (PLATFORM_DESKTOP)
     # belong to Nintendo, so only the macOS test build gets them. It shows the UI of the Switch.
     list(APPEND STAGE_COMMANDS
         COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_CURRENT_SOURCE_DIR}/resources-desktop ${STAGED_RESOURCES})
-    if (APPLE)
+    if (APPLE AND NOT TWINLEAD_MAC_APP)
         list(APPEND STAGE_COMMANDS
             COMMAND ${CMAKE_COMMAND} -E copy_directory ${BOREALIS_RESOURCES}/font ${STAGED_RESOURCES}/font)
     endif ()

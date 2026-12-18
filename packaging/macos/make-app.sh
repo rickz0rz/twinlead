@@ -1,0 +1,104 @@
+#!/bin/bash
+# Builds the app for macOS and makes twinlead.app.
+#
+# Run it on a Mac, after scripts/build-desktop-deps.sh:
+#   packaging/macos/make-app.sh
+#
+# Output: build_macos/twinlead.app and build_macos/twinlead-macos-<arch>.zip
+#
+# The app contains the libraries of build-deps/macos-<arch> (FFmpeg with the patches of the app,
+# libplacebo and libmpv) and the Homebrew libraries that they need. It does not contain the fonts
+# of the Switch.
+#
+# Signing:
+#   TWINLEAD_SIGN_IDENTITY  The "Developer ID Application" identity in the keychain. Without it,
+#                           the script signs the app ad hoc. macOS then blocks the app on other
+#                           computers until the user allows it.
+#   TWINLEAD_NOTARY_KEY, TWINLEAD_NOTARY_KEY_ID, TWINLEAD_NOTARY_ISSUER
+#                           An App Store Connect API key (the .p8 file, its key ID and the issuer
+#                           ID). With these, the script sends the app to Apple for notarization
+#                           and staples the ticket to the app.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+ARCH=$(uname -m)
+DEPS="$ROOT/build-deps/macos-$ARCH"
+BUILD="$ROOT/build_macos"
+APP="$BUILD/twinlead.app"
+ZIP="$BUILD/twinlead-macos-$ARCH.zip"
+
+if [ ! -f "$DEPS/lib/libmpv.dylib" ]; then
+    echo "There is no libmpv in $DEPS. Run scripts/build-desktop-deps.sh first." >&2
+    exit 1
+fi
+
+GENERATOR=()
+if command -v ninja >/dev/null; then
+    GENERATOR=(-G Ninja)
+fi
+cmake -S "$ROOT" -B "$BUILD" ${GENERATOR[@]+"${GENERATOR[@]}"} -DPLATFORM_DESKTOP=ON -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_PREFIX_PATH="$DEPS" -DTWINLEAD_MAC_APP=ON
+cmake --build "$BUILD" --parallel
+
+VERSION=$(grep -E '^set\(VERSION_(MAJOR|MINOR|ALTER) ' "$ROOT/CMakeLists.txt" | sed -E 's/.*"([0-9]+)".*/\1/' | paste -sd. -)
+
+rm -rf "$APP"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Frameworks"
+cp "$BUILD/twinlead" "$APP/Contents/MacOS/"
+cp -R "$BUILD/resources" "$APP/Contents/Resources/"
+if [ -d "$APP/Contents/Resources/resources/font" ] &&
+    ls "$APP/Contents/Resources/resources/font" | grep -q '^switch_'; then
+    echo "The app contains the fonts of the Switch." >&2
+    exit 1
+fi
+
+# Copy the libraries that are not part of macOS into Contents/Frameworks, and make the program
+# and the libraries find them there.
+python3 -I "$ROOT/packaging/macos/bundle-libs.py" "$APP/Contents/MacOS/twinlead" "$APP/Contents/Frameworks"
+
+# The icon.
+ICONSET="$BUILD/twinlead.iconset"
+rm -rf "$ICONSET"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+    sips -z $size $size "$ROOT/branding/twinlead-icon-1024.png" --out "$ICONSET/icon_${size}x${size}.png" >/dev/null
+    double=$((size * 2))
+    sips -z $double $double "$ROOT/branding/twinlead-icon-1024.png" --out "$ICONSET/icon_${size}x${size}@2x.png" >/dev/null
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/twinlead.icns"
+
+# The oldest macOS that the app runs on is the newest minimum of the program and its libraries.
+MINIMUM=$(for file in "$APP/Contents/MacOS/twinlead" "$APP"/Contents/Frameworks/*.dylib; do
+    otool -l "$file" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}'
+done | sort -t. -k1,1n -k2,2n | tail -1)
+
+sed -e "s/@VERSION@/$VERSION/g" -e "s/@MINIMUM@/$MINIMUM/g" "$ROOT/packaging/macos/Info.plist" \
+    >"$APP/Contents/Info.plist"
+
+# Sign the libraries first, then the app.
+IDENTITY="${TWINLEAD_SIGN_IDENTITY:--}"
+SIGN_OPTIONS=(--force --timestamp --options runtime)
+if [ "$IDENTITY" = "-" ]; then
+    SIGN_OPTIONS=(--force)
+    echo "No TWINLEAD_SIGN_IDENTITY: the app is signed ad hoc."
+fi
+for library in "$APP"/Contents/Frameworks/*.dylib; do
+    codesign "${SIGN_OPTIONS[@]}" --sign "$IDENTITY" "$library"
+done
+codesign "${SIGN_OPTIONS[@]}" --sign "$IDENTITY" "$APP"
+codesign --verify --deep --strict "$APP"
+
+rm -f "$ZIP"
+ditto -c -k --keepParent "$APP" "$ZIP"
+
+if [ "$IDENTITY" != "-" ] && [ -n "${TWINLEAD_NOTARY_KEY:-}" ]; then
+    xcrun notarytool submit "$ZIP" --key "$TWINLEAD_NOTARY_KEY" --key-id "$TWINLEAD_NOTARY_KEY_ID" \
+        --issuer "$TWINLEAD_NOTARY_ISSUER" --wait
+    xcrun stapler staple "$APP"
+    rm -f "$ZIP"
+    ditto -c -k --keepParent "$APP" "$ZIP"
+fi
+
+echo "App: $APP (macOS $MINIMUM or later)"
+echo "Zip: $ZIP"
