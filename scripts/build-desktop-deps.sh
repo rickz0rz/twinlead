@@ -28,6 +28,10 @@ Darwin) OS=macos ;;
     ;;
 esac
 PREFIX="$DEPS/$OS-$(uname -m)"
+# The oldest macOS that the app supports. packaging/macos/make-app.sh uses the same value.
+if [ "$OS" = macos ]; then
+    export MACOSX_DEPLOYMENT_TARGET=26.0
+fi
 WORK="$DEPS/$OS-src-$(uname -m)"
 
 FFMPEG_VERSION=7.1

@@ -42,7 +42,11 @@ WANTED=$([ ${#GENERATOR[@]} -gt 0 ] && echo Ninja || echo "Unix Makefiles")
 if [ -f "$BUILD/CMakeCache.txt" ] && ! grep -q "^CMAKE_GENERATOR:INTERNAL=$WANTED\$" "$BUILD/CMakeCache.txt"; then
     rm -rf "$BUILD/CMakeCache.txt" "$BUILD/CMakeFiles"
 fi
+# The oldest macOS that the app supports. scripts/build-desktop-deps.sh uses the same value.
+TARGET=26.0
+export MACOSX_DEPLOYMENT_TARGET=$TARGET
 cmake -S "$ROOT" -B "$BUILD" ${GENERATOR[@]+"${GENERATOR[@]}"} -DPLATFORM_DESKTOP=ON -DCMAKE_BUILD_TYPE=Release \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$TARGET" \
     -DCMAKE_PREFIX_PATH="$DEPS" -DTWINLEAD_MAC_APP=ON
 cmake --build "$BUILD" --parallel
 
@@ -77,6 +81,19 @@ iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/twinlead.icns"
 MINIMUM=$(for file in "$APP/Contents/MacOS/twinlead" "$APP"/Contents/Frameworks/*.dylib; do
     otool -l "$file" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}'
 done | sort -t. -k1,1n -k2,2n | tail -1)
+
+# A library from Homebrew can need a newer macOS than the target, when Homebrew built it for the
+# macOS of this computer. With TWINLEAD_CHECK_MINIMUM=1 (in CI), that stops the script.
+if [ "$(printf '%s\n%s\n' "$TARGET" "$MINIMUM" | sort -t. -k1,1n -k2,2n | tail -1)" != "$TARGET" ]; then
+    echo "The app needs macOS $MINIMUM, but the target is macOS $TARGET." >&2
+    for file in "$APP/Contents/MacOS/twinlead" "$APP"/Contents/Frameworks/*.dylib; do
+        minos=$(otool -l "$file" | awk '/LC_BUILD_VERSION/ {found = 1} found && $1 == "minos" {print $2; exit}')
+        [ "$minos" = "$MINIMUM" ] && echo "  $(basename "$file"): macOS $minos" >&2
+    done
+    if [ "${TWINLEAD_CHECK_MINIMUM:-}" = 1 ]; then
+        exit 1
+    fi
+fi
 
 sed -e "s/@VERSION@/$VERSION/g" -e "s/@MINIMUM@/$MINIMUM/g" "$ROOT/packaging/macos/Info.plist" \
     >"$APP/Contents/Info.plist"

@@ -349,7 +349,7 @@ Run the app from the build folder. It reads its resources from `./resources`.
 
 CMake uses the libmpv in `build-deps/macos-<arch>` when it exists. Without it, CMake uses the libmpv of Homebrew (`brew install mpv`) and shows a warning. The FFmpeg of Homebrew does not have the patches, so the captions of some channels show as broken text.
 
-To make `twinlead.app`, run `packaging/macos/make-app.sh` after `scripts/build-desktop-deps.sh`. The app contains its libraries and no Switch fonts. The script writes the app and a zip to `build_macos`. The comments at the top of the script tell how to sign and notarize the app. CI makes the app for each push and keeps the zip as the `twinlead-macos` artifact. The app is not in the releases yet, because CI does not sign it.
+To make `twinlead.app`, run `packaging/macos/make-app.sh` after `scripts/build-desktop-deps.sh`. The app contains its libraries and no Switch fonts. The script writes the app and a zip to `build_macos`. The comments at the top of the script tell how to sign and notarize the app. The app supports macOS 26.0 and later. On a newer macOS, Homebrew can give libraries that need that newer macOS. The script then names them, and the app needs the newer macOS too. CI makes the app for each push and keeps the zip as the `twinlead-macos` artifact. The app is not in the releases yet, because CI does not sign it.
 
 ### Build for the Switch
 

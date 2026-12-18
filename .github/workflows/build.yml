@@ -158,8 +158,11 @@ jobs:
       - name: Build the macOS libraries
         run: scripts/build-desktop-deps.sh
 
-      # Without a signing identity, the script signs the app ad hoc.
+      # Without a signing identity, the script signs the app ad hoc. The script stops when a
+      # library needs a newer macOS than the app supports.
       - name: Build the app
+        env:
+          TWINLEAD_CHECK_MINIMUM: "1"
         run: packaging/macos/make-app.sh
 
       # The app must not use X11. FFmpeg finds the X11 libraries of Homebrew when it can.
