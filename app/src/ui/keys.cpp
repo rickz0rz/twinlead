@@ -2,6 +2,8 @@
 
 #include "platform/profile.hpp"
 
+#include <cmath>
+#include <cstdint>
 #include <list>
 #include <memory>
 
@@ -91,27 +93,40 @@ bool controllerConnected()
     return false;
 }
 
-// True when a button of a controller is down or a stick is moved.
+// True when a controller button goes down, or a stick or a trigger moves past the middle. Only a
+// change counts: a button that stays down, or a stick that drifts, does not change the hints back
+// after a key press.
 bool controllerUsed()
 {
+    // For each controller: the buttons and axes that were active at the last call.
+    static uint32_t lastActive[GLFW_JOYSTICK_LAST + 1] = {};
+    bool used = false;
     for (int id = GLFW_JOYSTICK_1; id <= GLFW_JOYSTICK_LAST; id++) {
         GLFWgamepadstate state;
         if (!glfwJoystickIsGamepad(id) || !glfwGetGamepadState(id, &state)) {
+            lastActive[id] = 0;
             continue;
         }
-        for (unsigned char button : state.buttons) {
-            if (button == GLFW_PRESS) {
-                return true;
+        uint32_t active = 0;
+        for (int button = 0; button <= GLFW_GAMEPAD_BUTTON_LAST; button++) {
+            if (state.buttons[button] == GLFW_PRESS) {
+                active |= 1u << button;
             }
         }
-        // The triggers are at -1 when they are released. The sticks are at 0.
-        for (float axis : state.axes) {
-            if (axis > 0.5f || (axis < -0.5f && &axis < &state.axes[GLFW_GAMEPAD_AXIS_LEFT_TRIGGER])) {
-                return true;
+        // The sticks are at 0 in the middle. The triggers are at -1 when they are released.
+        for (int axis = 0; axis <= GLFW_GAMEPAD_AXIS_LAST; axis++) {
+            float value = state.axes[axis];
+            bool trigger = axis == GLFW_GAMEPAD_AXIS_LEFT_TRIGGER || axis == GLFW_GAMEPAD_AXIS_RIGHT_TRIGGER;
+            if (trigger ? value > 0.5f : std::fabs(value) > 0.5f) {
+                active |= 1u << (16 + axis);
             }
         }
+        if (active & ~lastActive[id]) {
+            used = true;
+        }
+        lastActive[id] = active;
     }
-    return false;
+    return used;
 }
 #endif
 
@@ -145,7 +160,9 @@ void init()
 void poll()
 {
 #ifdef __GLFW__
-    if (keyboard && controllerUsed()) {
+    // Call controllerUsed on each frame, also when the hints show buttons, so that it knows the
+    // last state.
+    if (controllerUsed()) {
         setKeyboard(false);
     }
 #endif
