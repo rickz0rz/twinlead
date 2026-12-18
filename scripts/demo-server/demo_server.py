@@ -184,6 +184,30 @@ def episodes(show=None):
                         "original_air_date": "2026-10-01", "created_at": now - (k * 5 + e) * 86400000})
     return res
 
+def search_groups(text):
+    """The shows of the guide whose title has the text, one group for each series."""
+    text = text.strip().lower()
+    res, seen = [], set()
+    if not text:
+        return res
+    for g in build():
+        for a in g["Airings"]:
+            if text in a["Title"].lower() and a["SeriesID"] not in seen:
+                seen.add(a["SeriesID"])
+                res.append({"ID": a["SeriesID"], "Name": a["Title"]})
+    return res
+
+def group_airings(group_id):
+    """The airings of a series that have not ended, in time order."""
+    now = int(time.time())
+    res = []
+    for g in build():
+        for a in g["Airings"]:
+            if a["SeriesID"] == group_id and a["Time"] + a["Duration"] > now:
+                res.append(dict(a, Channels=[a["Channel"]]))
+    res.sort(key=lambda a: (a["Time"], a["Channel"]))
+    return {"airings": res}
+
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     def log_message(self, *a): pass
@@ -212,13 +236,31 @@ class H(BaseHTTPRequestHandler):
             pass
         finally:
             p.kill()
+    def events(self):
+        """The event stream: a hello event, then the stream stays open. The data never changes."""
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+        try:
+            self.wfile.write(json.dumps({"Type": "hello", "Name": "Demo Server"}).encode() + b"\n")
+            self.wfile.flush()
+            while True:
+                time.sleep(60)
+        except Exception:
+            pass
     def do_GET(self):
         _request.base = "http://" + (self.headers.get("Host") or "127.0.0.1:18089")
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path
         if p == "/status":
             return self.send_json({"name": "Demo Server", "version": "2026.12.01", "os": "linux", "arch": "amd64", "features": {}})
         if p == "/dvr":
-            return self.send_json({"enabled": True, "busy": False, "clients": 0, "activity": {}, "stats": {"files": 18, "jobs": 4}})
+            return self.send_json({"enabled": True, "busy": False, "clients": 0, "activity": {}, "stats": {"files": 18, "jobs": 4},
+                                   "padding": {"start": "60", "end": "120"},
+                                   "disk": {"free": 1240000000000, "total": 4000000000000, "used": 2760000000000}})
+        if p == "/dvr/events/subscribe":
+            return self.events()
+        if p == "/dvr/guide/search/groups":
+            return self.send_json(search_groups(q.get("q", [""])[0]))
+        m = re.match(r"^/dvr/guide/airings/([^/]+)$", p)
+        if m: return self.send_json(group_airings(m.group(1)))
         if p == "/api/v1/channels":
             return self.send_json([{"id": c[0], "number": c[0], "name": c[1], "logo_url": f"{base()}/logos/{c[2]}.png",
                                     "hd": c[3], "station_id": str(1000 + i)} for i, c in enumerate(CH)])
@@ -255,4 +297,5 @@ if __name__ == "__main__":
                         help="the address to listen on. Use 0.0.0.0 for other computers.")
     args = parser.parse_args()
     print(f"Demo server on http://{args.bind}:{args.port}", flush=True)
+    ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer((args.bind, args.port), H).serve_forever()
