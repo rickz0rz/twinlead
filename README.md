@@ -20,6 +20,7 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 ## Features
 
 - The guide of the server, with filters for HD channels, favorites, categories and channel collections.
+- The guide opens on the channel that you watched last. After the player closes, the guide shows the channel that played last.
 - On Now: a tile for each channel, with the program on now.
 - Live TV, with captions. Up and down in the player change the channel.
 - Program details, with buttons to record an airing or make a series pass.

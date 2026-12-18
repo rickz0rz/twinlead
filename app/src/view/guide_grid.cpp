@@ -329,6 +329,24 @@ void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, int64_t un
     focusChanged();
 }
 
+void GuideGrid::focusRowAt(size_t row)
+{
+    if (row >= rows.size()) {
+        return;
+    }
+    focusRow = row;
+    cursorTime = now();
+    windowStart = std::max(guideStart, floorToStep(cursorTime));
+    focusColumn = airingIndexAt(rows[focusRow], cursorTime);
+    size_t visible = (size_t)visibleRows();
+    if (focusRow < topRow || focusRow >= topRow + visible) {
+        topRow = focusRow;
+    }
+    // Do not leave empty space below the last row.
+    topRow = std::min(topRow, rows.size() > visible ? rows.size() - visible : 0);
+    focusChanged();
+}
+
 void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t until)
 {
     addAiringsToRows(rows, more);

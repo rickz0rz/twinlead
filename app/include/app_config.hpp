@@ -72,6 +72,9 @@ struct AppConfig {
     // The start value of the automatic commercial skip of the player. From the "skip_commercials"
     // value.
     bool skip_commercials = true;
+    // The number of the live channel that played last. The guide focuses it. From the
+    // "last_channel" key. Empty before the first channel.
+    std::string last_channel;
     // The stream of a Channels DVR server: empty (the default, the original MPEG-TS) or "hls" (HLS
     // that the server transcodes). From the "stream_format" value.
     std::string stream_format;
@@ -151,6 +154,14 @@ bool save_plex_channel_zeros(bool keep);
 // Write these values to the configuration file. They return false when the app cannot write the file.
 bool save_always_show_logos(bool show);
 bool save_skip_commercials(bool skip);
+// The player calls it when a live channel starts. It saves last_channel, and the guide focuses
+// the channel when it shows next.
+void channel_played(const std::string& number);
+// The channel that played since the last call, once. At the start of the app, last_channel.
+// Empty when there is none.
+std::string take_played_channel();
+// Fired when the player closes.
+brls::VoidEvent* player_closed();
 bool save_stream_format(const std::string& format);
 
 const AppConfig& config();

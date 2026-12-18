@@ -248,6 +248,8 @@ PlayerView::~PlayerView()
     stopLiveStream();
     ImageCache::instance().setPaused(false);
     brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
+    // The guide focuses the channel that played last.
+    brls::sync([]() { twinlead::player_closed()->fire(); });
 }
 
 void PlayerView::play(size_t index)
@@ -264,6 +266,7 @@ void PlayerView::play(size_t index)
     // Up and down change the channel only for live TV with more than one channel. Left and right
     // seek only in a recording.
     if (item.live) {
+        twinlead::channel_played(item.channel.number);
         hintText = queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n;
     } else {
         hintText = "main/player/hints_recording"_i18n;

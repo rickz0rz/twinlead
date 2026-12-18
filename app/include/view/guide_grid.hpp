@@ -42,6 +42,9 @@ public:
     // gets a red ring.
     void setJobs(const std::vector<twinlead::RecordingJob>& jobs);
 
+    // Moves the focus to the airing on now in the row, and scrolls the row and the time line to it.
+    void focusRowAt(size_t row);
+
     const std::vector<GuideRow>& getRows() const { return rows; }
     size_t focusedRowIndex() const { return focusRow; }
     // The focused airing, or null when the channel cell has the focus.

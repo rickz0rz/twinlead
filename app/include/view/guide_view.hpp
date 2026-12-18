@@ -41,6 +41,9 @@ private:
     // Shows the rows of allRows that the saved filter selects. With resetFocus, the focus goes to
     // the first row.
     void applyFilter(bool resetFocus);
+    // Focuses the row of the channel that played last, once. A filter that hides the channel
+    // keeps the focus where it is.
+    void focusPlayedChannel();
     // Gets the guide on a background thread, then shows it.
     void load();
     void loadMore(int64_t from);
@@ -64,6 +67,7 @@ private:
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
     brls::VoidEvent::Subscription scheduleChanged;
+    brls::VoidEvent::Subscription playerClosed;
     brls::VoidEvent::Subscription refreshRequested;
 
     void applyClassicDetails();

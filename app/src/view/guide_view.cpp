@@ -145,6 +145,7 @@ GuideView::GuideView()
     });
     // The red dots follow the schedule of the server.
     scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->loadJobs(); });
+    playerClosed = twinlead::player_closed()->subscribe([this]() { this->focusPlayedChannel(); });
 
     load();
 }
@@ -222,6 +223,7 @@ GuideView::~GuideView()
 {
     twinlead::server_changed()->unsubscribe(serverChanged);
     twinlead::schedule_changed()->unsubscribe(scheduleChanged);
+    twinlead::player_closed()->unsubscribe(playerClosed);
     twinlead::guide_refresh_requested()->unsubscribe(refreshRequested);
 }
 
@@ -383,6 +385,25 @@ void GuideView::applyFilter(bool resetFocus)
     rowsChangedEvent.fire();
 }
 
+void GuideView::focusPlayedChannel()
+{
+    // The guide takes the channel when it has rows, so that a guide that loads later can use it.
+    if (allRows.empty()) {
+        return;
+    }
+    std::string number = twinlead::take_played_channel();
+    if (number.empty()) {
+        return;
+    }
+    const auto& rows = grid->getRows();
+    for (size_t i = 0; i < rows.size(); i++) {
+        if (rows[i].channel.number == number) {
+            grid->focusRowAt(i);
+            return;
+        }
+    }
+}
+
 void GuideView::showChannel(size_t row)
 {
     const auto& rows = grid->getRows();
@@ -488,6 +509,7 @@ void GuideView::load()
             this->loadedUntil = start + kChunkSeconds;
             // The focus goes to the grid only when this screen is on top. The player can be open.
             this->applyFilter(false);
+            this->focusPlayedChannel();
         });
     });
 }

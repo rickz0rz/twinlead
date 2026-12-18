@@ -79,6 +79,7 @@ void read_config_file(AppConfig& result)
         result.plex_channel_zeros = json.value("plex_channel_zeros", false);
         result.always_show_logos = json.value("always_show_logos", false);
         result.skip_commercials = json.value("skip_commercials", true);
+        result.last_channel = json.value("last_channel", std::string());
         result.stream_format = json.value("stream_format", "");
         result.server_id = json.value("server_id", "");
         // An older version wrote no list. Then the list starts with the current server, and
@@ -504,6 +505,41 @@ bool save_always_show_logos(bool show)
         brls::Logger::error("Cannot write {}", g_config.config_path);
     }
     return saved;
+}
+
+namespace {
+// The channel for the guide to focus. Empty after the guide took it.
+std::string g_played_channel;
+bool g_played_channel_set = false;
+}  // namespace
+
+void channel_played(const std::string& number)
+{
+    if (number.empty()) {
+        return;
+    }
+    g_played_channel = number;
+    g_played_channel_set = true;
+    if (g_config.last_channel == number) {
+        return;
+    }
+    g_config.last_channel = number;
+    save_values(g_config.config_path, [&](nlohmann::json& json) { json["last_channel"] = number; });
+}
+
+std::string take_played_channel()
+{
+    // At the start of the app, the channel that played last.
+    std::string number = g_played_channel_set ? g_played_channel : g_config.last_channel;
+    g_played_channel.clear();
+    g_played_channel_set = true;
+    return number;
+}
+
+brls::VoidEvent* player_closed()
+{
+    static brls::VoidEvent event;
+    return &event;
 }
 
 bool save_skip_commercials(bool skip)
