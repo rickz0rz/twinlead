@@ -4,7 +4,10 @@
 #include <atomic>
 #include <cctype>
 #include <map>
+#include <ctime>
 #include <stdexcept>
+
+#include "twinlead/search.hpp"
 
 namespace twinlead::plex {
 namespace {
@@ -195,6 +198,38 @@ std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duratio
         }
     }
     return result;
+}
+
+std::vector<GuideSearchResult> Backend::search_guide(const std::string& text) const
+{
+    auto query = trim_search_text(text);
+    if (query.size() < kMinSearchLength) {
+        return {};
+    }
+    std::vector<GuideSearchResult> results;
+    for (const auto& lineup : lineups()) {
+        std::map<std::string, const GuideChannelInfo*> channels;
+        for (const auto& channel : lineup.channels) {
+            if (!channel.hidden) {
+                channels.emplace(channel.id, &channel);
+            }
+        }
+        // The channels come in the order of the items, so the first channel of an airing is first.
+        for (auto& entry : client_->search_guide(lineup.dvr, query)) {
+            auto found = channels.find(entry.channel.id);
+            if (found == channels.end()) {
+                continue;
+            }
+            for (auto& airing : entry.airings) {
+                GuideSearchResult result;
+                result.channel = *found->second;
+                result.airing = std::move(airing);
+                result.airing.channel = found->second->number;
+                results.push_back(std::move(result));
+            }
+        }
+    }
+    return finish_guide_search(std::move(results), (int64_t)std::time(nullptr));
 }
 
 std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const

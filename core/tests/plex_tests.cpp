@@ -935,3 +935,32 @@ TEST_CASE("the Plex backend records all episodes of a show and cancels the subsc
     CHECK_FALSE(backend.can_record_series(movie));
     CHECK_FALSE(backend.series_recording(movie).has_value());
 }
+
+TEST_CASE("the Plex backend searches the episode and movie hubs on the channels that can tune")
+{
+    auto transport = std::make_shared<PlexTransport>();
+    transport->routes["GET /livetv/dvrs"] = {200, kDvrs};
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/lineups/dvr/channels"] = {200, kChannels};
+    // 4102444800 is 2100-01-01: the airings have not ended.
+    transport->routes["GET /tv.plex.providers.epg.cloud:7/hubs/search"] = {200, R"json({"MediaContainer": {"Hub": [
+      {"type": "show", "Metadata": [{"type": "show", "title": "World News Today"}]},
+      {"type": "episode", "Metadata": [
+        {"type": "episode", "title": "Monday", "grandparentTitle": "World News Today",
+         "Media": [{"channelIdentifier": "lineup1-chanB", "channelVcn": "4.2", "beginsAt": 4102444800, "endsAt": 4102446600},
+                   {"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "beginsAt": 4102444800, "endsAt": 4102446600},
+                   {"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "beginsAt": 1000000000, "endsAt": 1000001800}]}]},
+      {"type": "movie", "Metadata": [
+        {"type": "movie", "title": "News Movie", "year": 1999,
+         "Media": [{"channelIdentifier": "lineup1-chanA", "channelVcn": "4.1", "beginsAt": 4102531200, "endsAt": 4102538400}]}]}]}})json"};
+    auto client = std::make_shared<plex::Client>("http://192.0.2.10:32400", "secret-token", client_info(), transport);
+    plex::Backend backend(client);
+
+    auto results = backend.search_guide("news");
+    CHECK(transport->sent.back().url.find("/hubs/search?query=news&limit=100") != std::string::npos);
+    REQUIRE(results.size() == 2);
+    CHECK(results[0].channel.id == "lineup1-chanA");
+    CHECK(results[0].airing.title == "World News Today");
+    CHECK(results[0].airing.episode_title == "Monday");
+    CHECK(results[0].airing.channel == "4.1");
+    CHECK(results[1].airing.title == "News Movie");
+}

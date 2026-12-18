@@ -138,6 +138,11 @@ public:
     void set_transcode(bool transcode) { *transcode_ = transcode; }
     bool transcode() const { return *transcode_; }
 
+    // The programs with the text in their name (GET /Items with searchTerm), 100 at most, as
+    // airings with the identifier of their channel. Airing::channel is empty. The server ignores
+    // the date filters, so the result can have programs that ended.
+    std::vector<std::pair<std::string, Airing>> search_programs(const std::string& text) const;
+
     // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
     LiveSession open(const std::string& channel_id) const;
     // Starts the converted stream of a recording (Episode::id). Use live_stream() for the URL and

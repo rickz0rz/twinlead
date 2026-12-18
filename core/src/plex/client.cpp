@@ -519,6 +519,38 @@ std::vector<GuideChannelInfo> Client::channels(const Dvr& dvr) const
     return channels;
 }
 
+namespace {
+
+// Adds the airings of a guide item to the channels, as guide() does.
+void add_guide_item(const Dvr& dvr, const json& item, std::vector<GuideChannel>& guide,
+                    std::map<std::string, size_t>& index)
+{
+    // An item has one Media entry for each airing on a channel.
+    for (const auto& media : list(item, "Media")) {
+        auto key = text(media, "channelIdentifier");
+        if (key.empty()) {
+            continue;
+        }
+        auto found = index.find(key);
+        if (found == index.end()) {
+            GuideChannel channel;
+            channel.channel.id = key;
+            channel.channel.device_id = dvr.key;
+            channel.channel.number = text(media, "channelVcn");
+            channel.channel.call_sign = text(media, "channelCallSign");
+            channel.channel.title = text(media, "channelTitle");
+            channel.channel.name = channel.channel.call_sign;
+            channel.channel.image = text(media, "channelThumb");
+            channel.channel.hidden = !dvr.can_tune(key);
+            found = index.emplace(key, guide.size()).first;
+            guide.push_back(std::move(channel));
+        }
+        guide[found->second].airings.push_back(read_airing(item, media));
+    }
+}
+
+}  // namespace
+
 std::vector<GuideChannel> Client::guide(const Dvr& dvr, int64_t start_unix_seconds, int duration_seconds) const
 {
     if (duration_seconds <= 0) {
@@ -537,32 +569,33 @@ std::vector<GuideChannel> Client::guide(const Dvr& dvr, int64_t start_unix_secon
     std::vector<GuideChannel> guide;
     std::map<std::string, size_t> index;
     for (const auto& item : list(container(document), "Metadata")) {
-        // An item has one Media entry for each channel that shows it.
-        for (const auto& media : list(item, "Media")) {
-            auto key = text(media, "channelIdentifier");
-            if (key.empty()) {
-                continue;
-            }
-            auto found = index.find(key);
-            if (found == index.end()) {
-                GuideChannel channel;
-                channel.channel.id = key;
-                channel.channel.device_id = dvr.key;
-                channel.channel.number = text(media, "channelVcn");
-                channel.channel.call_sign = text(media, "channelCallSign");
-                channel.channel.title = text(media, "channelTitle");
-                channel.channel.name = channel.channel.call_sign;
-                channel.channel.image = text(media, "channelThumb");
-                channel.channel.hidden = !dvr.can_tune(key);
-                found = index.emplace(key, guide.size()).first;
-                guide.push_back(std::move(channel));
-            }
-            guide[found->second].airings.push_back(read_airing(item, media));
-        }
+        add_guide_item(dvr, item, guide, index);
     }
     for (auto& channel : guide) {
         std::stable_sort(channel.airings.begin(), channel.airings.end(),
                          [](const Airing& a, const Airing& b) { return a.time < b.time; });
+    }
+    return guide;
+}
+
+
+std::vector<GuideChannel> Client::search_guide(const Dvr& dvr, const std::string& text_to_find) const
+{
+    if (dvr.epg_identifier.empty()) {
+        throw std::invalid_argument("the DVR has no guide provider");
+    }
+    const std::string path = "/" + dvr.epg_identifier + "/hubs/search";
+    auto document = parse_body(request("GET", path + "?query=" + encode(text_to_find) + "&limit=100"), path);
+    std::vector<GuideChannel> guide;
+    std::map<std::string, size_t> index;
+    for (const auto& hub : list(container(document), "Hub")) {
+        auto type = text(hub, "type");
+        if (type != "episode" && type != "movie") {
+            continue;
+        }
+        for (const auto& item : list(hub, "Metadata")) {
+            add_guide_item(dvr, item, guide, index);
+        }
     }
     return guide;
 }

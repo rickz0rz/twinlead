@@ -185,6 +185,12 @@ public:
     // Channels with no airing in the window are not in the result.
     std::vector<GuideChannel> guide(const Dvr& dvr, int64_t start_unix_seconds, int duration_seconds) const;
 
+    // The airings of the guide search (GET /<epg>/hubs/search). Reads the "episode" and the
+    // "movie" hubs, with 100 items at most in each. The result has the shape of guide(): one
+    // entry for each channel, with its airings. Do not stop the request before its end: the
+    // server then answers the next search only after about 10 seconds.
+    std::vector<GuideChannel> search_guide(const Dvr& dvr, const std::string& text) const;
+
     // Starts a live TV session on a tuner of the DVR. playback_session is a new identifier
     // (new_identifier()) for each time the user watches a channel. Throws TuneError when the
     // server cannot tune the channel.

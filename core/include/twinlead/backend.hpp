@@ -120,6 +120,16 @@ public:
     // exception when the server cannot open the channel.
     virtual std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const = 0;
 
+    // Searches the guide for airings with the text in their title. Gives only the channels of the
+    // guide that are not hidden, one airing for each title, episode title and start time, no
+    // airings that ended, the soonest first. Sends requests to the server. The default is an
+    // empty list.
+    virtual std::vector<GuideSearchResult> search_guide(const std::string& text) const
+    {
+        (void)text;
+        return {};
+    }
+
     // The recordings of the server. Null when the app cannot show the recordings of the server.
     virtual std::shared_ptr<Recordings> recordings() const { return nullptr; }
 

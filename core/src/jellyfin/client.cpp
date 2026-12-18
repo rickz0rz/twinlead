@@ -401,6 +401,25 @@ bool read_program(const json& item, const std::string& base_url, Airing& airing)
 
 }  // namespace
 
+std::vector<std::pair<std::string, Airing>> Client::search_programs(const std::string& text_to_find) const
+{
+    // /LiveTv/Programs ignores searchTerm. /Items uses it.
+    const std::string path = "/Items";
+    auto body = parse_body(request("GET", path + "?userId=" + encode(user_id_) + "&searchTerm=" + encode(text_to_find) +
+                                              "&includeItemTypes=LiveTvProgram&recursive=true&limit=100"
+                                              "&fields=Overview%2CGenres&enableImageTypes=Primary&imageTypeLimit=1"
+                                              "&enableUserData=false"),
+                           path);
+    std::vector<std::pair<std::string, Airing>> result;
+    for (const auto& item : list(body, "Items")) {
+        Airing airing;
+        if (read_program(item, base_url_, airing)) {
+            result.emplace_back(text(item, "ChannelId"), std::move(airing));
+        }
+    }
+    return result;
+}
+
 std::map<std::string, std::vector<Airing>> Client::programs(int64_t start_unix_seconds, int duration_seconds,
                                                             const std::map<std::string, std::string>& numbers) const
 {

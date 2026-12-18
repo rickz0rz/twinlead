@@ -3,7 +3,10 @@
 #include <algorithm>
 #include <atomic>
 #include <map>
+#include <ctime>
 #include <stdexcept>
+
+#include "twinlead/search.hpp"
 
 namespace twinlead::jellyfin {
 namespace {
@@ -157,6 +160,33 @@ std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duratio
         result.push_back(std::move(entry));
     }
     return result;
+}
+
+std::vector<GuideSearchResult> Backend::search_guide(const std::string& text) const
+{
+    auto query = trim_search_text(text);
+    if (query.size() < kMinSearchLength) {
+        return {};
+    }
+    std::map<std::string, GuideChannelInfo> channels;
+    for (auto& channel : this->channels()) {
+        if (!channel.hidden) {
+            channels.emplace(channel.id, std::move(channel));
+        }
+    }
+    std::vector<GuideSearchResult> results;
+    for (auto& [channel_id, airing] : client_->search_programs(query)) {
+        auto found = channels.find(channel_id);
+        if (found == channels.end()) {
+            continue;
+        }
+        GuideSearchResult result;
+        result.channel = found->second;
+        result.airing = std::move(airing);
+        result.airing.channel = found->second.number;
+        results.push_back(std::move(result));
+    }
+    return finish_guide_search(std::move(results), (int64_t)std::time(nullptr));
 }
 
 std::vector<RecordingJob> Backend::scheduled_recordings() const

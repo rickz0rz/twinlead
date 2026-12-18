@@ -22,6 +22,10 @@ public:
     }
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
     std::vector<ChannelCollection> channel_collections() const override;
+    // Gets the airings of the first shows that the guide search finds, 4 shows at a time. A show
+    // that answers with an error is skipped. The channel of an airing is the first of its
+    // channels that the guide has and does not hide.
+    std::vector<GuideSearchResult> search_guide(const std::string& text) const override;
     // Sends no request. The server tunes a tuner when the player opens the URL.
     std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const override;
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }

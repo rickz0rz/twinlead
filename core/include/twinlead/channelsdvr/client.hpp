@@ -13,6 +13,7 @@
 
 #include "twinlead/http.hpp"
 #include "twinlead/models.hpp"
+#include "twinlead/channelsdvr/parse.hpp"
 
 namespace twinlead::channelsdvr {
 
@@ -85,6 +86,11 @@ public:
     // Makes a channel a favorite, or makes it not a favorite. The server changes the value of
     // the channel of one source: use GuideChannelInfo::device_id and number. Returns the new value.
     bool toggle_favorite(const std::string& device_id, const std::string& number) const;
+
+    // The guide search of the web UI. guide_search_groups() gives the shows that match the text,
+    // and group_airings() gives the airings of one show. Many shows have no airings.
+    std::vector<GuideSearchGroup> guide_search_groups(const std::string& text) const;
+    std::vector<GroupAiring> group_airings(const std::string& group_id) const;
 
     // The channel collections that people made in the web UI of the server.
     std::vector<ChannelCollection> channel_collections() const;

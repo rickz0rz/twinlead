@@ -1,5 +1,6 @@
 #include "twinlead/channelsdvr/parse.hpp"
 
+#include <algorithm>
 #include <nlohmann/json.hpp>
 #include <stdexcept>
 
@@ -248,6 +249,57 @@ std::vector<GuideChannel> guide(std::string_view text)
     }
     return items;
 }
+std::vector<GuideSearchGroup> guide_search_groups(std::string_view text)
+{
+    auto root = parse_json(text);
+    std::vector<GuideSearchGroup> groups;
+    if (!root.is_array()) {
+        return groups;
+    }
+    for (const auto& item : root) {
+        if (!item.is_object()) {
+            continue;
+        }
+        GuideSearchGroup group;
+        group.id = get<std::string>(item, "ID");
+        group.name = get<std::string>(item, "Name");
+        if (!group.id.empty()) {
+            groups.push_back(std::move(group));
+        }
+    }
+    return groups;
+}
+
+std::vector<GroupAiring> group_airings(std::string_view text)
+{
+    json::parser_callback_t skipRaw = [](int, json::parse_event_t event, json& parsed) {
+        return !(event == json::parse_event_t::key && parsed == "Raw");
+    };
+    json root = json::parse(text.begin(), text.end(), skipRaw);
+    std::vector<GroupAiring> result;
+    auto airings = root.is_object() ? root.find("airings") : root.end();
+    if (!root.is_object() || airings == root.end() || !airings->is_array()) {
+        return result;
+    }
+    for (const auto& item : *airings) {
+        if (!item.is_object()) {
+            continue;
+        }
+        GroupAiring entry;
+        entry.airing = read_airing(item);
+        if (!entry.airing.channel.empty()) {
+            entry.channels.push_back(entry.airing.channel);
+        }
+        for (const auto& number : get<Strings>(item, "Channels")) {
+            if (std::find(entry.channels.begin(), entry.channels.end(), number) == entry.channels.end()) {
+                entry.channels.push_back(number);
+            }
+        }
+        result.push_back(std::move(entry));
+    }
+    return result;
+}
+
 std::vector<RecordingJob> recording_jobs(std::string_view text) { return read_array<RecordingJob>(text, read_job); }
 
 RecordingJob recording_job(std::string_view text) { return read_job(json::parse(text)); }

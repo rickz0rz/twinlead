@@ -1,5 +1,11 @@
 #include "twinlead/channelsdvr/backend.hpp"
 
+#include <ctime>
+#include <future>
+#include <map>
+
+#include "twinlead/search.hpp"
+
 namespace twinlead::channelsdvr {
 namespace {
 
@@ -52,6 +58,58 @@ std::vector<GuideChannel> Backend::guide(int64_t start_unix_seconds, int duratio
 }
 
 std::vector<ChannelCollection> Backend::channel_collections() const { return client_->channel_collections(); }
+
+std::vector<GuideSearchResult> Backend::search_guide(const std::string& text) const
+{
+    // The most shows to get airings for, and the requests at the same time.
+    constexpr size_t kMaxShows = 8;
+    constexpr size_t kParallel = 4;
+    auto query = trim_search_text(text);
+    if (query.size() < kMinSearchLength) {
+        return {};
+    }
+    auto groups = client_->guide_search_groups(query);
+    if (groups.size() > kMaxShows) {
+        groups.resize(kMaxShows);
+    }
+    std::map<std::string, GuideChannelInfo> channels;
+    for (auto& entry : client_->guide_now()) {
+        if (!entry.channel.hidden) {
+            channels.emplace(entry.channel.number, std::move(entry.channel));
+        }
+    }
+    std::vector<GuideSearchResult> results;
+    for (size_t first = 0; first < groups.size(); first += kParallel) {
+        std::vector<std::future<std::vector<GroupAiring>>> requests;
+        for (size_t i = first; i < groups.size() && i < first + kParallel; i++) {
+            auto client = client_;
+            auto id = groups[i].id;
+            requests.push_back(std::async(std::launch::async, [client, id]() { return client->group_airings(id); }));
+        }
+        for (auto& request : requests) {
+            std::vector<GroupAiring> airings;
+            try {
+                airings = request.get();
+            } catch (const std::exception&) {
+                continue;
+            }
+            for (auto& entry : airings) {
+                for (const auto& number : entry.channels) {
+                    auto found = channels.find(number);
+                    if (found != channels.end()) {
+                        GuideSearchResult result;
+                        result.channel = found->second;
+                        result.airing = std::move(entry.airing);
+                        result.airing.channel = number;
+                        results.push_back(std::move(result));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    return finish_guide_search(std::move(results), (int64_t)std::time(nullptr));
+}
 
 std::unique_ptr<LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
 {

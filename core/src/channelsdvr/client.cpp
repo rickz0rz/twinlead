@@ -46,6 +46,16 @@ std::string Client::send(const std::string& method, const std::string& path, con
     return std::move(response.body);
 }
 
+std::vector<GuideSearchGroup> Client::guide_search_groups(const std::string& text) const
+{
+    return parse::guide_search_groups(get("/dvr/guide/search/groups?q=" + escape_segment(text)));
+}
+
+std::vector<GroupAiring> Client::group_airings(const std::string& group_id) const
+{
+    return parse::group_airings(get("/dvr/guide/airings/" + escape_segment(group_id)));
+}
+
 ServerStatus Client::server_status() const { return parse::server_status(get("/status")); }
 
 DvrStatus Client::dvr_status() const { return parse::dvr_status(get("/dvr")); }

@@ -10,7 +10,26 @@
 
 #include "twinlead/models.hpp"
 
+namespace twinlead::channelsdvr {
+
+// GET /dvr/guide/search/groups: a show that the guide search found.
+struct GuideSearchGroup {
+    std::string id;
+    std::string name;
+};
+
+// GET /dvr/guide/airings/{id}: an airing of a show, with the channel numbers that show it.
+struct GroupAiring {
+    Airing airing;
+    std::vector<std::string> channels;  // Airing::channel first, then the others, with no repeats.
+};
+
+}  // namespace twinlead::channelsdvr
+
 namespace twinlead::channelsdvr::parse {
+
+std::vector<GuideSearchGroup> guide_search_groups(std::string_view json);
+std::vector<GroupAiring> group_airings(std::string_view json);
 
 ServerStatus server_status(std::string_view json);
 DvrStatus dvr_status(std::string_view json);

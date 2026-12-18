@@ -150,6 +150,12 @@ struct GuideChannelInfo {
     bool favorite = false;
 };
 
+// An airing that a guide search found, with the channel that shows it.
+struct GuideSearchResult {
+    GuideChannelInfo channel;
+    Airing airing;
+};
+
 // GET /devices/ANY/guide: one channel and its airings.
 struct GuideChannel {
     GuideChannelInfo channel;

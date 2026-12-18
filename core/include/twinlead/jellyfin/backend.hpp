@@ -21,6 +21,9 @@ public:
 
     std::string server_type() const override { return "jellyfin"; }
 
+    // The programs of the guide that have the text in their name, on the channels of the guide.
+    std::vector<GuideSearchResult> search_guide(const std::string& text) const override;
+
     // "Transcoded": the server converts live TV and recordings to H.264 and AAC.
     void set_transcode(bool transcode) override { client_->set_transcode(transcode); }
 

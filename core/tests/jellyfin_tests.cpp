@@ -719,3 +719,32 @@ TEST_CASE("the Jellyfin backend deletes a recording when the user can delete it"
     CHECK(transport->sent.back().method == "DELETE");
     CHECK(transport->sent.back().url.find("/Items/rec-1") != std::string::npos);
 }
+
+TEST_CASE("the Jellyfin backend searches the programs on the channels of the guide")
+{
+    auto transport = guide_transport();
+    // 2100-01-01: the first two programs have not ended. The last one ended.
+    transport->routes["GET /Items"] = {200, R"json({"Items": [
+      {"Id": "p1", "ChannelId": "chan-a", "Name": "World News Today", "StartDate": "2100-01-01T00:00:00.0000000Z",
+       "EndDate": "2100-01-01T00:30:00.0000000Z"},
+      {"Id": "p2", "ChannelId": "chan-b", "Name": "World News Today", "StartDate": "2100-01-01T00:00:00.0000000Z",
+       "EndDate": "2100-01-01T00:30:00.0000000Z"},
+      {"Id": "p3", "ChannelId": "chan-x", "Name": "World News Today", "StartDate": "2100-01-02T00:00:00.0000000Z",
+       "EndDate": "2100-01-02T00:30:00.0000000Z"},
+      {"Id": "p4", "ChannelId": "chan-a", "Name": "World News Today", "StartDate": "2001-01-01T00:00:00.0000000Z",
+       "EndDate": "2001-01-01T00:30:00.0000000Z"}]})json"};
+    auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
+                                                     transport);
+    jellyfin::Backend backend(client);
+
+    auto results = backend.search_guide("news");
+    auto request = transport->find("GET", "/Items?");
+    REQUIRE(request);
+    CHECK(request->url.find("searchTerm=news&includeItemTypes=LiveTvProgram&recursive=true&limit=100") !=
+          std::string::npos);
+    // p2 is the same airing on another channel, chan-x is not in the guide, and p4 ended.
+    REQUIRE(results.size() == 1);
+    CHECK(results[0].channel.id == "chan-a");
+    CHECK(results[0].airing.program_id == "p1");
+    CHECK_FALSE(results[0].airing.channel.empty());
+}

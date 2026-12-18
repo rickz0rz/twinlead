@@ -36,6 +36,9 @@ public:
     // The guide has each channel of the lineup, also a channel with no airing in the window.
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
 
+    // The episodes and movies of the guide search, on the channels of the lineups.
+    std::vector<GuideSearchResult> search_guide(const std::string& text) const override;
+
     // Tunes the channel. The stream keeps the tuner until LiveStream::stop(), or until the
     // player stops to read the stream for some minutes. Throws TuneError when no tuner is free.
     std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
