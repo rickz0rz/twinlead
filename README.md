@@ -33,6 +33,15 @@ With a Plex or Jellyfin server, the app has the guide, live TV, the recordings a
   <img src="docs/screenshots/player.png" alt="The player with the time bar and the program information" width="49%">
 </p>
 
+## Platforms
+
+| Platform | Status |
+|---|---|
+| Nintendo Switch | Released, as homebrew |
+| Steam Deck and Linux (x86_64) | Released, as an AppImage |
+| macOS (Apple silicon) | In work |
+| Apple TV (tvOS) | Planned |
+
 ## Install on the Switch
 
 1. Download `twinlead.zip` from the latest release on the [releases page](https://github.com/rickz0rz/twinlead/releases).
