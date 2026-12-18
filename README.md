@@ -73,6 +73,8 @@ For a Channels DVR server, select "Channels DVR Server". The screen lists the Ch
 
 For a Jellyfin server with Live TV, select "Jellyfin". The screen lists the Jellyfin servers that the app finds on the local network. Select a server, or select "Enter Address" and type its address. The app adds `http://` and the port 8096 when they are not in the address. Then the app shows a Quick Connect code. On a device that is signed in to Jellyfin, open your profile, select "Quick Connect" and enter the code. If Quick Connect is off on the server, select "Sign In with Password". The password shows on the screen while you type it. With a Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can also skip one airing of a series. It can delete a recording when the Jellyfin user can delete content. Each Jellyfin user has different favorite channels.
 
+The app gets the Jellyfin recordings from the Live TV recordings list of the server. Jellyfin puts a recording in this list only when its folder is a library with the content type "Shows" or "Movies". If the Library of the app has no recordings, open the Libraries page of the Jellyfin dashboard and examine the library of the recording folder. A library with "Mixed content" does not show its recordings in the list. You cannot change the content type of a library. Remove the library, then add it again with the same folder and the content type "Shows". The recordings stay on the disk.
+
 For a Plex Media Server with Live TV, select "Plex Media Server". The app shows a code. On a phone or a computer, go to https://plex.tv/link and enter the code. Then select the server. With a Plex server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or all episodes of a show, and cancel them. Plex cannot skip one airing of a show. The app can delete a recording when the server setting "Allow media deletion" is on. It is off by default. The favorite channels are the favorites of the Plex account. plex.tv keeps them.
 
 The app saves the server only when the server answers. To change the server later, go to the settings and select "Change Server".
@@ -141,7 +143,7 @@ In the details of a program:
 | Button | Function |
 |---|---|
 | Watch Live, Watch Channel | Watch the channel of the program. The label is "Watch Live" when the program is on now. |
-| Record | Schedule a recording of this airing. With Channels DVR, the recording has no padding. With Plex and Jellyfin, it has the default settings of the server. |
+| Record | Schedule a recording of this airing. The recording gets the default padding of the server. |
 | Cancel Recording | Delete the scheduled recording. When the recording has started, the button is "Stop Recording", and the app asks first. |
 | Skip Recording | For an airing that a pass records: do not record this airing. The pass continues. "Record" undoes the skip. Jellyfin calls this button "Do Not Record". Plex does not have it. |
 | Create Pass | Make a series pass: record new episodes, or record all episodes. Plex calls this button "All Episodes", with "New Airings Only" or "New and Repeat Airings". Jellyfin calls it "Record Series". |
@@ -261,7 +263,7 @@ For a Plex server, the file also has `server_type` (`plex`), `server_token` and 
 
 For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `server_id`, `servers`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format` and `skip_commercials`. When it writes them, it keeps the other values. The other values are optional.
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `server_id`, `servers`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format`, `skip_commercials` and `last_channel`. When it writes them, it keeps the other values. The other values are optional.
 
 `servers` is the list of saved servers, the last used first. Each entry has `name`, `url` and `type`, and can have `user`, `id` (the machine identifier of a Plex server) and `token`. The tokens are in the file without encryption. `server_id` is the machine identifier of the current Plex server.
 
