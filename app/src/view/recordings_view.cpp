@@ -8,6 +8,7 @@
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
 #include "ui/style.hpp"
+#include "view/search_view.hpp"
 #include "view/settings_view.hpp"
 
 using namespace brls::literals;
@@ -125,13 +126,17 @@ PlayItem makeItem(const std::shared_ptr<twinlead::Recordings>& recordings, const
 
 }  // namespace
 
-RecordingsView::RecordingsView()
+RecordingsView::RecordingsView(std::string targetShow, std::string targetEpisode)
 {
     this->inflateFromXMLRes("xml/views/recordings.xml");
 
     list->onFocusChange = [this]() { updateHeader(); };
     list->onPlay = [this](size_t show, size_t episode, bool fromStart) { play(show, episode, fromStart); };
     list->onJob = [this](const twinlead::RecordingJob& job) { showJob(job); };
+    bool page = !targetShow.empty();
+    if (page) {
+        list->setTarget(std::move(targetShow), std::move(targetEpisode));
+    }
 
     this->registerAction("main/recordings/refresh"_i18n, brls::BUTTON_Y, [this](brls::View*) {
         this->load();
@@ -142,16 +147,18 @@ RecordingsView::RecordingsView()
         return true;
     });
     // L goes to the guide tab, the tab on the left of this one. B does the same. R goes to the
-    // settings tab.
-    this->registerAction("main/guide/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
-        style::popScreen();
-        return true;
-    });
-    this->registerAction("main/settings/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
-        style::pushScreen(new SettingsActivity());
-        return true;
-    });
-    if (style::layout().header == twinlead::theme::HeaderStyle::Tabs) {
+    // search tab. A page from the search has no tabs: only B goes back.
+    if (!page) {
+        this->registerAction("main/guide/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
+            style::popScreen();
+            return true;
+        });
+        this->registerAction("main/search/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
+            style::pushScreen(new SearchActivity());
+            return true;
+        });
+    }
+    if (style::layout().header == twinlead::theme::HeaderStyle::Tabs && !page) {
         header->setCurrent(GuideHeader::Tab::Recordings);
         header->setVisibility(brls::Visibility::VISIBLE);
     }
@@ -532,7 +539,9 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
 brls::View* RecordingsActivity::createContentView()
 {
     // L also goes back to the guide, and its hint shows. With a B hint too, the hints do not fit.
-    return style::screenFrame(new RecordingsView(), false);
+    // A page from the search has no L, so it shows the B hint.
+    bool page = !targetShow.empty();
+    return style::screenFrame(new RecordingsView(targetShow, targetEpisode), page);
 }
 
 }  // namespace twinlead

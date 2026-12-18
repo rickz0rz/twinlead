@@ -43,6 +43,7 @@
     "on_now": "on now",
     "guide": "guide",
     "recordings": "library",
+    "search": "search",
     "settings": "settings"
   },
   "guide": {
@@ -241,6 +242,12 @@
   "on_now": {
     "title": "On Now",
     "details": "Details"
+  },
+  "search": {
+    "title": "Search",
+    "hint": "Search the guide and the recordings",
+    "none": "Nothing found for \"{}\"",
+    "error": "There was a problem searching your server."
   },
   "settings": {
     "title": "Settings",

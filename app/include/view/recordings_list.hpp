@@ -32,6 +32,9 @@ public:
     static brls::View* create() { return new RecordingsList(); }
 
     void setShows(std::vector<RecordedShow> shows);
+    // The show and the episode that get the focus at the next setShows(). An empty episode
+    // focuses the show.
+    void setTarget(std::string showId, std::string episodeId);
     const std::vector<RecordedShow>& getShows() const { return shows; }
 
     size_t focusedShowIndex() const { return showIndex; }
@@ -68,6 +71,8 @@ private:
     void drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, bool focused, float x, float y, float width);
 
     std::vector<RecordedShow> shows;
+    std::string targetShow;
+    std::string targetEpisode;
     size_t showIndex = 0;
     size_t episodeIndex = 0;
     bool episodeColumn = false;

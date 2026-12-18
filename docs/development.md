@@ -58,7 +58,7 @@ On the desktop, a window that is larger than 1280x720 shows more content, not la
 
 ## Test with button input
 
-The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second. `tap:X:Y`, `hold:X:Y` and `drag:X1:Y1:X2:Y2` send a touch at the coordinates of the 1280 x 720 window. The touch goes through the hit test and the gestures of Borealis. Each touch takes 1 second.
+The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second. `tap:X:Y`, `hold:X:Y` and `drag:X1:Y1:X2:Y2` send a touch at the coordinates of the 1280 x 720 window. The touch goes through the hit test and the gestures of Borealis. Each touch takes 1 second. `text:VALUE` gives the text to the next screen that asks for text, for example the search. The keyboard then does not open.
 
 ```sh
 TWINLEAD_TEST_INPUT="down,down,right,a" ./twinlead -s http://<server>:8089

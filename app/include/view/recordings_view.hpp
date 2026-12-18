@@ -14,7 +14,9 @@ namespace twinlead {
 
 class RecordingsView : public brls::Box {
 public:
-    RecordingsView();
+    // With a target show, the list focuses it after the load, and the screen is a page of its
+    // own: no tabs, and B goes back to the screen below. Search uses this.
+    explicit RecordingsView(std::string targetShow = "", std::string targetEpisode = "");
     ~RecordingsView() override;
     static brls::View* create() { return new RecordingsView(); }
 
@@ -56,7 +58,16 @@ private:
 
 class RecordingsActivity : public brls::Activity {
 public:
+    RecordingsActivity() = default;
+    RecordingsActivity(std::string targetShow, std::string targetEpisode)
+        : targetShow(std::move(targetShow)), targetEpisode(std::move(targetEpisode))
+    {
+    }
     brls::View* createContentView() override;
+
+private:
+    std::string targetShow;
+    std::string targetEpisode;
 };
 
 }  // namespace twinlead

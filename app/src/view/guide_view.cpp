@@ -17,6 +17,7 @@
 #include "view/guide_header.hpp"
 #include "view/on_now_view.hpp"
 #include "view/recordings_view.hpp"
+#include "view/search_view.hpp"
 #include "view/settings_view.hpp"
 
 using namespace brls::literals;
@@ -107,10 +108,11 @@ GuideView::GuideView()
         style::pushScreen(new RecordingsActivity());
         return true;
     });
-    // + goes to the settings tab, the last tab. The library opens below the settings, so that L and
-    // B on the settings go to the same screens as after R two times.
+    // + goes to the settings tab, the last tab. The library and the search open below the settings,
+    // so that L and B on the settings go to the same screens as after R three times.
     this->registerAction("main/settings/title"_i18n, brls::BUTTON_START, [](brls::View*) {
         brls::Application::pushActivity(new RecordingsActivity(), brls::TransitionAnimation::NONE);
+        brls::Application::pushActivity(new SearchActivity(), brls::TransitionAnimation::NONE);
         style::pushScreen(new SettingsActivity());
         return true;
     });
@@ -257,16 +259,23 @@ void GuideView::askExit()
 void GuideView::showScreens()
 {
     std::vector<std::string> items = {"main/on_now/title"_i18n, "main/recordings/title"_i18n,
-                                      "main/settings/title"_i18n, "hints/exit"_i18n};
-    static const brls::ControllerButton kButtons[] = {brls::BUTTON_LB, brls::BUTTON_RB, brls::BUTTON_START};
+                                      "main/search/title"_i18n, "main/settings/title"_i18n, "hints/exit"_i18n};
+    static const brls::ControllerButton kButtons[] = {brls::BUTTON_LB, brls::BUTTON_RB, brls::BUTTON_RB,
+                                                      brls::BUTTON_START};
     auto* dropdown = new brls::Dropdown(
         platform::text("title"), items,
         [this](int index) {
-            if (index < 0 || index > 3) return;
+            if (index < 0 || index > 4) return;
             // Wait until the menu has closed, so that the button goes to the guide.
             brls::sync([this, index]() {
-                if (index == 3) {
+                if (index == 4) {
                     brls::Application::quit();
+                    return;
+                }
+                if (index == 2) {
+                    // The search opens above the library, so that L on it goes to the library.
+                    brls::Application::pushActivity(new RecordingsActivity(), brls::TransitionAnimation::NONE);
+                    style::pushScreen(new SearchActivity());
                     return;
                 }
                 touch::press(grid, kButtons[index]);

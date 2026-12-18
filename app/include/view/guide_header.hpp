@@ -1,5 +1,5 @@
 // The header of the tab screens in a theme with "header": "tabs": the logo, the tabs and a clock.
-// The tabs are On Now, the guide, the library and the settings. The current screen is the selected tab.
+// The tabs are On Now, the guide, the library, the search and the settings. The current screen is the selected tab.
 // The L and R buttons (and the - button on the guide) change the screen. A tap on a tab goes to its
 // screen, with the same L and R presses.
 //
@@ -20,7 +20,7 @@ public:
     ~GuideHeader() override;
     static brls::View* create() { return new GuideHeader(); }
 
-    enum class Tab { OnNow, Guide, Recordings, Settings };
+    enum class Tab { OnNow, Guide, Recordings, Search, Settings };
     void setCurrent(Tab tab) { current = tab; }
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
@@ -40,8 +40,8 @@ private:
     void tapAt(brls::Point point);
 
     // The left and right edges of the tabs at the last draw, in the order of Tab.
-    float tabLeft[4] = {};
-    float tabRight[4] = {};
+    float tabLeft[5] = {};
+    float tabRight[5] = {};
     Tab current = Tab::Guide;
     int selected = 0;
     bool focused = false;

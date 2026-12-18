@@ -44,7 +44,7 @@ brls::View* GuideHeader::hitTest(brls::Point point)
 
 void GuideHeader::tapAt(brls::Point point)
 {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < 5; i++) {
         if (point.x >= tabLeft[i] && point.x < tabRight[i]) {
             int from = (int)current;
             pressTimes(i > from ? brls::BUTTON_RB : brls::BUTTON_LB, std::abs(i - from));
@@ -65,7 +65,7 @@ void GuideHeader::enableFocus(brls::View* backView, std::function<void()> exit)
         return true;
     }, true, true);
     this->registerAction("", brls::BUTTON_NAV_RIGHT, [this](brls::View*) {
-        if (selected < 3) {
+        if (selected < 4) {
             selected++;
         }
         return true;
@@ -111,8 +111,13 @@ void GuideHeader::go(int tab)
     if (tab == (int)current) {
         return;
     }
+    if (tab == (int)Tab::Search) {
+        // The search opens above the library, so that L on it goes to the library.
+        pressTimes(brls::BUTTON_RB, 2);
+        return;
+    }
     static const brls::ControllerButton kButtons[] = {brls::BUTTON_LB, brls::BUTTON_B, brls::BUTTON_RB,
-                                                      brls::BUTTON_START};
+                                                      brls::BUTTON_RB, brls::BUTTON_START};
     touch::press(back, kButtons[tab]);
 }
 
@@ -171,6 +176,7 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         {"main/header/on_now"_i18n, current == GuideHeader::Tab::OnNow},
         {"main/header/guide"_i18n, current == GuideHeader::Tab::Guide},
         {"main/header/recordings"_i18n, current == GuideHeader::Tab::Recordings},
+        {"main/header/search"_i18n, current == GuideHeader::Tab::Search},
         {"main/header/settings"_i18n, current == GuideHeader::Tab::Settings},
     };
     // Thin: large lowercase names on one baseline. Caps: capital letters on one baseline, the

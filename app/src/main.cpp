@@ -32,6 +32,7 @@
 #include "platform/profile.hpp"
 #include "ui/image_cache.hpp"
 #include "ui/keys.hpp"
+#include "ui/test_text.hpp"
 #include "ui/style.hpp"
 #include "view/guide_grid.hpp"
 #include "view/guide_header.hpp"
@@ -171,7 +172,8 @@ static void simulateTouch(brls::Point from, brls::Point to, int holdFrames)
 // Presses buttons from the TWINLEAD_TEST_INPUT environment variable, for tests on the desktop.
 // The value is a list such as "down,down,right,a,wait,x". The first button comes after 5 seconds,
 // then one each half second. "wait" adds one second. Touches are "tap:X:Y", "hold:X:Y" and
-// "drag:X1:Y1:X2:Y2", in the coordinates of the 1280 x 720 window.
+// "drag:X1:Y1:X2:Y2", in the coordinates of the 1280 x 720 window. "text:VALUE" gives the text to the
+// next keyboard (test_text.hpp).
 static void scheduleTestInput()
 {
     const char* value = std::getenv("TWINLEAD_TEST_INPUT");
@@ -195,6 +197,15 @@ static void scheduleTestInput()
         start = end == std::string::npos ? list.size() + 1 : end + 1;
         if (name == "wait") {
             when += 1000;
+            continue;
+        }
+        if (name.rfind("text:", 0) == 0) {
+            std::string text = name.substr(5);
+            brls::delay(when, [text]() {
+                brls::Logger::info("Test input: text");
+                twinlead::test_text::pending() = text;
+            });
+            when += 500;
             continue;
         }
         if (name.rfind("tap:", 0) == 0 || name.rfind("hold:", 0) == 0 || name.rfind("drag:", 0) == 0) {

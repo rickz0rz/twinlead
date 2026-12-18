@@ -4,6 +4,7 @@
 #include "ui/disk_cache.hpp"
 #include "ui/style.hpp"
 #include "view/recordings_view.hpp"
+#include "view/search_view.hpp"
 #include "view/server_view.hpp"
 
 using namespace brls::literals;
@@ -90,11 +91,14 @@ void rebuildWithTheme(const std::string& id, size_t screens, int tries = 0)
         brls::Application::giveFocus(content);
         root->setContentView(content);
         content->willAppear(true);
-        // The theme menu opens only from the settings, which are above the library.
+        // The theme menu opens only from the settings, which are above the library and the search.
         if (above >= 1) {
             brls::Application::pushActivity(new RecordingsActivity(), brls::TransitionAnimation::NONE);
         }
         if (above >= 2) {
+            brls::Application::pushActivity(new SearchActivity(), brls::TransitionAnimation::NONE);
+        }
+        if (above >= 3) {
             brls::Application::pushActivity(new SettingsActivity(), brls::TransitionAnimation::NONE);
         }
     });
@@ -169,7 +173,7 @@ SettingsView::SettingsView()
     addRow(rows, "main/guide/refresh"_i18n, []() {
         // Go back to the guide, so that the person sees it load.
         twinlead::guide_refresh_requested()->fire();
-        brls::sync([]() { style::popScreens(2); });
+        brls::sync([]() { style::popScreens(3); });
     })->detail->setVisibility(brls::Visibility::GONE);
     auto notifySaveError = []() {
         brls::Application::notify(brls::getStr("main/server/save_error", twinlead::config().config_path));
@@ -244,13 +248,13 @@ SettingsView::SettingsView()
     addLabel(about, "main/about/project"_i18n + ": " + kProjectUrl, 17, style::text(), 8);
     addLabel(about, "main/about/libraries"_i18n, 17, style::text(), 8);
 
-    // L goes to the library tab, the tab on the left of this one. B and + go to the guide.
-    this->registerAction("main/recordings/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
+    // L goes to the search tab, the tab on the left of this one. B and + go to the guide.
+    this->registerAction("main/search/title"_i18n, brls::BUTTON_LB, [](brls::View*) {
         style::popScreen();
         return true;
     });
     this->registerAction("main/guide/title"_i18n, brls::BUTTON_START, [](brls::View*) {
-        style::popScreens(2);
+        style::popScreens(3);
         return true;
     });
 
@@ -320,10 +324,10 @@ void SettingsView::updateRows()
 
 brls::View* SettingsActivity::createContentView()
 {
-    // B goes to the guide, under the library. Its hint is hidden, as on the library.
+    // B goes to the guide, under the library and the search. Its hint is hidden, as on the library.
     auto* frame = style::screenFrame(new SettingsView(), false);
     frame->registerAction("", brls::BUTTON_B, [](brls::View*) {
-        style::popScreens(2);
+        style::popScreens(3);
         return true;
     }, true);
     return frame;

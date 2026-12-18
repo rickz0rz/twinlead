@@ -24,6 +24,7 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 - Live TV, with captions. Up and down in the player change the channel.
 - Program details, with buttons to record an airing or make a series pass.
 - Recordings, with the saved watch position and commercial skip.
+- Search of the guide and the recordings.
 - Built-in themes, and themes that you make.
 
 With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can delete a recording when the server allows it.
@@ -102,9 +103,9 @@ In the guide:
 | ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
 | L | Open On Now. |
-| −, R | Open the library. Press R again to open the settings. |
+| −, R | Open the library. Press R again to open the search, and again to open the settings. |
 | + | Open the settings. |
-| B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Settings and Exit. |
+| B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Search, Settings and Exit. |
 | B on the tabs | Exit the app. The app asks first. |
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
@@ -164,7 +165,18 @@ The first entry is "Upcoming" when the server has scheduled recordings. It lists
 | Y | Get the recordings again. |
 | + | Open the Options menu. On an episode: mark it as watched or unwatched, or delete it. On a show: delete its watched episodes. |
 | B, L | Go back to the guide. |
+| R | Open the search. |
+
+In the search:
+
+Press A on the text box and type the text. The search starts when the keyboard closes. "Library" shows the recorded shows that match by name, and the shows of the episodes that match by title or summary, with 40 episodes at most. "Upcoming" shows the airings of the guide that match, the soonest first, on the channels of the guide. A red dot marks an airing that the server will record.
+
+| Button | Function |
+|---|---|
+| A | On the text box: type the text. On a show: open it in the library. On an airing: show the details of the program. |
+| L | Go back to the library. |
 | R | Open the settings. |
+| B | Go back to the guide. |
 
 In the settings:
 
@@ -181,7 +193,7 @@ The settings are on the left. The About text is on the right: the version, the n
 | Channel Numbers | Only with a Plex server: show the channel numbers as "2" or "002". |
 | Clear Image Cache | Delete the saved images. |
 
-L goes back to the library. B and + go back to the guide.
+L goes back to the search. B and + go back to the guide.
 
 In the player:
 

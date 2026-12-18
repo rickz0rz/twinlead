@@ -226,6 +226,13 @@ void RecordingsList::setShows(std::vector<RecordedShow> newShows)
             episodeId = shows[showIndex].itemId(episodeIndex);
         }
     }
+    if (!targetShow.empty()) {
+        showId = targetShow;
+        episodeId = targetEpisode;
+        episodeColumn = !targetEpisode.empty();
+        targetShow.clear();
+        targetEpisode.clear();
+    }
     shows = std::move(newShows);
 
     size_t newShow = std::min(showIndex, shows.empty() ? 0 : shows.size() - 1);
@@ -253,6 +260,12 @@ void RecordingsList::setShows(std::vector<RecordedShow> newShows)
     if (episodeIndex >= episodeTop + visible) episodeTop = episodeIndex - visible + 1;
     episodeColumn = episodeColumn && !shows.empty();
     focusChanged();
+}
+
+void RecordingsList::setTarget(std::string showId, std::string episodeId)
+{
+    targetShow = std::move(showId);
+    targetEpisode = std::move(episodeId);
 }
 
 const twinlead::Episode* RecordingsList::focusedEpisode() const
