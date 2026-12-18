@@ -186,19 +186,14 @@ In the player:
 
 The touch screen of the Switch works in all screens. On a computer, the mouse does the same: the left button is a finger, and the right button is a long press.
 
-| Gesture | Function |
+| Touch | Function |
 |---|---|
-| Tap a button hint | Do the same as the button. |
-| Tap a tab | In a theme with tabs (MC7 and MCXP): go to the screen. |
-| Tap a guide cell | Focus the channel or the program, and open it as A does. |
-| Tap the filter name | Open the Filter menu. The name is above the channels or in the side tab. |
-| Drag up or down | Scroll the guide, On Now or a column of the library. The focus stays on the screen. |
-| Drag left or right in the guide | Move the times in steps of 30 minutes, when the finger comes up. |
-| Tap a tile or a recording | Watch the channel or play the recording. A tap on a show in the library focuses the show. |
-| Long press a tile or a recording | Do the same as +: the details of the program in On Now, the Options menu in the library. |
-| Tap the video | Show or hide the time bar and the program information. |
-| Tap the time bar | For a recording: go to that time. |
-| Swipe left or right in the player | For a recording: go back 10 seconds or forward 30 seconds. |
+| Tap | Select: a tab, a button, a list item, a setting. In the guide: open a program or a channel, as A does. A tap on the filter name opens the Filter menu. In On Now: watch the channel. In the library: focus a show, or play an episode. |
+| Tap a button hint | Do what its button does, for example B Back, Y Filter, + Options. The A hint and the arrow hints do not take taps, because you tap the item. In the player, the A hint (Pause) takes taps. |
+| Press and hold (right-click) | In the library: the Options menu of the episode or the show. In On Now: the details of the program. |
+| Swipe in the guide | Up and down scroll the channels. Left and right move the time 30 minutes for each half hour of swipe, when you let go. |
+| Swipe in On Now or the library | Up and down scroll the tiles or the column. |
+| Player | Tap the picture: show or hide the information. On a recording: swipe right or left to go forward 30 seconds or back 10 seconds, or tap the time bar to go to that time. |
 
 The progress bar of a recording shows the commercial breaks in yellow. The player skips a break when playback goes into it. To watch a break, seek into it, or set "Commercial Skip" to Off in the options. With "Commercial Skip" off, a prompt shows for 10 seconds when a break starts. Press X to skip the break.
 
