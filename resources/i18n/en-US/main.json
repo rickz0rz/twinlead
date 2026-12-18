@@ -232,7 +232,7 @@
   "servers": {
     "saved": "Saved servers",
     "forget": "Forget",
-    "forget_confirm": "Forget {}? You will need to sign in again."
+    "forget_confirm": "Forget {}?"
   },
   "about": {
     "title": "About",
