@@ -133,13 +133,25 @@ SearchView::SearchView()
         return true;
     }, false, false, brls::SOUND_CLICK);
     top->addView(box);
+    // The state of the search. After an error, a second line gives the error of the server, as
+    // the guide does.
+    auto* statusBox = new brls::Box(brls::Axis::COLUMN);
+    statusBox->setMarginLeft(24);
+    statusBox->setShrink(1);
+    statusBox->setJustifyContent(brls::JustifyContent::CENTER);
+    top->addView(statusBox);
     status = new brls::Label();
     status->setFontSize(20);
     status->setTextColor(style::secondaryText());
-    status->setMarginLeft(24);
-    status->setShrink(1);
     status->setSingleLine(true);
-    top->addView(status);
+    statusBox->addView(status);
+    statusDetail = new brls::Label();
+    statusDetail->setFontSize(16);
+    statusDetail->setTextColor(style::secondaryText());
+    statusDetail->setSingleLine(true);
+    statusDetail->setMarginTop(4);
+    statusDetail->setVisibility(brls::Visibility::GONE);
+    statusBox->addView(statusDetail);
 
     scroll = new brls::ScrollingFrame();
     scroll->setGrow(1);
@@ -188,9 +200,11 @@ void SearchView::askText()
         [this](std::string value) { search(value); }, "main/search/title"_i18n, "main/search/hint"_i18n, 100, text);
 }
 
-void SearchView::setStatus(const std::string& value)
+void SearchView::setStatus(const std::string& value, const std::string& detail)
 {
     status->setText(value);
+    statusDetail->setText(detail);
+    statusDetail->setVisibility(detail.empty() ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
 }
 
 void SearchView::clearResults()
@@ -340,10 +354,10 @@ void SearchView::showResults(const std::string& query, const twinlead::Recording
     }
 
     if (!first) {
-        setStatus(error.empty() ? brls::getStr("main/search/none", query) : "main/search/error"_i18n);
+        setStatus(error.empty() ? brls::getStr("main/search/none", query) : "main/search/error"_i18n, error);
         return;
     }
-    setStatus(error.empty() ? "" : "main/search/error"_i18n);
+    setStatus(error.empty() ? "" : "main/search/error"_i18n, error);
     scroll->setContentOffsetY(0, false);
     // Enter moves the focus to the first result, when this screen is on top.
     auto stack = brls::Application::getActivitiesStack();

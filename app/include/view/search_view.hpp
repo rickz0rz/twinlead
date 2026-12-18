@@ -36,7 +36,8 @@ private:
                      const std::vector<twinlead::GuideSearchResult>& airings,
                      const std::vector<twinlead::RecordingJob>& jobs, const std::string& error);
     void clearResults();
-    void setStatus(const std::string& text);
+    // The state of the search, and a second line with the error of the server, or nothing.
+    void setStatus(const std::string& text, const std::string& detail = "");
     // Opens the program page of an airing: watch, record, record the series.
     void openAiring(const twinlead::GuideSearchResult& result, std::optional<twinlead::RecordingJob> job);
     // Gets the jobs again after a change on the program page, for the red dots.
@@ -58,6 +59,7 @@ private:
     GuideHeader* header = nullptr;
     brls::DetailCell* box = nullptr;
     brls::Label* status = nullptr;
+    brls::Label* statusDetail = nullptr;
     brls::ScrollingFrame* scroll = nullptr;
     brls::Box* results = nullptr;
 };
