@@ -103,6 +103,7 @@ PlayItem makeItem(const std::shared_ptr<twinlead::Recordings>& recordings, const
     if (recordings->needs_open()) {
         // The server converts the recording. The player starts the conversion.
         item.open = [recordings, episode]() { return recordings->open(episode); };
+        item.durationSeconds = episode.duration;
     } else {
         auto stream = recordings->stream(episode);
         item.url = stream.url;

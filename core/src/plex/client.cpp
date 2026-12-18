@@ -987,9 +987,14 @@ StreamRequest Client::media_stream(const std::string& media_key) const
 
 StreamRequest Client::transcoded_stream(const std::string& rating_key, const std::string& playback_session) const
 {
+    // After the stop of a conversion, start.m3u8 for the same item answers 400 for some minutes.
+    // A decision request with the same query first prevents this. Plex Web also sends it.
+    std::string path = transcode_path("/library/metadata/" + rating_key, playback_session, true);
+    auto decision = path;
+    decision.replace(decision.find("/start.m3u8"), std::string("/start.m3u8").size(), "/decision");
+    request("GET", decision + "&" + client_query(playback_session, false), playback_session);
     StreamRequest stream;
-    stream.url = base_url_ + transcode_path("/library/metadata/" + rating_key, playback_session, true) + "&" +
-                 client_query(playback_session, false);
+    stream.url = base_url_ + path + "&" + client_query(playback_session, false);
     stream.headers.push_back("X-Plex-Token: " + token_);
     return stream;
 }

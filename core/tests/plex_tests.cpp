@@ -305,7 +305,10 @@ TEST_CASE_FIXTURE(Fixture, "with transcode, live TV and recordings are converted
     CHECK(live.find("maxVideoBitrate=8000") != std::string::npos);
     CHECK(live.find("videoCodec%3Dh264%26audioCodec%3Daac%29") != std::string::npos);
 
+    transport->routes["GET /video/:/transcode/universal/decision"] = {200, "{}"};
     auto recording = client.transcoded_stream("1234", "play-2");
+    CHECK(transport->sent.back().url.find("/video/:/transcode/universal/decision?hasMDE=1&path=%2Flibrary%2Fmetadata%2F1234") !=
+          std::string::npos);
     CHECK(recording.url.find("path=%2Flibrary%2Fmetadata%2F1234") != std::string::npos);
     CHECK(recording.url.find("session=play-2") != std::string::npos);
     CHECK(recording.url.find("secret-token") == std::string::npos);

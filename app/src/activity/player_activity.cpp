@@ -177,7 +177,7 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/back"_i18n, brls::BUTTON_NAV_LEFT,
         [this](brls::View*) {
-            if (MpvPlayer::instance().duration() > 0 && !this->queue.items[this->queue.index].live) {
+            if (this->length() > 0 && !this->queue.items[this->queue.index].live) {
                 MpvPlayer::instance().seekRelative(-kSeekBackSeconds);
             }
             this->showOsd();
@@ -187,7 +187,7 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/forward"_i18n, brls::BUTTON_NAV_RIGHT,
         [this](brls::View*) {
-            if (MpvPlayer::instance().duration() > 0 && !this->queue.items[this->queue.index].live) {
+            if (this->length() > 0 && !this->queue.items[this->queue.index].live) {
                 MpvPlayer::instance().seekRelative(kSeekForwardSeconds);
             }
             this->showOsd();
@@ -368,6 +368,15 @@ void PlayerView::stopLiveStream()
     liveStream = nullptr;
 }
 
+double PlayerView::length() const
+{
+    const auto& item = queue.items[queue.index];
+    if (item.durationSeconds > 0) {
+        return item.durationSeconds;
+    }
+    return MpvPlayer::instance().duration();
+}
+
 void PlayerView::reportLiveStream()
 {
     auto& player = MpvPlayer::instance();
@@ -431,9 +440,9 @@ void PlayerView::tapAt(brls::Point point)
     const auto& item = queue.items[queue.index];
     brls::Rect bar = progress->getFrame();
     constexpr float kTouchMargin = 24;
-    if (!item.live && player.duration() > 0 && point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
+    if (!item.live && length() > 0 && point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
         std::fabs(point.y - bar.getMidY()) <= kTouchMargin) {
-        double target = player.duration() * std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
+        double target = length() * std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
         brls::Logger::info("Seek to {:.0f} s", target);
         player.seekAbsolute(target);
         lastPosition = target;
@@ -560,7 +569,7 @@ void PlayerView::updateTimes()
         }
     } else {
         position->setText(formatTime(player.position()));
-        duration->setText(player.duration() > 0 ? formatTime(player.duration()) : "");
+        duration->setText(length() > 0 ? formatTime(length()) : "");
     }
 }
 
@@ -801,8 +810,8 @@ void PlayerView::drawProgress(NVGcontext* vg)
         if (airing && airing->duration > 0) {
             fraction = (double)(now() - airing->time) / airing->duration;
         }
-    } else if (player.duration() > 0) {
-        fraction = player.position() / player.duration();
+    } else if (length() > 0) {
+        fraction = player.position() / length();
     }
     if (fraction < 0) {
         return;
@@ -825,10 +834,10 @@ void PlayerView::drawProgress(NVGcontext* vg)
     nvgFill(vg);
 
     // The commercial breaks of a recording show in yellow.
-    if (!item.live && player.duration() > 0) {
+    if (!item.live && length() > 0) {
         for (const auto& [start, end] : item.commercials) {
-            float left = x + w * (float)std::clamp(start / player.duration(), 0.0, 1.0);
-            float right = x + w * (float)std::clamp(end / player.duration(), 0.0, 1.0);
+            float left = x + w * (float)std::clamp(start / length(), 0.0, 1.0);
+            float right = x + w * (float)std::clamp(end / length(), 0.0, 1.0);
             nvgBeginPath(vg);
             nvgRect(vg, left, y, std::max(right - left, 2.0f), h);
             nvgFillColor(vg, nvgRGBA(255, 205, 80, 210));
@@ -903,7 +912,7 @@ void PlayerView::saveProgress(bool force, std::function<void()> then)
     auto recordings = twinlead::recordings();
     auto& player = MpvPlayer::instance();
     double position = player.position();
-    double length = player.duration();
+    double length = this->length();
     if (item.live || item.fileId.empty() || !recordings || (!ended && (position <= 0 || player.loading()))) {
         finish();
         return;

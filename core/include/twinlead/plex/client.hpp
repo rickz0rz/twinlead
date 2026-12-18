@@ -251,7 +251,8 @@ public:
     bool transcode() const { return *transcode_; }
 
     // The HLS stream of a library item (rating_key), converted to H.264 and AAC. The playlist
-    // has all the segments, so the player can seek. The token is in a header line. Stop the
+    // has all the segments, so the player can seek. The client first sends the decision request
+    // of the conversion. The token is in a header line. Stop the
     // conversion with stop_transcode() and the same playback_session.
     StreamRequest transcoded_stream(const std::string& rating_key, const std::string& playback_session) const;
 
