@@ -86,6 +86,8 @@ The client does not use these endpoints yet.
 | `GET /dvr/programs` | Programs that have a recording, by program identifier |
 | `GET /dvr/lineups` | Guide lineup of each source |
 | `GET /dvr/guide/stations` | Station data for the guide |
+| `GET /dvr/guide/search/groups?q={text}` | Guide search: a list of shows, each with `ID`, `Name`, `Image`, `SeriesID` and `Categories`. Many shows have no airings. The format comes from the web UI. |
+| `GET /dvr/guide/airings/{ID}` | The airings of one show from the guide search, with `airings`, `group`, `rules`, `series` and `team`. An airing has the fields of a guide airing, with `Channel` and `Channels`. Some shows answer with an error. Skip them. |
 | `GET /settings` | Server settings |
 | `GET /api/v1/movies`, `GET /api/v1/videos`, `GET /api/v1/collections` | Empty lists on our server, so we do not know the item fields |
 
