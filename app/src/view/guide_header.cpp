@@ -181,8 +181,8 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         {"main/header/settings"_i18n, current == GuideHeader::Tab::Settings},
     };
     // Thin: large lowercase names on one baseline. Caps: capital letters on one baseline, the
-    // current one larger and bold, the others semibold, centered between the logo and the clock,
-    // as in the Xbox and Windows app. Standard: small names, centered on the height.
+    // current one larger and bold, the others semibold, as in the Xbox and Windows app. Standard:
+    // small names, centered on the height.
     namespace th = twinlead::theme;
     th::TabStyle tabStyle = style::layout().tab_style;
     float gap = tabStyle == th::TabStyle::Thin ? 48 : tabStyle == th::TabStyle::Caps ? 59 : 36;
@@ -205,10 +205,8 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
     }
     total += gap * (std::size(tabs) - 1);
 
-    float tabX = std::max(logoRight + 120, x + width * 0.3f);
-    if (tabStyle == th::TabStyle::Caps) {
-        tabX = std::max(logoRight + 40, logoRight + (clockLeft - logoRight - total) / 2);
-    }
+    // The tabs are centered between the logo and the clock.
+    float tabX = std::max(logoRight + 40, logoRight + (clockLeft - logoRight - total) / 2);
     float baseline = middle + 12;
     nvgTextAlign(vg, NVG_ALIGN_LEFT | (tabStyle == th::TabStyle::Standard ? NVG_ALIGN_MIDDLE : NVG_ALIGN_BASELINE));
     for (size_t i = 0; i < std::size(tabs); i++) {
