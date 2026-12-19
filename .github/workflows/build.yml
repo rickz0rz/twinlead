@@ -3,11 +3,14 @@
 # Each push and pull request: run the tests of the client library, and build the Switch NRO. The
 # NRO links an FFmpeg with the patches in patches/ffmpeg (see scripts/build-switch-ffmpeg.sh).
 # Each push and pull request also builds the Linux AppImage (see packaging/linux) and the macOS
-# app (see packaging/macos). The macOS app is not in the releases yet, because it is not signed.
+# app (see packaging/macos). On a push, CI signs the macOS app when the repository has the signing
+# secrets (see docs/development.md). On a tag, CI also notarizes it, and the release includes it.
+# To test the notarization without a tag, run the workflow by hand with "notarize".
 # The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub
 # container registry, and makes a new container only when its Dockerfile changes (see
 # scripts/ci-image.sh).
-# A tag "v<version>" (for example v0.1.0) also makes a GitHub release with the NRO and the AppImage.
+# A tag "v<version>" (for example v0.1.0) also makes a GitHub release with the NRO, the AppImage
+# and the signed macOS app.
 # The tag must have the same version as CMakeLists.txt. A tag with a suffix (for example
 # v0.3.0-beta.1) makes a pre-release.
 
@@ -19,6 +22,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      notarize:
+        description: Sign and notarize the macOS app, without a release
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -162,17 +170,19 @@ jobs:
       - name: Build the macOS libraries
         run: scripts/build-desktop-deps.sh
 
-      # On a push, when the secrets exist, put the Developer ID certificate in a temporary
-      # keychain. A tag also gets the API key for the notarization. A pull request, or a fork
+      # On a push or a manual run, when the secrets exist, put the Developer ID certificate in a
+      # temporary keychain. A tag, or a manual run with "notarize", also gets the API key for the
+      # notarization. A pull request, or a fork
       # without the secrets, gets an app that is signed ad hoc.
       - name: Prepare the signing
         id: sign
-        if: github.event_name == 'push' && env.MACOS_CERTIFICATE_P12 != ''
+        if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && env.MACOS_CERTIFICATE_P12 != ''
         env:
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
           MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
           MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+          NOTARIZE: ${{ inputs.notarize }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password=$(openssl rand -hex 24)
@@ -192,7 +202,7 @@ jobs:
             exit 1
           fi
           echo "TWINLEAD_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+          if [[ "$GITHUB_REF" == refs/tags/v* || "$NOTARIZE" == true ]]; then
             echo "$MACOS_NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
             {
               echo "TWINLEAD_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
@@ -211,7 +221,7 @@ jobs:
 
       # A tag must give an app that macOS opens without a warning.
       - name: Check the notarization
-        if: steps.sign.outputs.signed == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: steps.sign.outputs.signed == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.notarize)
         run: |
           xcrun stapler validate build_macos/twinlead.app
           spctl --assess --type execute --verbose build_macos/twinlead.app
