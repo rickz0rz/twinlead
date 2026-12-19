@@ -137,6 +137,10 @@ jobs:
   macos:
     name: macOS app
     runs-on: macos-latest
+    outputs:
+      signed: ${{ steps.sign.outputs.signed }}
+    env:
+      MACOS_CERTIFICATE_P12: ${{ secrets.MACOS_CERTIFICATE_P12 }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -158,12 +162,59 @@ jobs:
       - name: Build the macOS libraries
         run: scripts/build-desktop-deps.sh
 
+      # On a push, when the secrets exist, put the Developer ID certificate in a temporary
+      # keychain. A tag also gets the API key for the notarization. A pull request, or a fork
+      # without the secrets, gets an app that is signed ad hoc.
+      - name: Prepare the signing
+        id: sign
+        if: github.event_name == 'push' && env.MACOS_CERTIFICATE_P12 != ''
+        env:
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
+          MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
+          MACOS_NOTARY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_ISSUER_ID }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          echo "$MACOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" \
+            -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$(security find-identity -v -p codesigning "$keychain" \
+            | sed -n 's/.*"\(Developer ID Application: .*\)"/\1/p' | head -1)
+          if [ -z "$identity" ]; then
+            echo "::error::The certificate has no Developer ID Application identity."
+            exit 1
+          fi
+          echo "TWINLEAD_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "$MACOS_NOTARY_KEY_P8" > "$RUNNER_TEMP/notary.p8"
+            {
+              echo "TWINLEAD_NOTARY_KEY=$RUNNER_TEMP/notary.p8"
+              echo "TWINLEAD_NOTARY_KEY_ID=$MACOS_NOTARY_KEY_ID"
+              echo "TWINLEAD_NOTARY_ISSUER=$MACOS_NOTARY_ISSUER_ID"
+            } >> "$GITHUB_ENV"
+          fi
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+
       # Without a signing identity, the script signs the app ad hoc. The script stops when a
       # library needs a newer macOS than the app supports.
       - name: Build the app
         env:
           TWINLEAD_CHECK_MINIMUM: "1"
         run: packaging/macos/make-app.sh
+
+      # A tag must give an app that macOS opens without a warning.
+      - name: Check the notarization
+        if: steps.sign.outputs.signed == 'true' && startsWith(github.ref, 'refs/tags/v')
+        run: |
+          xcrun stapler validate build_macos/twinlead.app
+          spctl --assess --type execute --verbose build_macos/twinlead.app
 
       # The app must not use X11. FFmpeg finds the X11 libraries of Homebrew when it can.
       - name: Check the libraries of the app
@@ -182,7 +233,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [tests, switch, linux]
+    needs: [tests, switch, linux, macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -208,6 +259,13 @@ jobs:
           name: twinlead-linux
           path: dist/
 
+      # The release has the macOS app only when CI signed and notarized it.
+      - uses: actions/download-artifact@v8
+        if: needs.macos.outputs.signed == 'true'
+        with:
+          name: twinlead-macos
+          path: dist/
+
       - name: Make the release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -215,6 +273,9 @@ jobs:
           # A tag with a suffix makes a pre-release. GitHub does not mark it as the latest release.
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" dist/twinlead.nro dist/twinlead.zip \
-            dist/twinlead-x86_64.AppImage \
+          files=(dist/twinlead.nro dist/twinlead.zip dist/twinlead-x86_64.AppImage)
+          if [ -f dist/twinlead-macos-arm64.zip ]; then
+            files+=(dist/twinlead-macos-arm64.zip)
+          fi
+          gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --title "$GITHUB_REF_NAME" --generate-notes "${prerelease[@]}"

@@ -103,7 +103,18 @@ The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `b
 GitHub Actions builds the app with `.github/workflows/build.yml`:
 
 - Each push and pull request runs the tests of the client library, builds the Switch NRO, builds the Linux AppImage and builds the macOS app. The NRO, the zip, the AppImage and the macOS zip are artifacts of the run.
-- The macOS job fails when a file of the app links to X11, or needs a macOS version after 26.0. The release does not include the macOS app, because CI does not sign it yet.
+- The macOS job fails when a file of the app links to X11, or needs a macOS version after 26.0.
+- On a push, CI signs the macOS app with the Developer ID certificate, if the repository has the secrets. On a tag, CI also sends the app to Apple for notarization. The release then includes `twinlead-macos-arm64.zip`. Without the secrets, the app is signed ad hoc, and the release does not include it.
+
+The repository secrets for the macOS app:
+
+| Secret | Value |
+|---|---|
+| `MACOS_CERTIFICATE_P12` | The "Developer ID Application" certificate and its private key, exported from Keychain Access as a .p12 file, in base64: `base64 -i certificate.p12 \| pbcopy`. |
+| `MACOS_CERTIFICATE_PASSWORD` | The password of the .p12 file. |
+| `MACOS_NOTARY_KEY_P8` | The text of the App Store Connect API key file (`AuthKey_<key ID>.p8`). |
+| `MACOS_NOTARY_KEY_ID` | The key ID of the API key. |
+| `MACOS_NOTARY_ISSUER_ID` | The issuer ID of the App Store Connect API keys. |
 - A tag `v<version>` also makes a GitHub release with `twinlead.nro`, `twinlead.zip` and `twinlead-x86_64.AppImage`.
 - The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub container registry. A run downloads the container and does not install packages. CI makes a new container only when its Dockerfile changes.
 
