@@ -1,5 +1,7 @@
 # Favorites, padding, conflicts and free space: research
 
+Status: implemented in version 1.0, in twinlead and in the Xbox and Windows app. For the Jellyfin disk, the app also uses the recording path of the server when the recordings library has no match. Refer to `jellyfin::Client::recordings_disk()`.
+
 This note is the research for two 1.0 items of twinlead and of the Xbox and Windows app:
 
 - Item 6: favorite channels on Plex and Jellyfin servers.

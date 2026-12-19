@@ -56,6 +56,8 @@ If the display of the Mac is asleep, the app stops at start. GLFW finds no monit
 
 On the desktop, a window that is larger than 1280x720 shows more content, not larger content (`patches/borealis/fixed-scale.patch`). A smaller window makes the content smaller. The Steam Deck profile keeps the usual scale. To test a large screen, set `TWINLEAD_FULLSCREEN=1`. The app then starts in full screen.
 
+To test without a real server, use the demo server in `scripts/demo-server`. It has made-up channels, recordings, search results, padding and disk space. It also opens the event stream, but sends no events. Use it for the screenshots in `docs/screenshots`. A screenshot shows only the window content, without the title bar.
+
 ## Test with button input
 
 The `TWINLEAD_TEST_INPUT` environment variable presses buttons after the start. Use it to test screens without a controller. The value is a list of `up`, `down`, `left`, `right`, `a`, `b`, `x`, `y`, `lb`, `rb`, `plus`, `minus` and `wait`. The first button comes after 5 seconds. Each other button comes 0.5 seconds later. `wait` adds 1 second. `tap:X:Y`, `hold:X:Y` and `drag:X1:Y1:X2:Y2` send a touch at the coordinates of the 1280 x 720 window. The touch goes through the hit test and the gestures of Borealis. Each touch takes 1 second. `text:VALUE` gives the text to the next screen that asks for text, for example the search. The keyboard then does not open.
@@ -100,7 +102,8 @@ The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `b
 
 GitHub Actions builds the app with `.github/workflows/build.yml`:
 
-- Each push and pull request runs the tests of the client library, builds the Switch NRO and builds the Linux AppImage. The NRO, the zip and the AppImage are artifacts of the run.
+- Each push and pull request runs the tests of the client library, builds the Switch NRO, builds the Linux AppImage and builds the macOS app. The NRO, the zip, the AppImage and the macOS zip are artifacts of the run.
+- The macOS job fails when a file of the app links to X11, or needs a macOS version after 26.0. The release does not include the macOS app, because CI does not sign it yet.
 - A tag `v<version>` also makes a GitHub release with `twinlead.nro`, `twinlead.zip` and `twinlead-x86_64.AppImage`.
 - The Switch build and the Linux build run in containers. CI keeps the containers in the GitHub container registry. A run downloads the container and does not install packages. CI makes a new container only when its Dockerfile changes.
 

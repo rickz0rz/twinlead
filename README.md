@@ -26,16 +26,24 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 - Live TV, with captions. Up and down in the player change the channel.
 - Program details, with buttons to record an airing or make a series pass.
 - Recordings, with the saved watch position and commercial skip.
+- Favorite channels: add and remove them in the app. The other apps of the server use the same favorites.
 - Search of the guide and the recordings.
+- Saved servers: change to a server that you used before, with no new sign-in.
+- A transcoded stream from the server, for a channel that does not play in its original format.
 - Live updates: when a recording is scheduled, cancelled, added or deleted on the server or in another app, the guide and the library show the change.
 - When the app cannot reach the server for 3 seconds, a strip under the header says so. The app tries again. When the server answers, the strip goes away and the screens load again.
 - Built-in themes, and themes that you make.
 
-With a Plex or Jellyfin server, the app has the guide, live TV, the recordings and the upcoming recordings. It can record one airing or a series, and cancel them. It can delete a recording when the server allows it.
+Most features work with all three servers. With a Plex or Jellyfin server, the app can record one airing or a series, cancel them, and delete a recording when the server allows it. The favorites, the transcoded stream, the commercial skip, the live updates and the search also work with Plex and Jellyfin. [Select the server](#select-the-server) tells the differences.
 
 <p align="center">
   <img src="docs/screenshots/details.png" alt="The details of a program, with the recording buttons" width="49%">
   <img src="docs/screenshots/player.png" alt="The player with the time bar and the program information" width="49%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/library.png" alt="The Library in the MC7 theme, with the episodes of a show" width="49%">
+  <img src="docs/screenshots/search.png" alt="The search results in the MCXP theme" width="49%">
 </p>
 
 ## Platforms
@@ -44,7 +52,7 @@ With a Plex or Jellyfin server, the app has the guide, live TV, the recordings a
 |---|---|
 | Nintendo Switch | Released, as homebrew |
 | Steam Deck and Linux (x86_64) | Released, as an AppImage |
-| macOS (Apple silicon) | In work |
+| macOS (Apple silicon) | In work. CI makes an app for macOS 26.0 and later. The app is not signed yet. |
 | Apple TV (tvOS) | Planned |
 
 ## Install on the Switch

@@ -1,6 +1,6 @@
 # Plex backend
 
-Status: steps 1 and 2 are done. The client is in `core/include/twinlead/plex/client.hpp`. The app uses it through `twinlead::plex::Backend` (`core/include/twinlead/plex/backend.hpp`).
+Status: done in version 1.0. Steps 1 and 2 are below. After step 2, the app got the recordings, the recording buttons, the delete, the favorites of the account, the transcoded stream, the commercial skip and the live updates. The client is in `core/include/twinlead/plex/client.hpp`. The app uses it through `twinlead::plex::Backend` (`core/include/twinlead/plex/backend.hpp`).
 
 This document describes how twinlead can show the live TV guide of a Plex Media Server and play its channels. It records the requests and the results of tests on two Plex servers with HDHomeRun tuners. Refer to [server-backends.md](server-backends.md) for the general backend design.
 
@@ -108,7 +108,7 @@ The server makes segments of 1 second while the tuner sends the channel. A playe
    - After the sign-in, the screen lists the servers of the account. The app tries the addresses of the selected server in this order: local, then remote, then the relay. A local `plex.direct` address is followed by the plain `http` address, because some routers do not resolve `plex.direct` names to local addresses. The app uses the first address that answers `GET /livetv/dvrs`.
    - The guide shows each channel of the lineups of all DVRs of the server. The backend keeps the DVRs and their channels for 30 minutes.
    - The player tunes the channel on a background thread, then plays the stream. It sends the timeline each 10 seconds. When the player changes the channel or closes, it sends the timeline with `state=stopped`, then stops the session.
-   - The recordings, the recording buttons and the favorites are not shown for a Plex server.
+   - At step 2, the recordings, the recording buttons and the favorites were not shown for a Plex server. Later releases added them.
    - Test on 2026-12-13 with the macOS build and the remote address of the test server: the guide had 352 channels after 1.6 seconds. The first frame came 2 seconds after the tune. A channel change freed the first tuner in less than 1 second. After the player closed, all tuners were free.
 3. **Recordings.** The list, playback and the watch state are done:
    - Plex has no list of recordings. A recording is a usual library item. The DVR puts it in the TV show or movie library that the user selected. Its media has `"origin": "dvr"`, and `mediaGrabStatus` is `inprogress` while the recording continues.

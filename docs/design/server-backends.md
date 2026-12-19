@@ -1,6 +1,6 @@
 # Design: more than one kind of server
 
-Status: partly implemented. `Backend` exists with the guide and live TV, for Channels DVR, Jellyfin and Plex. The other features use the Channels DVR client directly.
+Status: implemented for Channels DVR, Jellyfin and Plex (version 1.0). `Backend` has the guide, live TV, the recordings, the recording rules, the search, the favorites, the recording settings and the live updates. A few screens still use `channels_dvr()` for features that only Channels DVR has. Emby and HDHomeRun are not started.
 
 ## Goal
 
@@ -79,7 +79,7 @@ The config file keeps the token. On the Switch, the file is on the SD card and i
 
 The config file gets a `server_type` value: `channels`, `jellyfin`, `emby` or `plex`. A missing value means `channels`, so an old config file continues to work. A token goes in a `server_token` value. The Jellyfin and Plex user identifiers go in `server_user`.
 
-The first version keeps one server. More than one saved server is a possible later change.
+The first version kept one server. Since version 1.0, the `servers` list keeps each server that the user used, with its sign-in.
 
 ### The server screen
 
@@ -97,12 +97,12 @@ Many messages name "Channels DVR Server", for example "Couldn't reach Channels D
 
 ## Steps
 
-1. **Interface only.** Partly done. `core/include/twinlead/backend.hpp` has `Backend` with `guide()`, `channel_collections()` and `open_channel()`. `open_channel()` gives a `LiveStream` with a URL, the header lines, `report()` and `stop()`. `channels_dvr()` gives the Channels DVR client for the other features, and null for the other server types. The app uses `backend()` for the guide and the player, and `client()` for the Channels DVR features. To do: move the other features into `Backend`.
+1. **Interface only.** Done for most features. `core/include/twinlead/backend.hpp` has `Backend` with `guide()`, `channel_collections()` and `open_channel()`. `open_channel()` gives a `LiveStream` with a URL, the header lines, `report()` and `stop()`. `channels_dvr()` gives the Channels DVR client for the other features, and null for the other server types. The app uses `backend()` for the guide and the player, and `client()` for the Channels DVR features. To do: move the other features into `Backend`.
    The first proposal was: Add `Backend`, and move `channels::Client` behind it as `ChannelsDvrBackend`. The app uses `Backend` everywhere. The tests for Channels DVR do not change. The app must work the same as before. One beta release.
 2. **Capabilities in the UI.** The views read the capabilities, and hide what the server does not have. Test with a fake backend that has no capabilities.
-3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. The guide and live TV are done. Refer to [jellyfin-backend.md](jellyfin-backend.md).
+3. **Jellyfin.** Discovery, Quick Connect, the guide, live TV, recordings, timers. Done. Refer to [jellyfin-backend.md](jellyfin-backend.md).
 4. **Emby.** Small changes to the Jellyfin backend, if the APIs are still almost the same.
-5. **Plex.** The Plex client is in the library. Refer to [plex-backend.md](plex-backend.md) for the design and the test results.
+5. **Plex.** Done. Refer to [plex-backend.md](plex-backend.md) for the design and the test results.
 6. **HDHomeRun only.** See [hdhomerun-source.md](hdhomerun-source.md).
 
 ## Open questions
