@@ -5,6 +5,7 @@
 #include <ctime>
 
 #include "ui/image_cache.hpp"
+#include "view/guide_grid.hpp"
 #include "ui/style.hpp"
 
 using namespace brls::literals;
@@ -257,11 +258,16 @@ void OnNowGrid::draw(NVGcontext* vg, float x, float y, float width, float height
         float tileY = y + ((i / columns) - topRow) * (tileHeight + kGap);
         bool focused = hasFocus && i == focus;
 
-        // The tile: the image on top, and the text below it.
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg, tileX, tileY, tileWidth, tileHeight, kRadius);
-        nvgFillColor(vg, focused ? style::programFocused() : style::programLater());
-        nvgFill(vg);
+        // The tile: the image on top, and the text below it. The focused tile has the focus fill of
+        // the guide.
+        if (focused) {
+            drawFocusedRow(vg, tileX, tileY, tileWidth, tileHeight);
+        } else {
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, tileX, tileY, tileWidth, tileHeight, kRadius);
+            nvgFillColor(vg, style::programLater());
+            nvgFill(vg);
+        }
 
         std::string imageUrl = airing && !airing->image.empty() ? airing->image : channel.image;
         int image = imageUrl.empty() ? 0
@@ -319,7 +325,7 @@ void OnNowGrid::draw(NVGcontext* vg, float x, float y, float width, float height
             nvgBeginPath(vg);
             nvgRoundedRect(vg, tileX - 2, tileY - 2, tileWidth + 4, tileHeight + 4, kRadius + 2);
             nvgStrokeWidth(vg, 4);
-            nvgStrokeColor(vg, style::programFocused());
+            nvgStrokeColor(vg, focusRingColor());
             nvgStroke(vg);
         }
     }

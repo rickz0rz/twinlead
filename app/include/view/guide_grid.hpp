@@ -143,4 +143,9 @@ bool channelNumberLess(const std::string& a, const std::string& b);
 // The Library uses it, so that the focus looks the same on all screens.
 void drawFocusedRow(NVGcontext* vg, float x, float y, float width, float height);
 
+// The color of the ring around a focused tile. In the glossy style (MC7), it is the edge color of
+// the focused program, so that the tile looks like the guide. In the other styles, it is the fill
+// color of the focused program.
+NVGcolor focusRingColor();
+
 }  // namespace twinlead

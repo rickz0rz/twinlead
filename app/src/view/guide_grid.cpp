@@ -1070,4 +1070,13 @@ void drawFocusedRow(NVGcontext* vg, float x, float y, float width, float height)
     drawFocusedCell(vg, x, y, width, height, style::programFocused(), true);
 }
 
+NVGcolor focusRingColor()
+{
+    if (style::layout().focus != twinlead::theme::FocusStyle::Glossy) {
+        return style::programFocused();
+    }
+    NVGcolor edge = style::palette().focusBorder;
+    return edge.a > 0 ? edge : nvgRGBA(255, 255, 255, 0xDD);
+}
+
 }  // namespace twinlead
