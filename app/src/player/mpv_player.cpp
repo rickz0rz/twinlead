@@ -7,6 +7,7 @@
 #include <clocale>
 #include <cstring>
 #include <string>
+#include <utility>
 
 #include "log_timing.hpp"
 
@@ -39,6 +40,21 @@ constexpr const char* kDefaultHwdec = "auto-safe";
 constexpr const char* kDefaultDeinterlace = "auto";
 constexpr const char* kDefaultAudioChannels = "auto-safe";
 #endif
+
+// The sizes of the buffer for live TV, after and before the position. mpv also uses the free part of
+// the first for the second. Broadcast HD uses approximately 100 MB each minute.
+std::pair<const char*, const char*> liveBufferSizes()
+{
+#ifdef __SWITCH__
+    // In applet mode, the app has little memory. Keep the sizes of init().
+    if (!brls::Application::getPlatform()->isApplicationMode()) {
+        return {"32MiB", "16MiB"};
+    }
+    return {"256MiB", "256MiB"};
+#else
+    return {"512MiB", "512MiB"};
+#endif
+}
 
 void setOption(mpv_handle* mpv, const char* name, const std::string& value)
 {
@@ -101,7 +117,7 @@ void applyCaptionStyle(mpv_handle* mpv, bool background, bool running)
 }
 
 // Property identifiers for mpv_observe_property.
-enum PropertyId : uint64_t { kPause = 1, kTimePos, kDuration, kPausedForCache, kIdleActive };
+enum PropertyId : uint64_t { kPause = 1, kTimePos, kDuration, kPausedForCache, kIdleActive, kCacheState };
 
 }  // namespace
 
@@ -178,6 +194,7 @@ void MpvPlayer::init()
     check(mpv_observe_property(mpv, kDuration, "duration", MPV_FORMAT_DOUBLE), "observe duration");
     check(mpv_observe_property(mpv, kPausedForCache, "paused-for-cache", MPV_FORMAT_FLAG), "observe paused-for-cache");
     check(mpv_observe_property(mpv, kIdleActive, "idle-active", MPV_FORMAT_FLAG), "observe idle-active");
+    check(mpv_observe_property(mpv, kCacheState, "demuxer-cache-state", MPV_FORMAT_NODE), "observe demuxer-cache-state");
 
     mpv_opengl_init_params glInit{getProcAddress, nullptr};
     mpv_render_param params[] = {
@@ -254,6 +271,9 @@ void MpvPlayer::processEvents()
             case kIdleActive:
                 idle_ = !known || *static_cast<int*>(p->data);
                 break;
+            case kCacheState:
+                readBufferState(known ? static_cast<mpv_node*>(p->data) : nullptr);
+                break;
             }
             break;
         }
@@ -308,6 +328,43 @@ void MpvPlayer::processEvents()
     }
 }
 
+void MpvPlayer::readBufferState(const mpv_node* state)
+{
+    bufferStart_ = 0;
+    bufferEnd_ = 0;
+    bufferFull_ = false;
+    if (!state || state->format != MPV_FORMAT_NODE_MAP) {
+        return;
+    }
+    for (int i = 0; i < state->u.list->num; i++) {
+        const char* key = state->u.list->keys[i];
+        const mpv_node& value = state->u.list->values[i];
+        if ((std::strcmp(key, "idle") == 0 || std::strcmp(key, "eof") == 0) && value.format == MPV_FORMAT_FLAG) {
+            bufferFull_ = bufferFull_ || value.u.flag != 0;
+        } else if (std::strcmp(key, "seekable-ranges") == 0 && value.format == MPV_FORMAT_NODE_ARRAY) {
+            for (int k = 0; k < value.u.list->num; k++) {
+                const mpv_node& range = value.u.list->values[k];
+                if (range.format != MPV_FORMAT_NODE_MAP) {
+                    continue;
+                }
+                double start = 0;
+                double end = 0;
+                for (int n = 0; n < range.u.list->num; n++) {
+                    if (range.u.list->values[n].format != MPV_FORMAT_DOUBLE) {
+                        continue;
+                    }
+                    (std::strcmp(range.u.list->keys[n], "start") == 0 ? start : end) = range.u.list->values[n].u.double_;
+                }
+                // More than one range is possible after a seek. Use the range of the position.
+                if (bufferEnd_ <= bufferStart_ || (position_ >= start && position_ <= end)) {
+                    bufferStart_ = start;
+                    bufferEnd_ = end;
+                }
+            }
+        }
+    }
+}
+
 void MpvPlayer::command(std::initializer_list<const char*> args)
 {
     if (!mpv) {
@@ -319,7 +376,7 @@ void MpvPlayer::command(std::initializer_list<const char*> args)
 }
 
 void MpvPlayer::load(const std::string& url, double startSeconds, const std::vector<std::string>& headers,
-                     double bufferSeconds)
+                     double bufferSeconds, bool live)
 {
     brls::Logger::info("mpv: load {} at {:.0f} s, buffer {:.0f} s", url, startSeconds, bufferSeconds);
     if (mpv) {
@@ -344,6 +401,7 @@ void MpvPlayer::load(const std::string& url, double startSeconds, const std::vec
     nextLoadReportUs_ = loadStartUs_ + 5 * 1000 * 1000;
     position_ = 0;
     duration_ = 0;
+    readBufferState(nullptr);
     lastError_.clear();
     // Options for this file only. mpv sets them again to the global values at the next load.
     std::vector<std::string> fileOptions;
@@ -353,6 +411,11 @@ void MpvPlayer::load(const std::string& url, double startSeconds, const std::vec
     if (bufferSeconds > 0) {
         fileOptions.push_back("cache-pause-initial=yes");
         fileOptions.push_back("cache-pause-wait=" + std::to_string(bufferSeconds));
+    }
+    if (live) {
+        auto [forward, back] = liveBufferSizes();
+        fileOptions.push_back(std::string("demuxer-max-bytes=") + forward);
+        fileOptions.push_back(std::string("demuxer-max-back-bytes=") + back);
     }
     if (!fileOptions.empty()) {
         std::string options;
@@ -502,6 +565,12 @@ void MpvPlayer::seekAbsolute(double seconds)
 {
     std::string value = std::to_string(seconds);
     command({"seek", value.c_str(), "absolute"});
+}
+
+void MpvPlayer::seekExact(double seconds)
+{
+    std::string value = std::to_string(seconds);
+    command({"seek", value.c_str(), "absolute+exact"});
 }
 
 std::string MpvPlayer::videoInfo()

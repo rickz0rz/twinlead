@@ -171,7 +171,9 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/skip_commercial"_i18n, brls::BUTTON_X,
         [this](brls::View*) {
-            if (brls::getCPUTimeUsec() < skipPromptHideTime) {
+            if (this->behindLive()) {
+                this->goToLive();
+            } else if (brls::getCPUTimeUsec() < skipPromptHideTime) {
                 brls::Logger::info("Skip the commercial break to {:.0f} s", skipPromptEnd);
                 MpvPlayer::instance().seekAbsolute(skipPromptEnd);
                 lastPosition = skipPromptEnd;
@@ -185,20 +187,14 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/back"_i18n, brls::BUTTON_NAV_LEFT,
         [this](brls::View*) {
-            if (this->length() > 0 && !this->queue.items[this->queue.index].live) {
-                MpvPlayer::instance().seekRelative(-kSeekBackSeconds);
-            }
-            this->showOsd();
+            this->jog(-kSeekBackSeconds);
             return true;
         },
         true, true);
     this->registerAction(
         "main/player/forward"_i18n, brls::BUTTON_NAV_RIGHT,
         [this](brls::View*) {
-            if (this->length() > 0 && !this->queue.items[this->queue.index].live) {
-                MpvPlayer::instance().seekRelative(kSeekForwardSeconds);
-            }
-            this->showOsd();
+            this->jog(kSeekForwardSeconds);
             return true;
         },
         true, true);
@@ -222,7 +218,7 @@ PlayerView::PlayerView(PlayQueue queue)
     auto* gesture = touch::add(this);
     gesture->onTap = [this](brls::Point point) { tapAt(point); };
     gesture->onDrag = [this](const touch::Drag& drag, bool ended) {
-        // One step for each swipe, when the finger comes up. Live TV has no steps.
+        // One step for each swipe, when the finger comes up.
         constexpr float kMinSwipe = 48;
         if (ended && drag.horizontal && std::fabs(drag.dx()) >= kMinSwipe) {
             touch::press(this, drag.dx() > 0 ? brls::BUTTON_NAV_RIGHT : brls::BUTTON_NAV_LEFT);
@@ -232,6 +228,10 @@ PlayerView::PlayerView(PlayQueue queue)
     playerSubscription = MpvPlayer::instance().getEvent()->subscribe([this](PlayerEvent event) {
         if (event == PlayerEvent::Failed) {
             this->showOsd();
+        } else if (event == PlayerEvent::Ended && this->behindLive()) {
+            // The server closed the stream during a long pause. The buffer has no more video.
+            brls::Logger::info("The stream ended {:.0f} s behind live. Open the channel again.", liveTimeline.behind());
+            this->play(this->queue.index);
         } else if (event == PlayerEvent::Ended) {
             this->ended = true;
             this->saveProgress(true);
@@ -271,8 +271,7 @@ void PlayerView::play(size_t index)
     }
     queue.index = index;
     const auto& item = queue.items[index];
-    // Up and down change the channel only for live TV with more than one channel. Left and right
-    // seek only in a recording.
+    // Up and down change the channel only for live TV with more than one channel.
     if (item.live) {
         twinlead::channel_played(item.channel.number);
         hintText = queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n;
@@ -280,6 +279,7 @@ void PlayerView::play(size_t index)
         hintText = "main/player/hints_recording"_i18n;
     }
     hints->setText(keys::text(hintText));
+    liveTimeline.reset();
     playCount++;
     *playToken = playCount;
     opening = false;
@@ -292,7 +292,7 @@ void PlayerView::play(size_t index)
         openChannel(index, previous);
     } else {
         stopLiveStream();
-        MpvPlayer::instance().load(item.url, item.startSeconds, item.headers);
+        MpvPlayer::instance().load(item.url, item.startSeconds, item.headers, 0, item.live);
     }
     loadCommercials(index);
     shownAiringTime = -1;
@@ -320,10 +320,11 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
     twinlead::GuideChannelInfo channel = queue.items[index].channel;
     auto openItem = queue.items[index].open;
     double startSeconds = queue.items[index].startSeconds;
+    bool live = queue.items[index].live;
     int count = playCount;
     auto viewAlive = alive;
     auto token = playToken;
-    brls::async([this, backend, channel, openItem, startSeconds, count, viewAlive, token, previous]() {
+    brls::async([this, backend, channel, openItem, startSeconds, live, count, viewAlive, token, previous]() {
         std::shared_ptr<twinlead::LiveStream> stream;
         std::string error;
         {
@@ -348,7 +349,7 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
                 return;
             }
         }
-        brls::sync([this, stream, error, count, viewAlive, channel, startSeconds]() {
+        brls::sync([this, stream, error, count, viewAlive, channel, startSeconds, live]() {
             if (!*viewAlive || count != this->playCount) {
                 // The player closed or plays another item now. Free the tuner.
                 if (stream) {
@@ -366,7 +367,7 @@ void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream>
             this->liveStream = stream;
             this->nextReportTime = 0;
             MpvPlayer::instance().load(stream->request().url, startSeconds, stream->request().headers,
-                                       stream->request().buffer_seconds);
+                                       stream->request().buffer_seconds, live);
         });
     });
 }
@@ -476,11 +477,63 @@ void PlayerView::goToChannel(const std::string& typed)
     play(next);
 }
 
+void PlayerView::jog(double seconds)
+{
+    if (queue.items[queue.index].live) {
+        seekLive(liveTimeline.seek_by(seconds));
+    } else if (length() > 0) {
+        MpvPlayer::instance().seekRelative(seconds);
+    }
+    showOsd();
+}
+
+void PlayerView::seekLive(std::optional<double> target)
+{
+    if (target) {
+        brls::Logger::info("Seek live TV to {:.0f} s behind live", liveTimeline.behind());
+        MpvPlayer::instance().seekExact(*target);
+    }
+}
+
+void PlayerView::goToLive()
+{
+    if (liveTimeline.live_in_buffer()) {
+        seekLive(liveTimeline.seek_to_behind(0));
+        MpvPlayer::instance().setPaused(false);
+    } else {
+        brls::Logger::info("The buffer ends before live. Open the channel again.");
+        play(queue.index);
+    }
+    showOsd();
+}
+
+void PlayerView::updateLive()
+{
+    auto& player = MpvPlayer::instance();
+    if (!queue.items[queue.index].live || opening || player.loading()) {
+        return;
+    }
+    twinlead::LiveTimeline::State state;
+    state.position = player.position();
+    state.buffer_start = player.bufferStart();
+    state.buffer_end = player.bufferEnd();
+    state.playing = !player.paused() && !player.buffering();
+    state.buffer_full = player.bufferFull();
+    liveTimeline.update(brls::getCPUTimeUsec() / 1e6, state);
+}
+
+bool PlayerView::behindLive() const { return queue.items[queue.index].live && !liveTimeline.at_live(); }
+
+int64_t PlayerView::broadcastTime() const
+{
+    return now() - (behindLive() ? std::lround(liveTimeline.behind()) : 0);
+}
+
 void PlayerView::showOsd() { osdHideTime = brls::getCPUTimeUsec() + kOsdShowTimeUs; }
 
 void PlayerView::tapAt(brls::Point point)
 {
-    if (brls::getCPUTimeUsec() < skipPromptHideTime && skipPromptRect.pointInside(point)) {
+    if (promptShown && promptRect.pointInside(point)) {
         touch::press(this, brls::BUTTON_X);
         return;
     }
@@ -499,14 +552,22 @@ void PlayerView::tapAt(brls::Point point)
         showOsd();
         return;
     }
-    // The time line of a recording. The area is higher than the line, for a finger.
+    // The time line. The area is higher than the line, for a finger.
     auto& player = MpvPlayer::instance();
     const auto& item = queue.items[queue.index];
     brls::Rect bar = progress->getFrame();
     constexpr float kTouchMargin = 24;
-    if (!item.live && length() > 0 && point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
-        std::fabs(point.y - bar.getMidY()) <= kTouchMargin) {
-        double target = length() * std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
+    bool onBar = point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
+                 std::fabs(point.y - bar.getMidY()) <= kTouchMargin;
+    double barFraction = std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
+    const twinlead::Airing* airing = item.live ? currentAiring() : nullptr;
+    if (airing && onBar) {
+        seekLive(liveTimeline.seek_to_behind((double)(now() - airing->time) - barFraction * airing->duration));
+        showOsd();
+        return;
+    }
+    if (!item.live && length() > 0 && onBar) {
+        double target = length() * barFraction;
         brls::Logger::info("Seek to {:.0f} s", target);
         player.seekAbsolute(target);
         lastPosition = target;
@@ -567,7 +628,7 @@ void PlayerView::close()
 const twinlead::Airing* PlayerView::currentAiring() const
 {
     const auto& item = queue.items[queue.index];
-    int64_t t = now();
+    int64_t t = broadcastTime();
     for (const auto& airing : item.airings) {
         if (airing.is_on_at(t)) {
             return &airing;
@@ -628,7 +689,7 @@ void PlayerView::updateTimes()
             position->setText(style::clockTime(airing->time));
             duration->setText(style::clockTime(airing->ends_at()));
         } else {
-            position->setText("main/player/live"_i18n);
+            position->setText(behindLive() ? "-" + formatTime(liveTimeline.behind()) : "main/player/live"_i18n);
             duration->setText("");
         }
     } else {
@@ -742,6 +803,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     player.render();
     ImageCache::instance().setPaused(player.loading());
 
+    updateLive();
     skipCommercials();
     saveProgress(false);
     reportLiveStream();
@@ -798,29 +860,36 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     if (showTechnicalInfo) {
         drawTechnicalInfo(vg, x + 40, y + 110);
     }
-    if (brls::getCPUTimeUsec() < skipPromptHideTime) {
-        // Above the bottom panel of the OSD when it shows.
-        float bottom = osdVisible ? osdBottom->getY() : y + height;
-        drawSkipPrompt(vg, x, y, width, bottom - y);
+    // The prompt is above the bottom panel of the OSD when it shows. "Go to Live" shows only with
+    // the OSD, because the user can watch behind live for a long time.
+    float promptBottom = osdVisible ? osdBottom->getY() : y + height;
+    bool skipPrompt = brls::getCPUTimeUsec() < skipPromptHideTime;
+    bool livePrompt = osdVisible && behindLive();
+    promptShown = skipPrompt || livePrompt;
+    if (livePrompt) {
+        drawPrompt(vg, "main/player/go_to_live"_i18n, x + width, promptBottom, 0);
+    } else if (skipPrompt) {
+        float remaining = (float)(skipPromptHideTime - brls::getCPUTimeUsec()) / kSkipPromptUs;
+        drawPrompt(vg, "main/player/skip_commercial"_i18n, x + width, promptBottom, remaining);
     }
     // Below the top panel of the OSD.
     channelNumber->draw(vg, x + width - 40, y + 80);
 }
 
-void PlayerView::drawSkipPrompt(NVGcontext* vg, float x, float y, float width, float height)
+void PlayerView::drawPrompt(NVGcontext* vg, const std::string& label, float right, float bottom, float remaining)
 {
     constexpr float kMargin = 40;
     constexpr float kPaddingX = 22;
     constexpr float kHeight = 56;
-    std::string text = keys::icon(brls::BUTTON_X) + "  " + "main/player/skip_commercial"_i18n;
+    std::string text = keys::icon(brls::BUTTON_X) + "  " + label;
     nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
     nvgFontSize(vg, 22);
     float bounds[4];
     float textWidth = nvgTextBounds(vg, 0, 0, text.c_str(), nullptr, bounds);
     float boxWidth = textWidth + 2 * kPaddingX;
-    float boxX = x + width - kMargin - boxWidth;
-    float boxY = y + height - kMargin / 2 - kHeight;
-    skipPromptRect = brls::Rect(boxX, boxY, boxWidth, kHeight);
+    float boxX = right - kMargin - boxWidth;
+    float boxY = bottom - kMargin / 2 - kHeight;
+    promptRect = brls::Rect(boxX, boxY, boxWidth, kHeight);
 
     nvgBeginPath(vg);
     nvgRoundedRect(vg, boxX, boxY, boxWidth, kHeight, 8);
@@ -828,11 +897,12 @@ void PlayerView::drawSkipPrompt(NVGcontext* vg, float x, float y, float width, f
     nvgFill(vg);
 
     // A line at the bottom shows the time until the prompt goes away.
-    float remaining = (float)(skipPromptHideTime - brls::getCPUTimeUsec()) / kSkipPromptUs;
-    nvgBeginPath(vg);
-    nvgRect(vg, boxX + 8, boxY + kHeight - 6, (boxWidth - 16) * std::clamp(remaining, 0.0f, 1.0f), 3);
-    nvgFillColor(vg, style::progress());
-    nvgFill(vg);
+    if (remaining > 0) {
+        nvgBeginPath(vg);
+        nvgRect(vg, boxX + 8, boxY + kHeight - 6, (boxWidth - 16) * std::min(remaining, 1.0f), 3);
+        nvgFillColor(vg, style::progress());
+        nvgFill(vg);
+    }
 
     nvgFillColor(vg, style::osdText());
     nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
@@ -871,10 +941,14 @@ void PlayerView::drawProgress(NVGcontext* vg)
     const auto& item = queue.items[queue.index];
 
     double fraction = -1;
+    double liveFraction = -1;  // The live position, when playback is behind it.
     if (item.live) {
         const twinlead::Airing* airing = currentAiring();
         if (airing && airing->duration > 0) {
-            fraction = (double)(now() - airing->time) / airing->duration;
+            fraction = (double)(broadcastTime() - airing->time) / airing->duration;
+            if (behindLive()) {
+                liveFraction = std::clamp((double)(now() - airing->time) / airing->duration, 0.0, 1.0);
+            }
         }
     } else if (length() > 0) {
         fraction = player.position() / length();
@@ -893,6 +967,14 @@ void PlayerView::drawProgress(NVGcontext* vg)
     nvgRoundedRect(vg, x, y, w, h, h / 2);
     nvgFillColor(vg, nvgRGBA(255, 255, 255, 60));
     nvgFill(vg);
+
+    // The part between the position and live.
+    if (liveFraction > fraction) {
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, x, y, w * (float)liveFraction, h, h / 2);
+        nvgFillColor(vg, nvgRGBA(255, 255, 255, 110));
+        nvgFill(vg);
+    }
 
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, w * (float)fraction, h, h / 2);
@@ -916,6 +998,15 @@ void PlayerView::drawProgress(NVGcontext* vg)
     nvgRoundedRect(vg, x + w * (float)fraction - 2, y - 8, 4, h + 16, 2);
     nvgFillColor(vg, style::osdText());
     nvgFill(vg);
+
+    // Live TV shows its distance from live below the marker.
+    if (item.live) {
+        std::string text = behindLive() ? "-" + formatTime(liveTimeline.behind()) : "main/player/live"_i18n;
+        nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
+        nvgFontSize(vg, 15);
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_TOP);
+        nvgText(vg, std::clamp(x + w * (float)fraction, x + 18, x + w - 18), y + h + 11, text.c_str(), nullptr);
+    }
 }
 
 void PlayerView::skipCommercials()

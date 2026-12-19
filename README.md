@@ -24,6 +24,7 @@ twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. 
 - The guide opens on the channel that you watched last. After the player closes, the guide shows the channel that played last.
 - On Now: a tile for each channel, with the program on now.
 - Live TV, with captions. Up and down in the player change the channel.
+- Pause live TV, go back in it, and return to live.
 - Program details, with buttons to record an airing or make a series pass.
 - Recordings, with the saved watch position and commercial skip.
 - Favorite channels: add and remove them in the app. The other apps of the server use the same favorites.
@@ -227,9 +228,9 @@ In the player:
 | A | Pause or continue. |
 | B | Close the player. |
 | + | Show the time bar and the program information. Press + again to open the options: captions, caption style, audio track, technical info and the commercial skip. |
-| X | Skip the commercial break, while the prompt shows. |
+| X | Skip the commercial break, while the prompt shows. When live TV is behind, go to live. |
 | Up, down | Go to the next or the previous channel. For a recording, show the time bar. |
-| Left, right | Go back 10 seconds or forward 30 seconds. This works only for recordings. |
+| Left, right | Go back 10 seconds or forward 30 seconds. Live TV stops at live. |
 
 ### Touch
 
@@ -242,7 +243,9 @@ The touch screen of the Switch works in all screens. On a computer, the mouse do
 | Press and hold (right-click) | In the library: the Options menu of the episode or the show. In On Now: the details of the program. |
 | Swipe in the guide | Up and down scroll the channels. Left and right move the time 30 minutes for each half hour of swipe, when you let go. |
 | Swipe in On Now or the library | Up and down scroll the tiles or the column. |
-| Player | Tap the picture: show or hide the information. On a recording: swipe right or left to go forward 30 seconds or back 10 seconds, or tap the time bar to go to that time. |
+| Player | Tap the picture: show or hide the information. Swipe right or left to go forward 30 seconds or back 10 seconds, or tap the time bar to go to that time. Tap "Go to Live" to return to live TV. |
+
+When live TV is paused or moved back, the time below the progress bar shows how far it is behind live. Press X to go to live. The app keeps the last part of the channel in memory, from the time when you opened the channel. The length depends on the channel. For broadcast HD, it is approximately 10 minutes on a computer and 5 minutes on a Switch. In applet mode on a Switch, it is less than one minute. A change of channel clears it. If a pause is longer than the app or the server can keep, the app opens the channel again at live.
 
 The progress bar of a recording shows the commercial breaks in yellow. The player skips a break when playback goes into it. To watch a break, seek into it, or set "Commercial Skip" to Off in the options. With "Commercial Skip" off, a prompt shows for 10 seconds when a break starts. Press X to skip the break.
 

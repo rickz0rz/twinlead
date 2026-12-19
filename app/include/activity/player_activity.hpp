@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "twinlead/backend.hpp"
+#include "twinlead/live_timeline.hpp"
 #include "twinlead/models.hpp"
 #include "player/mpv_player.hpp"
 #include "ui/channel_number.hpp"
@@ -85,15 +86,25 @@ private:
     void updateTechnicalInfo();
     void drawProgress(NVGcontext* vg);
     // Touch: a tap on the video shows or hides the OSD. A tap on a hint does what its button does.
-    // On a recording, a tap on the time line goes to that time, and a horizontal swipe goes back
-    // or forward, as left and right do.
+    // A tap on the time line goes to that time, and a horizontal swipe goes back or forward, as
+    // left and right do.
     void tapAt(brls::Point point);
     // Finds the parts of the hint text, for taps. Each part starts with the icon of its button.
     void measureHints(NVGcontext* vg);
     // When normal playback goes into a commercial break, jumps over it. With commercial skip
     // off, shows a prompt instead: X then jumps over the break.
     void skipCommercials();
-    void drawSkipPrompt(NVGcontext* vg, float x, float y, float width, float height);
+    // Goes back or forward. Live TV moves only in the buffer of the player, and stops at live.
+    void jog(double seconds);
+    // Goes to live after a pause or a move back. When the buffer does not have the live position,
+    // it opens the channel again.
+    void goToLive();
+    void seekLive(std::optional<double> target);
+    void updateLive();
+    bool behindLive() const;
+    // A prompt for X at the bottom right, above bottom. remaining > 0 adds a line for the time that
+    // remains, from 1 to 0.
+    void drawPrompt(NVGcontext* vg, const std::string& label, float right, float bottom, float remaining);
     // Sends the watch position of a recording to the server: each 10 seconds while it plays, and
     // with force when the item changes or the player closes. Near the end, it marks the recording
     // as watched. then runs on the main thread after the request, also when there is no request.
@@ -114,7 +125,9 @@ private:
     void reportLiveStream();
     void openOptions();
     void openAudioTracks();
-    // The airing of the current live item that is on now, or null.
+    // The time of the broadcast that plays: the time now, or an earlier time when live TV is behind.
+    int64_t broadcastTime() const;
+    // The airing of the current live item at the broadcast time, or null.
     const twinlead::Airing* currentAiring() const;
 
     PlayQueue queue;
@@ -139,7 +152,9 @@ private:
         brls::ControllerButton button;
     };
     std::vector<HintPart> hintParts;
-    brls::Rect skipPromptRect;
+    brls::Rect promptRect;
+    bool promptShown = false;
+    twinlead::LiveTimeline liveTimeline;
     int64_t shownAiringTime = -1;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;

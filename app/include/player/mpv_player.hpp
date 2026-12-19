@@ -55,8 +55,9 @@ public:
     // example a token. The log shows the URL but not the headers.
     // bufferSeconds > 0 makes the player wait for that much of the stream before it starts, and
     // after the data stops. It applies only to this file.
+    // live makes the buffer larger, so that the user can pause the stream and move back in it.
     void load(const std::string& url, double startSeconds = 0, const std::vector<std::string>& headers = {},
-              double bufferSeconds = 0);
+              double bufferSeconds = 0, bool live = false);
     void stop();
     void setPaused(bool paused);
     void togglePause() { setPaused(!paused_); }
@@ -72,6 +73,8 @@ public:
     bool captionBackground() const { return captionBackground_; }
     void seekRelative(double seconds);
     void seekAbsolute(double seconds);
+    // As seekAbsolute, but to the exact time and not to the key frame before it.
+    void seekExact(double seconds);
 
     // Draws the current video frame into the window framebuffer. Call it on the UI thread.
     void render();
@@ -83,6 +86,12 @@ public:
     bool loading() const { return loading_; }
     double position() const { return position_; }  // Seconds. 0 when not known.
     double duration() const { return duration_; }  // Seconds. 0 when not known, for example for live TV.
+    // The part of the stream around the position that the buffer has, in seconds. A seek in it needs
+    // no request to the server. Both are 0 when the buffer is empty.
+    double bufferStart() const { return bufferStart_; }
+    double bufferEnd() const { return bufferEnd_; }
+    // True when mpv stopped reading, because the buffer is full or the stream ended.
+    bool bufferFull() const { return bufferFull_; }
     const std::string& lastError() const { return lastError_; }
     // The decoder state for diagnostics, for example "mpeg2video (hw: nvtegra-copy)".
     std::string videoInfo();
@@ -94,6 +103,7 @@ private:
     void init();
     void shutdown();
     void processEvents();
+    void readBufferState(const mpv_node* state);
     // Logs a line every 5 seconds while a load does not finish.
     void reportSlowLoad();
     void command(std::initializer_list<const char*> args);
@@ -112,6 +122,9 @@ private:
     bool buffering_ = false;
     double position_ = 0;
     double duration_ = 0;
+    double bufferStart_ = 0;
+    double bufferEnd_ = 0;
+    bool bufferFull_ = false;
     std::string lastError_;
 
     // The state of the current load, for the log.
