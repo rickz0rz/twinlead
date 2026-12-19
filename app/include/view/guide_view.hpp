@@ -5,6 +5,9 @@
 
 #include <borealis.hpp>
 
+#include <memory>
+
+#include "ui/channel_number.hpp"
 #include "ui/image_cache.hpp"
 #include "view/guide_grid.hpp"
 
@@ -36,6 +39,12 @@ public:
     // Plays live TV, from the channel of the row. Up and down change to the other shown channels.
     void watch(size_t row);
     void showDetails(size_t row, const twinlead::Airing& airing);
+    // Finds a typed channel number in the guide: the shown channels first, then all channels.
+    // The player uses it for a channel that its list does not have. Null when no channel has it.
+    const GuideRow* findChannel(const std::string& typed);
+
+    void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
+              brls::FrameContext* ctx) override;
 
 private:
     // Shows the rows of allRows that the saved filter selects. With resetFocus, the focus goes to
@@ -44,6 +53,9 @@ private:
     // Focuses the row of the channel that played last, once. A filter that hides the channel
     // keeps the focus where it is.
     void focusPlayedChannel();
+    // Moves the focus to the channel of a typed number, at the same time. A channel that the
+    // filter hides, or no channel, gives a message.
+    void goToChannel(const std::string& typed);
     // Gets the guide on a background thread, then shows it.
     void load();
     void loadMore(int64_t from);
@@ -70,6 +82,7 @@ private:
     brls::VoidEvent::Subscription playerClosed;
     brls::VoidEvent::Subscription serverLost;
     brls::VoidEvent::Subscription refreshRequested;
+    std::unique_ptr<ChannelNumberInput> channelNumber;
 
     void applyClassicDetails();
 

@@ -50,6 +50,8 @@
     "title": "Guide",
     "loading": "Loading guide...",
     "empty": "There are no channels on your server.",
+    "channel_not_found": "No channel {}",
+    "channel_not_in_filter": "Channel {} is not in {}",
     "error": "There was a problem loading the guide from your server.",
     "no_server": "You're not connected to a server yet. Choose a server in Settings.",
     "refresh": "Refresh Guide",

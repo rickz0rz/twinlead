@@ -173,7 +173,8 @@ static void simulateTouch(brls::Point from, brls::Point to, int holdFrames)
 // The value is a list such as "down,down,right,a,wait,x". The first button comes after 5 seconds,
 // then one each half second. "wait" adds one second. Touches are "tap:X:Y", "hold:X:Y" and
 // "drag:X1:Y1:X2:Y2", in the coordinates of the 1280 x 720 window. "text:VALUE" gives the text to the
-// next keyboard (test_text.hpp).
+// next keyboard (test_text.hpp). "keys:VALUE" presses keyboard keys: digits, "." and "-", one each
+// 0.3 seconds.
 static void scheduleTestInput()
 {
     const char* value = std::getenv("TWINLEAD_TEST_INPUT");
@@ -206,6 +207,21 @@ static void scheduleTestInput()
                 twinlead::test_text::pending() = text;
             });
             when += 500;
+            continue;
+        }
+        if (name.rfind("keys:", 0) == 0) {
+            for (char c : name.substr(5)) {
+                brls::BrlsKeyboardScancode key = c == '.'   ? brls::BRLS_KBD_KEY_PERIOD
+                                                 : c == '-' ? brls::BRLS_KBD_KEY_MINUS
+                                                            : (brls::BrlsKeyboardScancode)(brls::BRLS_KBD_KEY_0 + (c - '0'));
+                brls::delay(when, [key]() {
+                    brls::Logger::info("Test input: key {}", (int)key);
+                    auto* event = brls::Application::getPlatform()->getInputManager()->getKeyboardKeyStateChanged();
+                    event->fire(brls::KeyState{key, 0, true});
+                    event->fire(brls::KeyState{key, 0, false});
+                });
+                when += 300;
+            }
             continue;
         }
         if (name.rfind("tap:", 0) == 0 || name.rfind("hold:", 0) == 0 || name.rfind("drag:", 0) == 0) {

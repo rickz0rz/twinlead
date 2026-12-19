@@ -6,12 +6,14 @@
 #include <borealis.hpp>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "twinlead/backend.hpp"
 #include "twinlead/models.hpp"
 #include "player/mpv_player.hpp"
+#include "ui/channel_number.hpp"
 #include "ui/image_cache.hpp"
 
 namespace twinlead {
@@ -57,6 +59,9 @@ struct PlayQueue {
     size_t index = 0;
     // Called after the player closes, when the server has the last watch position.
     std::function<void()> onClose;
+    // For live TV: finds a typed channel number that the items do not have, for example a channel
+    // that the filter of the guide hides.
+    std::function<std::optional<PlayItem>(const std::string& typed)> findChannel;
 };
 
 class PlayerView : public brls::Box {
@@ -70,6 +75,9 @@ public:
 private:
     void play(size_t index);
     void changeItem(int delta);
+    // Plays the live channel of a typed number. A channel that is not in the items plays after
+    // the current item, so that the previous channel is one step back.
+    void goToChannel(const std::string& typed);
     void showOsd();
     void close();
     void updateInfo();
@@ -150,6 +158,7 @@ private:
     // the input type.
     std::string hintText;
     std::function<void()> keysSubscription;
+    std::unique_ptr<ChannelNumberInput> channelNumber;
 
     BRLS_BIND(brls::Box, osdTop, "player/osd_top");
     BRLS_BIND(brls::Box, osdBottom, "player/osd_bottom");

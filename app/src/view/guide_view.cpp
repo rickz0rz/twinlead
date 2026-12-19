@@ -127,7 +127,13 @@ GuideView::GuideView()
         tabs->enableFocus(grid, []() { askExit(); });
         grid->onTopEdge = [tabs]() { tabs->focus(); };
     }
+    // The number keys go to a channel. A sends the typed number at once, and B clears it.
+    channelNumber = std::make_unique<ChannelNumberInput>(this, [this](const std::string& typed) { goToChannel(typed); });
+    grid->onConfirm = [this]() { return channelNumber->submit(); };
     this->registerAction("hints/back"_i18n, brls::BUTTON_B, [this, hasTabs, tabs](brls::View*) {
+        if (channelNumber->cancel()) {
+            return true;
+        }
         if (hasTabs) {
             tabs->focus();
         } else {
@@ -225,6 +231,54 @@ void GuideView::applyClassicDetails()
 }
 
 const std::vector<GuideRow>& GuideView::shownRows() { return grid->getRows(); }
+
+void GuideView::draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
+                     brls::FrameContext* ctx)
+{
+    brls::Box::draw(vg, x, y, width, height, style, ctx);
+    channelNumber->draw(vg, grid->getX() + grid->getWidth(), grid->getY());
+}
+
+namespace {
+
+std::vector<std::string> channelNumbers(const std::vector<GuideRow>& rows)
+{
+    std::vector<std::string> numbers;
+    numbers.reserve(rows.size());
+    for (const auto& row : rows) {
+        numbers.push_back(row.channel.number);
+    }
+    return numbers;
+}
+
+}  // namespace
+
+const GuideRow* GuideView::findChannel(const std::string& typed)
+{
+    const auto& shown = grid->getRows();
+    if (auto index = twinlead::ChannelEntry::find(channelNumbers(shown), typed)) {
+        return &shown[*index];
+    }
+    if (auto index = twinlead::ChannelEntry::find(channelNumbers(allRows), typed)) {
+        return &allRows[*index];
+    }
+    return nullptr;
+}
+
+void GuideView::goToChannel(const std::string& typed)
+{
+    if (auto index = twinlead::ChannelEntry::find(channelNumbers(grid->getRows()), typed)) {
+        grid->moveToRow(*index);
+        return;
+    }
+    // The filter keeps its value. The message names the filter that hides the channel.
+    if (auto index = twinlead::ChannelEntry::find(channelNumbers(allRows), typed)) {
+        brls::Application::notify(
+            brls::getStr("main/guide/channel_not_in_filter", allRows[*index].channel.number, filterName()));
+        return;
+    }
+    brls::Application::notify(brls::getStr("main/guide/channel_not_found", typed));
+}
 
 GuideView::~GuideView()
 {
@@ -659,7 +713,17 @@ void GuideView::watch(size_t row)
     if (row >= rows.size() || !twinlead::backend()) {
         return;
     }
-    brls::Application::pushActivity(new PlayerActivity(makeLiveQueue(rows, row)), brls::TransitionAnimation::NONE);
+    PlayQueue queue = makeLiveQueue(rows, row);
+    // A typed number that the shown channels do not have can come from all channels. The guide
+    // is the first screen, so it exists while the player is open.
+    queue.findChannel = [this](const std::string& typed) -> std::optional<PlayItem> {
+        const GuideRow* found = findChannel(typed);
+        if (!found) {
+            return std::nullopt;
+        }
+        return makeLiveQueue({*found}, 0).items.front();
+    };
+    brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);
 }
 
 void GuideView::showDetails(size_t row, const twinlead::Airing& airing)

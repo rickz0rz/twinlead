@@ -124,6 +124,13 @@ In the guide:
 | B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Search, Settings and Exit. |
 | B on the tabs | Exit the app. The app asks first. |
 
+On a computer, type a channel number to go to it, in the guide or while live TV plays. Use the number keys or the keypad, and "." for the dot. After the first digit, "-" also gives the dot. A box at the top right shows the number. The app goes to the channel 1.5 seconds after the last key, or at once when you push Enter. Escape clears the number.
+
+- The guide moves the focus to the channel, at the same time.
+- The player plays the channel. A channel that the guide filter hides plays after the current channel, so that down goes back.
+- A number without a dot goes to the lowest subchannel of that number: "4" goes to 4.1. A channel with the number 4 comes first.
+- If no channel has the number, the app shows "No channel" and the number. If the guide filter hides the channel, the app says so, and the filter does not change.
+
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
 
 The Filter menu (Y) selects the channels that the guide shows. The name of the filter is above the channel column. The app keeps the filter when it closes.

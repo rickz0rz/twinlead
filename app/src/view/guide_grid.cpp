@@ -270,6 +270,9 @@ GuideGrid::GuideGrid()
         return true;
     }, true, true);
     this->registerAction("main/guide/details"_i18n, brls::BUTTON_A, [this](brls::View*) {
+        if (onConfirm && onConfirm()) {
+            return true;
+        }
         if (rows.empty()) {
             return true;
         }
@@ -348,6 +351,13 @@ void GuideGrid::focusRowAt(size_t row)
     // Do not leave empty space below the last row.
     topRow = std::min(topRow, rows.size() > visible ? rows.size() - visible : 0);
     focusChanged();
+}
+
+void GuideGrid::moveToRow(size_t row)
+{
+    if (row < rows.size() && row != focusRow) {
+        moveRow((int)row - (int)focusRow);
+    }
 }
 
 void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t until)

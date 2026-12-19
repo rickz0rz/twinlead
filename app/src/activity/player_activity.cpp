@@ -141,11 +141,19 @@ PlayerView::PlayerView(PlayQueue queue)
     keysSubscription = keys::onChange([this]() { hints->setText(keys::text(hintText)); });
     this->setHideClickAnimation(true);
 
+    // The number keys go to a channel. A sends the typed number at once, and B clears it.
+    channelNumber = std::make_unique<ChannelNumberInput>(this, [this](const std::string& typed) { goToChannel(typed); });
     this->registerAction("hints/back"_i18n, brls::BUTTON_B, [this](brls::View*) {
+        if (channelNumber->cancel()) {
+            return true;
+        }
         this->close();
         return true;
     });
     this->registerAction("main/player/pause"_i18n, brls::BUTTON_A, [this](brls::View*) {
+        if (channelNumber->submit()) {
+            return true;
+        }
         MpvPlayer::instance().togglePause();
         this->showOsd();
         return true;
@@ -441,6 +449,31 @@ void PlayerView::changeItem(int delta)
     int count = (int)queue.items.size();
     int next = (((int)queue.index + delta) % count + count) % count;
     play((size_t)next);
+}
+
+void PlayerView::goToChannel(const std::string& typed)
+{
+    if (queue.items.empty() || !queue.items[queue.index].live) {
+        return;
+    }
+    std::vector<std::string> numbers;
+    for (const auto& item : queue.items) {
+        numbers.push_back(item.channel.number);
+    }
+    if (auto index = twinlead::ChannelEntry::find(numbers, typed)) {
+        if (*index != queue.index) {
+            play(*index);
+        }
+        return;
+    }
+    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(typed) : std::nullopt;
+    if (!item) {
+        brls::Application::notify(brls::getStr("main/guide/channel_not_found", typed));
+        return;
+    }
+    size_t next = queue.index + 1;
+    queue.items.insert(queue.items.begin() + (long)next, std::move(*item));
+    play(next);
 }
 
 void PlayerView::showOsd() { osdHideTime = brls::getCPUTimeUsec() + kOsdShowTimeUs; }
@@ -770,6 +803,8 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         float bottom = osdVisible ? osdBottom->getY() : y + height;
         drawSkipPrompt(vg, x, y, width, bottom - y);
     }
+    // Below the top panel of the OSD.
+    channelNumber->draw(vg, x + width - 40, y + 80);
 }
 
 void PlayerView::drawSkipPrompt(NVGcontext* vg, float x, float y, float width, float height)

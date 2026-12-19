@@ -44,6 +44,8 @@ public:
 
     // Moves the focus to the airing on now in the row, and scrolls the row and the time line to it.
     void focusRowAt(size_t row);
+    // Moves the focus to the row at the same time, as up and down do.
+    void moveToRow(size_t row);
 
     const std::vector<GuideRow>& getRows() const { return rows; }
     size_t focusedRowIndex() const { return focusRow; }
@@ -54,6 +56,8 @@ public:
 
     std::function<void()> onFocusChange;
     std::function<void(size_t row)> onWatch;
+    // Called first when A is pressed. When it gives true, A does nothing else.
+    std::function<bool()> onConfirm;
     std::function<void(size_t row)> onChannel;
     std::function<void(size_t row, const twinlead::Airing& airing)> onDetails;
     // Called when the focus comes near the end of the loaded guide. The argument is that end.
