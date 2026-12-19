@@ -50,3 +50,59 @@ Things I left out of the short version, because none of them is needed to show t
 - the + button to exit
 - the 8192 case
 
+
+
+Where the bug is:
+The bug is in Ryujinx, not in libnx. The patch corrects Ryujinx. It does not work around libnx.
+- Bug 1: the size in the request is an unsigned 16-bit value, so 32768 is correct. Ryujinx reads it as signed.
+- Bug 2: libnx puts a large buffer in the B descriptor and leaves the pointer-buffer entry empty. The protocol permits this. The newer service code in Ryujinx.Horizon already uses the B descriptor correctly.
+- The same homebrew plays HTTP streams on a real Switch.
+- twinlead has no change for this bug.
+
+The patch:
+The two fixes are for the Ryubing source at commit 6639e2de53d2fbd4666ce26fb086723a34d2f702. The line numbers are the numbers in that commit. They can change in other versions, so find the method name first.
+
+Fix 1, for bug 1 (exactly 32768 bytes):
+- File: src/Ryujinx.HLE/HOS/Services/ServerBase.cs, line 345, in the loop that fills response.PtrBuff.
+- Change: read the size with ReadUInt16LittleEndian, not with ReadInt16LittleEndian. The cast to ulong is then not necessary.
+
+Fix 2, for bug 2 (more than 32768 bytes):
+- File: src/Ryujinx.HLE/HOS/Ipc/IpcMessage.cs, line 269, at the start of GetBufferType0x22.
+- Change: before the check of RecvListBuff, return the B descriptor (ReceiveBuff) when it has an address.
+
+To apply the patch, save the diff below to a file. Then run "git apply <file>" in the root folder of the Ryubing source.
+
+diff --git a/src/Ryujinx.HLE/HOS/Ipc/IpcMessage.cs b/src/Ryujinx.HLE/HOS/Ipc/IpcMessage.cs
+index 13a93db39..48bce4a28 100644
+--- a/src/Ryujinx.HLE/HOS/Ipc/IpcMessage.cs
++++ b/src/Ryujinx.HLE/HOS/Ipc/IpcMessage.cs
+@@ -268,6 +268,12 @@ namespace Ryujinx.HLE.HOS.Ipc
+         // ReSharper disable once InconsistentNaming
+         public (ulong Position, ulong Size) GetBufferType0x22(int index = 0)
+         {
++            // An auto-select buffer uses the B descriptor when the client gives an address in it.
++            if (ReceiveBuff.Count > index && ReceiveBuff[index].Position != 0)
++            {
++                return (ReceiveBuff[index].Position, ReceiveBuff[index].Size);
++            }
++
+             if (RecvListBuff.Count > index && RecvListBuff[index].Position != 0)
+             {
+                 return (RecvListBuff[index].Position, RecvListBuff[index].Size);
+diff --git a/src/Ryujinx.HLE/HOS/Services/ServerBase.cs b/src/Ryujinx.HLE/HOS/Services/ServerBase.cs
+index 0eb36865b..ed656f8d2 100644
+--- a/src/Ryujinx.HLE/HOS/Services/ServerBase.cs
++++ b/src/Ryujinx.HLE/HOS/Services/ServerBase.cs
+@@ -342,7 +342,7 @@ namespace Ryujinx.HLE.HOS.Services
+ 
+                 for (int i = 0; i < request.RecvListBuff.Count; i++)
+                 {
+-                    ulong size = (ulong)BinaryPrimitives.ReadInt16LittleEndian(request.RawData.AsSpan(sizesOffset + i * 2, 2));
++                    ulong size = BinaryPrimitives.ReadUInt16LittleEndian(request.RawData.AsSpan(sizesOffset + i * 2, 2));
+ 
+                     response.PtrBuff.Add(new IpcPtrBuffDesc(tempAddr, (uint)i, size));
+ 
+
+To build the patched version on an Apple silicon Mac:
+  dotnet publish src/Ryujinx -c Release -r osx-arm64 --self-contained -o <output folder>
+  codesign --force --entitlements distribution/macos/entitlements.xml -s - <output folder>/Ryujinx
