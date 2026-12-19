@@ -20,7 +20,7 @@ public:
         double position = 0;      // The player position. 0 when it is not known.
         double buffer_start = 0;  // The part of the stream that the buffer has.
         double buffer_end = 0;
-        bool playing = false;      // Not paused, and not waiting for data.
+        bool paused = false;       // The user paused it. False when the player waits for data.
         bool buffer_full = false;  // The player stopped reading: the buffer is full, or the stream ended.
     };
 

@@ -23,7 +23,8 @@ constexpr double kMinMove = 0.5;
 
 void LiveTimeline::update(double now, const State& next)
 {
-    if (next.position <= 0) {
+    // The first frame can have the position 0, for example when the user pauses before it shows.
+    if (next.position <= 0 && (state.position > 0 || next.buffer_end <= 0)) {
         return;
     }
     double elapsed = started ? std::max(now - time, 0.0) : 0;
@@ -40,10 +41,10 @@ void LiveTimeline::update(double now, const State& next)
 
     if (!settled) {
         // A pause or a seek in the first seconds ends the start too.
-        if (started && !pending && next.playing) {
+        if (started && !pending) {
             played += std::max(moved, 0.0);
         }
-        settled = pending || played >= kSettleSeconds || (started && played > 0 && !next.playing);
+        settled = pending || played >= kSettleSeconds || (started && next.paused);
         if (!settled) {
             live = next.position;
         }

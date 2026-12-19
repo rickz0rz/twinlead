@@ -517,7 +517,7 @@ void PlayerView::updateLive()
     state.position = player.position();
     state.buffer_start = player.bufferStart();
     state.buffer_end = player.bufferEnd();
-    state.playing = !player.paused() && !player.buffering();
+    state.paused = player.paused();
     state.buffer_full = player.bufferFull();
     liveTimeline.update(brls::getCPUTimeUsec() / 1e6, state);
 }

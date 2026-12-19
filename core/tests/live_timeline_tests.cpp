@@ -28,7 +28,7 @@ struct Player {
             if (!full) {
                 end += 0.1;
             }
-            timeline.update(now, {position, start, end, !paused, full});
+            timeline.update(now, {position, start, end, paused, full});
         }
     }
     bool go(std::optional<double> target)
@@ -58,7 +58,7 @@ TEST_CASE("LiveTimeline ignores the wait at the start")
     player.run(1);
     for (int i = 0; i < 50; i++) {
         player.now += 0.1;
-        player.timeline.update(player.now, {player.position, 0, player.end, true, false});
+        player.timeline.update(player.now, {player.position, 0, player.end, false, false});
     }
     player.run(10);
     CHECK(player.timeline.behind() < 0.5);
@@ -136,7 +136,7 @@ TEST_CASE("LiveTimeline does not count a stop of the stream as behind live")
     for (int i = 0; i < 200; i++) {
         player.now += 0.1;
         player.position = std::min(player.position + 0.1, end);
-        player.timeline.update(player.now, {player.position, 0, end, player.position < end, false});
+        player.timeline.update(player.now, {player.position, 0, end, false, false});
     }
     CHECK(player.timeline.at_live());
 }
@@ -152,4 +152,26 @@ TEST_CASE("LiveTimeline keeps the distance after a jump of the time stamps")
     player.end += 5000;
     player.run(1);
     CHECK(player.timeline.behind() == doctest::Approx(20).epsilon(0.02));
+}
+
+TEST_CASE("LiveTimeline counts a pause before the first frame")
+{
+    Player player;
+    player.paused = true;
+    player.run(60);
+    CHECK(player.position == 0);
+    CHECK(player.timeline.behind() == doctest::Approx(60).epsilon(0.01));
+    CHECK(player.go(player.timeline.seek_to_behind(0)));
+    player.paused = false;
+    player.run(5);
+    CHECK(player.timeline.at_live());
+}
+
+TEST_CASE("LiveTimeline counts a pause in the first seconds")
+{
+    Player player;
+    player.run(1);
+    player.paused = true;
+    player.run(30);
+    CHECK(player.timeline.behind() == doctest::Approx(30).epsilon(0.02));
 }
