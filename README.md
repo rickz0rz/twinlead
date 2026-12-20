@@ -120,7 +120,7 @@ In the guide:
 | ZL, ZR | Go up or down one page. |
 | Y | Open the Filter menu. |
 | L | Open On Now. |
-| −, R | Open the library. Press R again to open the search, and again to open the settings. |
+| −, R | Open the library. Press R again to open the search, and again to open the settings. While live TV plays in the corner of the guide, − stops it. |
 | + | Open the settings. |
 | B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Search, Settings and Exit. |
 | B on the tabs | Exit the app. The app asks first. |
@@ -131,6 +131,15 @@ On a computer, type a channel number to go to it, in the guide or while live TV 
 - The player plays the channel. A channel that the guide filter hides plays after the current channel, so that down goes back.
 - A number without a dot goes to the lowest subchannel of that number: "4" goes to 4.1. A channel with the number 4 comes first.
 - If no channel has the number, the app shows "No channel" and the number. If the guide filter hides the channel, the app says so, and the filter does not change.
+
+In the MC7 theme, live TV continues when you go back from the player to the guide. The video shows in the lower-left corner of the guide, and the sound stays on. The tuner stays in use.
+
+- To watch the channel at full size again, push X on it, or tap the video. A pause and the place behind live stay.
+- To watch another channel, push X on that channel.
+- To stop, push −.
+- On the other screens, the sound continues without the video. When you play a recording, the live TV stops.
+
+In the other themes, live TV stops when you go back to the guide. Recordings stop in all themes.
 
 A red dot in the guide shows a program that the server records. A red ring shows an airing that a pass skips.
 

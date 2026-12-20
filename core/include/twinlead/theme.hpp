@@ -147,6 +147,7 @@ enum class EdgeMarks { None, Glyphs, Points };
 enum class TitleAlign { Left, Center };
 enum class TabStyle { Standard, Thin, Caps };
 enum class DetailsStyle { Standard, Classic };
+enum class PreviewPosition { None, Corner };
 
 // The arrangement of the guide screen.
 struct Layout {
@@ -173,6 +174,8 @@ struct Layout {
     // Corner: the filter name above the channels. Side: the filter name in a vertical tab on the
     // left of the grid, and the date above the channels.
     FilterPosition filter = FilterPosition::Corner;
+    // Corner: live TV continues next to the program details after the player closes.
+    PreviewPosition preview = PreviewPosition::None;
 };
 
 // The sizes of the guide grid, in Borealis units (1280 x 720 screen).

@@ -10,6 +10,7 @@
 #include "ui/channel_number.hpp"
 #include "ui/image_cache.hpp"
 #include "view/guide_grid.hpp"
+#include "view/preview_view.hpp"
 
 namespace twinlead {
 
@@ -85,10 +86,16 @@ private:
     std::unique_ptr<ChannelNumberInput> channelNumber;
 
     void applyClassicDetails();
+    // Shows the preview in place of the image, and the Stop button, while live TV continues in the guide.
+    void updatePreview();
+    void watchPreview();
+    float detailsTextMargin = 28;  // The margin of the text without the preview.
+    brls::VoidEvent::Subscription previewChanged;
 
     BRLS_BIND(brls::View, header, "guide/header");
     BRLS_BIND(brls::Box, details, "guide/details");
     BRLS_BIND(RemoteImage, image, "guide/image");
+    BRLS_BIND(PreviewView, preview, "guide/preview");
     BRLS_BIND(brls::Label, title, "guide/title");
     BRLS_BIND(brls::Label, subtitle, "guide/subtitle");
     BRLS_BIND(brls::Box, chips, "guide/chips");

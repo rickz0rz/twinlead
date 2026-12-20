@@ -99,12 +99,8 @@ GuideView::GuideView()
         style::pushScreen(new OnNowActivity(this));
         return true;
     });
-    // R goes to the recordings tab, the tab on the right of this one. The - button does the same.
-    // Only R has a hint, so that the hints do not show "Recordings" two times.
-    this->registerAction("main/recordings/title"_i18n, brls::BUTTON_BACK, [](brls::View*) {
-        style::pushScreen(new RecordingsActivity());
-        return true;
-    }, true);
+    // R goes to the recordings tab, the tab on the right of this one. The - button does the same
+    // (updatePreview).
     this->registerAction("main/recordings/title"_i18n, brls::BUTTON_RB, [](brls::View*) {
         style::pushScreen(new RecordingsActivity());
         return true;
@@ -160,7 +156,59 @@ GuideView::GuideView()
         }
     });
 
+    preview->onTap = [this]() { watchPreview(); };
+    previewChanged = PlaybackSession::changed()->subscribe([this]() { this->updatePreview(); });
+    updatePreview();
+
     load();
+}
+
+void GuideView::updatePreview()
+{
+    const auto& layout = style::layout();
+    bool shows = layout.preview == twinlead::theme::PreviewPosition::Corner && PlaybackSession::previewPlays();
+    preview->setVisibility(shows ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    image->setVisibility(layout.details_image && !shows ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    brls::View* text = title->getParent()->getParent();
+    text->setMarginLeft(shows && !layout.details_image ? 28 : detailsTextMargin);
+    // While the preview shows, the - button stops it. Otherwise it goes to the recordings. Only R
+    // has a hint then, so that the hints do not show "Recordings" two times.
+    if (shows) {
+        // Wait until the action ends: the stop replaces this action.
+        this->registerAction("main/guide/stop_preview"_i18n, brls::BUTTON_BACK, [](brls::View*) {
+            brls::sync([]() {
+                if (PlaybackSession::previewPlays()) {
+                    PlaybackSession::instance().stop();
+                }
+            });
+            return true;
+        });
+    } else {
+        this->registerAction("main/recordings/title"_i18n, brls::BUTTON_BACK, [](brls::View*) {
+            style::pushScreen(new RecordingsActivity());
+            return true;
+        }, true);
+    }
+    brls::Application::getGlobalHintsUpdateEvent()->fire();
+}
+
+// Shows the channel of the preview at full size. The session keeps its stream.
+void GuideView::watchPreview()
+{
+    if (!PlaybackSession::previewPlays()) {
+        return;
+    }
+    const auto channel = PlaybackSession::instance().item().channel;
+    const auto& rows = grid->getRows();
+    for (size_t i = 0; i < rows.size(); i++) {
+        if (rows[i].channel.number == channel.number && rows[i].channel.device_id == channel.device_id) {
+            watch(i);
+            return;
+        }
+    }
+    // The filter does not show the channel now.
+    brls::Application::pushActivity(new PlayerActivity(PlaybackSession::instance().queue()),
+                                    brls::TransitionAnimation::NONE);
 }
 
 void GuideView::applyLayout()
@@ -169,7 +217,12 @@ void GuideView::applyLayout()
     if (layout.header == twinlead::theme::HeaderStyle::Tabs) {
         header->setVisibility(brls::Visibility::VISIBLE);
     }
-    if (!layout.details_image) {
+    if (layout.details_image) {
+        // The preview replaces the image, at the same size.
+        preview->setWidth(320);
+        preview->setHeight(180);
+    } else {
+        detailsTextMargin = 0;
         image->setVisibility(brls::Visibility::GONE);
         // The text column starts at the left edge without the image.
         for (auto* child : details->getChildren()) {
@@ -210,13 +263,17 @@ void GuideView::applyClassicDetails()
     image->setWidth(kPictureWidth);
     image->setHeight(kPictureHeight);
     image->setMarginLeft(-kPictureOutset);
+    preview->setWidth(kPictureWidth);
+    preview->setHeight(kPictureHeight);
+    preview->setMarginLeft(-kPictureOutset);
     image->setCornerRadius(0);
     image->setFrame(style::toNvg(style::themeColors().details_frame), 5);
     auto* column = dynamic_cast<brls::Box*>(title->getParent()->getParent());
     if (!column) {
         return;
     }
-    column->setMarginLeft(sizes.channel_width + 12 - (kPictureWidth - kPictureOutset));
+    detailsTextMargin = sizes.channel_width + 12 - (kPictureWidth - kPictureOutset);
+    column->setMarginLeft(detailsTextMargin);
     column->setMarginTop(8);
     title->setFontSize(29);
     summary->setFontSize(21);
@@ -285,6 +342,7 @@ GuideView::~GuideView()
     twinlead::server_changed()->unsubscribe(serverChanged);
     twinlead::schedule_changed()->unsubscribe(scheduleChanged);
     twinlead::player_closed()->unsubscribe(playerClosed);
+    PlaybackSession::changed()->unsubscribe(previewChanged);
     twinlead::server_lost_changed()->unsubscribe(serverLost);
     twinlead::guide_refresh_requested()->unsubscribe(refreshRequested);
 }

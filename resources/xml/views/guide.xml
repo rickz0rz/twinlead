@@ -24,6 +24,12 @@
             width="320"
             height="180" />
 
+        <PreviewView
+            id="guide/preview"
+            width="284"
+            height="160"
+            visibility="gone" />
+
         <brls:Box
             width="auto"
             height="auto"

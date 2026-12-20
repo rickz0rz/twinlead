@@ -445,6 +445,9 @@ void read_layout(const nlohmann::json& json, Layout& layout)
         } else if (key == "filter") {
             layout.filter = read_choice<FilterPosition>(
                 value, key, {{"corner", FilterPosition::Corner}, {"side", FilterPosition::Side}});
+        } else if (key == "preview") {
+            layout.preview = read_choice<PreviewPosition>(
+                value, key, {{"none", PreviewPosition::None}, {"corner", PreviewPosition::Corner}});
         } else {
             throw ThemeError("unknown layout key \"" + key + "\"");
         }

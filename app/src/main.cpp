@@ -30,6 +30,7 @@
 #include "twinlead/http.hpp"
 #include "log_timing.hpp"
 #include "platform/profile.hpp"
+#include "player/playback_session.hpp"
 #include "ui/image_cache.hpp"
 #include "ui/keys.hpp"
 #include "ui/test_text.hpp"
@@ -37,6 +38,7 @@
 #include "view/guide_grid.hpp"
 #include "view/guide_header.hpp"
 #include "view/guide_view.hpp"
+#include "view/preview_view.hpp"
 #include "view/recordings_list.hpp"
 #include "view/server_view.hpp"
 
@@ -319,6 +321,7 @@ int main(int argc, char* argv[])
     brls::Application::registerXMLView("RemoteImage", twinlead::RemoteImage::create);
     brls::Application::registerXMLView("GuideGrid", twinlead::GuideGrid::create);
     brls::Application::registerXMLView("GuideHeader", twinlead::GuideHeader::create);
+    brls::Application::registerXMLView("PreviewView", twinlead::PreviewView::create);
     brls::Application::registerXMLView("GuideView", twinlead::GuideView::create);
     brls::Application::registerXMLView("RecordingsList", twinlead::RecordingsList::create);
 
@@ -341,6 +344,7 @@ int main(int argc, char* argv[])
 
     while (brls::Application::mainLoop()) {
         twinlead::keys::poll();
+        twinlead::PlaybackSession::updateActive();
     }
 
     twinlead::stop_live_updates();

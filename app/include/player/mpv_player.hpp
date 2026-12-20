@@ -79,6 +79,14 @@ public:
     // Draws the current video frame into the window framebuffer. Call it on the UI thread.
     void render();
 
+    // Draws the current video frame into a NanoVG image of this size in pixels, and returns the image.
+    // The player owns the image. Returns 0 when it cannot make the image. Call it on the UI thread.
+    int renderImage(NVGcontext* vg, int width, int height);
+
+    // Drops the current video frame when no view drew it since the last call. Without this, mpv
+    // waits for a drawing of each frame. Call it one time in each frame of the app.
+    void skipUnusedFrame();
+
     bool paused() const { return paused_; }
     bool idle() const { return idle_; }
     bool buffering() const { return buffering_; }
@@ -102,6 +110,9 @@ private:
     MpvPlayer();
     void init();
     void shutdown();
+    // Draws the video into a framebuffer. flip is true for the window, which has its origin at the bottom.
+    void renderTo(unsigned int framebuffer, int width, int height, bool flip);
+    void deleteImage();
     void processEvents();
     void readBufferState(const mpv_node* state);
     // Logs a line every 5 seconds while a load does not finish.
@@ -114,6 +125,15 @@ private:
 
     mpv_handle* mpv = nullptr;
     mpv_render_context* renderContext = nullptr;
+
+    // The target of renderImage().
+    NVGcontext* imageContext = nullptr;
+    int image = 0;
+    unsigned int imageTexture = 0;
+    unsigned int imageFramebuffer = 0;
+    int imageWidth = 0;
+    int imageHeight = 0;
+    bool frameDrawn = false;  // A view drew the video since the last skipUnusedFrame().
 
     bool paused_ = false;
     bool captions_ = false;

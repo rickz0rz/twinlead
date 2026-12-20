@@ -3,6 +3,9 @@
 #include <glad/glad.h>
 #define GLFW_INCLUDE_NONE
 #include <GLFW/glfw3.h>
+// The declarations of the GL functions of NanoVG. Borealis uses OpenGL 3 on all platforms of the app.
+#define NANOVG_GL3 1
+#include <nanovg_gl.h>
 
 #include <clocale>
 #include <cstring>
@@ -219,6 +222,7 @@ void MpvPlayer::init()
 
 void MpvPlayer::shutdown()
 {
+    deleteImage();
     if (renderContext) {
         mpv_render_context_free(renderContext);
         renderContext = nullptr;
@@ -597,6 +601,22 @@ void MpvPlayer::reportSlowLoad()
                           displayProperty("demuxer-cache-state/cache-end"), displayProperty("cache-speed"));
 }
 
+void MpvPlayer::renderTo(unsigned int framebuffer, int width, int height, bool flip)
+{
+    mpv_opengl_fbo fbo{(int)framebuffer, width, height, 0};
+    int flipY = flip ? 1 : 0;
+    int blockForTargetTime = 0;  // Do not block the UI thread.
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
+        {MPV_RENDER_PARAM_FLIP_Y, &flipY},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &blockForTargetTime},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    mpv_render_context_render(renderContext, params);
+    mpv_render_context_report_swap(renderContext);
+    frameDrawn = true;
+}
+
 void MpvPlayer::render()
 {
     reportSlowLoad();
@@ -608,22 +628,88 @@ void MpvPlayer::render()
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
     int width = (int)brls::Application::windowWidth;
     int height = (int)brls::Application::windowHeight;
-
-    mpv_opengl_fbo fbo{(int)framebuffer, width, height, 0};
-    int flipY = 1;
-    int blockForTargetTime = 0;  // Do not block the UI thread.
-    mpv_render_param params[] = {
-        {MPV_RENDER_PARAM_OPENGL_FBO, &fbo},
-        {MPV_RENDER_PARAM_FLIP_Y, &flipY},
-        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &blockForTargetTime},
-        {MPV_RENDER_PARAM_INVALID, nullptr},
-    };
-    mpv_render_context_render(renderContext, params);
-    mpv_render_context_report_swap(renderContext);
+    renderTo((unsigned int)framebuffer, width, height, true);
 
     // mpv changes the GL state. NanoVG expects the window framebuffer and the full viewport.
-    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)framebuffer);
     glViewport(0, 0, width, height);
+}
+
+int MpvPlayer::renderImage(NVGcontext* vg, int width, int height)
+{
+    reportSlowLoad();
+    if (!renderContext || width <= 0 || height <= 0) {
+        return 0;
+    }
+
+    GLint framebuffer = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &framebuffer);
+    if (width != imageWidth || height != imageHeight || vg != imageContext) {
+        deleteImage();
+        imageContext = vg;
+        imageWidth = width;
+        imageHeight = height;
+        GLint texture = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &texture);
+        glGenTextures(1, &imageTexture);
+        glBindTexture(GL_TEXTURE_2D, imageTexture);
+        // No alpha, so that the video always covers the UI behind it.
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB8, width, height, 0, GL_RGB, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)texture);
+        glGenFramebuffers(1, &imageFramebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, imageFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, imageTexture, 0);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE) {
+            image = nvglCreateImageFromHandleGL3(vg, imageTexture, width, height, NVG_IMAGE_NODELETE);
+        } else {
+            brls::Logger::error("Cannot make the framebuffer of the preview");
+        }
+    }
+    if (image) {
+        renderTo(imageFramebuffer, width, height, false);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)framebuffer);
+    glViewport(0, 0, (GLsizei)brls::Application::windowWidth, (GLsizei)brls::Application::windowHeight);
+    return image;
+}
+
+void MpvPlayer::deleteImage()
+{
+    if (image) {
+        nvgDeleteImage(imageContext, image);
+        image = 0;
+    }
+    if (imageFramebuffer) {
+        glDeleteFramebuffers(1, &imageFramebuffer);
+        imageFramebuffer = 0;
+    }
+    if (imageTexture) {
+        glDeleteTextures(1, &imageTexture);
+        imageTexture = 0;
+    }
+    imageWidth = 0;
+    imageHeight = 0;
+}
+
+void MpvPlayer::skipUnusedFrame()
+{
+    if (!frameDrawn && renderContext) {
+        reportSlowLoad();
+        int skip = 1;
+        int blockForTargetTime = 0;
+        mpv_render_param params[] = {
+            {MPV_RENDER_PARAM_SKIP_RENDERING, &skip},
+            {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &blockForTargetTime},
+            {MPV_RENDER_PARAM_INVALID, nullptr},
+        };
+        mpv_render_context_render(renderContext, params);
+        mpv_render_context_report_swap(renderContext);
+    }
+    frameDrawn = false;
 }
 
 }  // namespace twinlead

@@ -136,6 +136,7 @@ Dialogs and menus use the `background` color, because Borealis draws them.
 | `progress_bars` | `true` | A line at the bottom of each airing that is on now. The line shows how much of the airing has passed. |
 | `header` | `"none"` | `"tabs"`: a header above On Now, the guide, the library and the settings with the logo, the tabs and a clock. The tabs are On Now, the guide, the library and the settings, and the current screen is the selected tab. L and R change the tab. The tabs do not take the focus. |
 | `filter` | `"corner"` | `"corner"`: the filter name above the channels. `"side"`: the filter name in a vertical tab on the left of the grid, and the date above the channels. |
+| `preview` | `"none"` | `"corner"`: live TV continues on the left of the program details when the player closes. It replaces the program image and has its size. Without `details_image`, it is 284 x 160 units, and the text moves to the right of it. `"none"`: live TV stops when the player closes. See [video-preview.md](video-preview.md). |
 
 With `"details": "bottom"`, the grid puts the space that no full row fits in above the times. Thus the details are directly below the last row.
 

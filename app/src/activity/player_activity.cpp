@@ -1,9 +1,5 @@
 #include "activity/player_activity.hpp"
 
-#include <atomic>
-#include <chrono>
-#include <mutex>
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,40 +16,6 @@ namespace twinlead {
 namespace {
 
 
-// Opens and stops of live streams go one after the other. A server with one free tuner keeps it
-// until the stop of the old stream ends. If the next channel opens before that, the server has no
-// tuner for it. The Xbox and Windows app waits in the same way, for 5 seconds at most.
-std::timed_mutex& tunerMutex()
-{
-    static std::timed_mutex mutex;
-    return mutex;
-}
-
-constexpr auto kTunerWait = std::chrono::seconds(5);
-
-// Stops a live stream. Call it on a worker thread, with the tuner lock.
-void stopStream(const std::shared_ptr<twinlead::LiveStream>& stream)
-{
-    try {
-        stream->stop();
-        brls::Logger::info("Stopped the live stream");
-    } catch (const std::exception& e) {
-        brls::Logger::warning("Cannot stop the live stream: {}", e.what());
-    }
-}
-
-// Stops a live stream on a worker thread.
-void stopStreamLater(std::shared_ptr<twinlead::LiveStream> stream)
-{
-    brls::async([stream]() {
-        std::unique_lock<std::timed_mutex> lock(tunerMutex(), std::defer_lock);
-        if (!lock.try_lock_for(kTunerWait)) {
-            brls::Logger::warning("The tuner lock is busy. Stop the live stream without it.");
-        }
-        stopStream(stream);
-    });
-}
-
 constexpr brls::Time kOsdShowTimeUs = 5 * 1000 * 1000;
 constexpr brls::Time kTechnicalInfoRefreshUs = 500 * 1000;
 // The time that the prompt to skip a commercial break shows.
@@ -61,13 +23,6 @@ constexpr brls::Time kSkipPromptUs = 10 * 1000 * 1000;
 constexpr double kSeekBackSeconds = 10;
 constexpr double kSeekForwardSeconds = 30;
 constexpr size_t kMaxSummary = 220;
-// The interval between two saves of the watch position of a recording.
-constexpr brls::Time kSaveIntervalUs = 10 * 1000 * 1000;
-// A recording counts as watched when less than this time remains.
-constexpr double kWatchedRemainingSeconds = 120;
-// The interval between two reports of a live stream to the server.
-constexpr brls::Time kReportIntervalUs = 10 * 1000 * 1000;
-
 std::string formatTime(double seconds)
 {
     if (!(seconds > 0)) {
@@ -128,10 +83,11 @@ std::string trackName(const Track& track)
 
 int64_t now() { return (int64_t)std::time(nullptr); }
 
+PlaybackSession& session() { return PlaybackSession::instance(); }
+
 }  // namespace
 
 PlayerView::PlayerView(PlayQueue queue)
-    : queue(std::move(queue))
 {
     // The setting gives the start value. The option of the player changes it for this playback only.
     commercialSkip = twinlead::config().skip_commercials;
@@ -147,6 +103,8 @@ PlayerView::PlayerView(PlayQueue queue)
         if (channelNumber->cancel()) {
             return true;
         }
+        // Above the guide, live TV continues in the preview.
+        this->keepPlaying = session().canPreview() && brls::Application::getActivitiesStack().size() == 2;
         this->close();
         return true;
     });
@@ -171,8 +129,9 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/skip_commercial"_i18n, brls::BUTTON_X,
         [this](brls::View*) {
-            if (this->behindLive()) {
-                this->goToLive();
+            if (session().behindLive()) {
+                session().goToLive();
+                this->showOsd();
             } else if (brls::getCPUTimeUsec() < skipPromptHideTime) {
                 brls::Logger::info("Skip the commercial break to {:.0f} s", skipPromptEnd);
                 MpvPlayer::instance().seekAbsolute(skipPromptEnd);
@@ -225,236 +184,68 @@ PlayerView::PlayerView(PlayQueue queue)
         }
     };
 
-    playerSubscription = MpvPlayer::instance().getEvent()->subscribe([this](PlayerEvent event) {
+    playerSubscription = session().getEvent()->subscribe([this](PlayerEvent event) {
         if (event == PlayerEvent::Failed) {
             this->showOsd();
-        } else if (event == PlayerEvent::Ended && this->behindLive()) {
-            // The server closed the stream during a long pause. The buffer has no more video.
-            brls::Logger::info("The stream ended {:.0f} s behind live. Open the channel again.", liveTimeline.behind());
-            this->play(this->queue.index);
         } else if (event == PlayerEvent::Ended) {
-            this->ended = true;
-            this->saveProgress(true);
             this->close();
         }
     });
-
-    brls::Application::getPlatform()->disableScreenDimming(true, "Playing video", "twinlead");
-    play(this->queue.index);
+    session().start(std::move(queue));
+    showItem();
+    itemSubscription = session().itemChanged()->subscribe([this]() { this->showItem(); });
 }
 
 PlayerView::~PlayerView()
 {
     keysSubscription();
-    MpvPlayer::instance().getEvent()->unsubscribe(playerSubscription);
-    // Save the position before stop() clears it. The view that opened the player updates after
-    // the server has the position.
-    saveProgress(true, queue.onClose);
-    MpvPlayer::instance().stop();
-    *alive = false;
-    *playToken = -1;
-    stopLiveStream();
-    ImageCache::instance().setPaused(false);
-    brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
+    session().getEvent()->unsubscribe(playerSubscription);
+    session().itemChanged()->unsubscribe(itemSubscription);
+    // The stream can fail between the press of B and the close.
+    if (keepPlaying && session().canPreview()) {
+        session().moveToPreview();
+    } else {
+        session().stop();
+    }
     // The guide focuses the channel that played last.
     brls::sync([]() { twinlead::player_closed()->fire(); });
 }
 
-void PlayerView::play(size_t index)
+void PlayerView::showItem()
 {
-    if (index >= queue.items.size()) {
-        return;
-    }
-    // Save the position of the item that played before, while the player still has it.
-    if (index != queue.index) {
-        saveProgress(true);
-    }
-    queue.index = index;
-    const auto& item = queue.items[index];
+    const auto& item = session().item();
     // Up and down change the channel only for live TV with more than one channel.
     if (item.live) {
-        twinlead::channel_played(item.channel.number);
-        hintText = queue.items.size() > 1 ? "main/player/hints_live"_i18n : "main/player/hints_one_channel"_i18n;
+        hintText = session().queue().items.size() > 1 ? "main/player/hints_live"_i18n
+                                                      : "main/player/hints_one_channel"_i18n;
     } else {
         hintText = "main/player/hints_recording"_i18n;
     }
     hints->setText(keys::text(hintText));
-    liveTimeline.reset();
-    playCount++;
-    *playToken = playCount;
-    opening = false;
-    openError.clear();
-    if (item.url.empty() && (item.live || item.open)) {
-        MpvPlayer::instance().stop();
-        // The open of the next channel first stops this stream.
-        std::shared_ptr<twinlead::LiveStream> previous = std::move(liveStream);
-        liveStream = nullptr;
-        openChannel(index, previous);
-    } else {
-        stopLiveStream();
-        MpvPlayer::instance().load(item.url, item.startSeconds, item.headers, 0, item.live);
-    }
-    loadCommercials(index);
     shownAiringTime = -1;
     lastPosition = -1;
-    savedPosition = item.startSeconds;
-    ended = false;
     skipPromptHideTime = 0;
-    nextSaveTime = brls::getCPUTimeUsec() + kSaveIntervalUs;
-    watchedSent = false;
     updateInfo();
     showOsd();
-}
-
-void PlayerView::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous)
-{
-    auto backend = twinlead::backend();
-    if (!backend) {
-        if (previous) {
-            stopStreamLater(previous);
-        }
-        openError = "main/guide/no_server"_i18n;
-        return;
-    }
-    opening = true;
-    twinlead::GuideChannelInfo channel = queue.items[index].channel;
-    auto openItem = queue.items[index].open;
-    double startSeconds = queue.items[index].startSeconds;
-    bool live = queue.items[index].live;
-    int count = playCount;
-    auto viewAlive = alive;
-    auto token = playToken;
-    brls::async([this, backend, channel, openItem, startSeconds, live, count, viewAlive, token, previous]() {
-        std::shared_ptr<twinlead::LiveStream> stream;
-        std::string error;
-        {
-            std::unique_lock<std::timed_mutex> lock(tunerMutex(), std::defer_lock);
-            if (!lock.try_lock_for(kTunerWait)) {
-                brls::Logger::warning("The stop of the last live stream takes too long. Open the channel now.");
-            }
-            if (previous) {
-                stopStream(previous);
-            }
-            // After fast channel changes, open only the last channel.
-            if (*token != count) {
-                return;
-            }
-            try {
-                stream = openItem ? openItem() : backend->open_channel(channel);
-            } catch (const std::exception& e) {
-                error = e.what();
-            }
-            if (stream && *token != count) {
-                stopStream(stream);
-                return;
-            }
-        }
-        brls::sync([this, stream, error, count, viewAlive, channel, startSeconds, live]() {
-            if (!*viewAlive || count != this->playCount) {
-                // The player closed or plays another item now. Free the tuner.
-                if (stream) {
-                    stopStreamLater(stream);
-                }
-                return;
-            }
-            this->opening = false;
-            if (!stream) {
-                brls::Logger::error("Cannot open the stream of {}: {}", channel.number, error);
-                this->openError = error;
-                this->showOsd();
-                return;
-            }
-            this->liveStream = stream;
-            this->nextReportTime = 0;
-            MpvPlayer::instance().load(stream->request().url, startSeconds, stream->request().headers,
-                                       stream->request().buffer_seconds, live);
-        });
-    });
-}
-
-void PlayerView::stopLiveStream()
-{
-    if (!liveStream) {
-        return;
-    }
-    stopStreamLater(std::move(liveStream));
-    liveStream = nullptr;
-}
-
-void PlayerView::loadCommercials(size_t index)
-{
-    const auto& item = queue.items[index];
-    if (!item.loadCommercials || !item.commercials.empty()) {
-        return;
-    }
-    auto load = item.loadCommercials;
-    int count = playCount;
-    auto viewAlive = alive;
-    brls::async([this, load, index, count, viewAlive]() {
-        std::vector<std::pair<double, double>> breaks;
-        try {
-            breaks = load();
-        } catch (const std::exception& e) {
-            brls::Logger::warning("Cannot get the commercial breaks: {}", e.what());
-            return;
-        }
-        brls::sync([this, breaks, index, count, viewAlive]() {
-            if (!*viewAlive || count != this->playCount || index >= this->queue.items.size()) {
-                return;
-            }
-            brls::Logger::info("The recording has {} commercial breaks", breaks.size());
-            this->queue.items[index].commercials = breaks;
-        });
-    });
-}
-
-double PlayerView::length() const
-{
-    const auto& item = queue.items[queue.index];
-    if (item.durationSeconds > 0) {
-        return item.durationSeconds;
-    }
-    return MpvPlayer::instance().duration();
-}
-
-void PlayerView::reportLiveStream()
-{
-    auto& player = MpvPlayer::instance();
-    if (!liveStream || !liveStream->needs_reports() || player.loading()) {
-        return;
-    }
-    brls::Time now = brls::getCPUTimeUsec();
-    if (now < nextReportTime) {
-        return;
-    }
-    nextReportTime = now + kReportIntervalUs;
-    auto stream = liveStream;
-    bool paused = player.paused();
-    int64_t positionMs = (int64_t)(std::max(player.position(), 0.0) * 1000);
-    brls::async([stream, paused, positionMs]() {
-        try {
-            stream->report(paused, positionMs);
-        } catch (const std::exception& e) {
-            brls::Logger::warning("Cannot report the live stream: {}", e.what());
-        }
-    });
 }
 
 void PlayerView::changeItem(int delta)
 {
     // The list wraps around at each end. Only live TV changes the item.
-    if (queue.items.size() < 2 || !queue.items[queue.index].live) {
+    const auto& queue = session().queue();
+    if (queue.items.size() < 2 || !session().item().live) {
         showOsd();
         return;
     }
     int count = (int)queue.items.size();
     int next = (((int)queue.index + delta) % count + count) % count;
-    play((size_t)next);
+    session().play((size_t)next);
 }
 
 void PlayerView::goToChannel(const std::string& typed)
 {
-    if (queue.items.empty() || !queue.items[queue.index].live) {
+    const auto& queue = session().queue();
+    if (!session().item().live) {
         return;
     }
     std::vector<std::string> numbers;
@@ -463,7 +254,7 @@ void PlayerView::goToChannel(const std::string& typed)
     }
     if (auto index = twinlead::ChannelEntry::find(numbers, typed)) {
         if (*index != queue.index) {
-            play(*index);
+            session().play(*index);
         }
         return;
     }
@@ -472,61 +263,22 @@ void PlayerView::goToChannel(const std::string& typed)
         brls::Application::notify(brls::getStr("main/guide/channel_not_found", typed));
         return;
     }
-    size_t next = queue.index + 1;
-    queue.items.insert(queue.items.begin() + (long)next, std::move(*item));
-    play(next);
+    session().insertAndPlay(std::move(*item));
 }
 
 void PlayerView::jog(double seconds)
 {
-    if (queue.items[queue.index].live) {
-        seekLive(liveTimeline.seek_by(seconds));
-    } else if (length() > 0) {
+    if (session().item().live) {
+        session().seekBy(seconds);
+    } else if (session().length() > 0) {
         MpvPlayer::instance().seekRelative(seconds);
     }
     showOsd();
 }
 
-void PlayerView::seekLive(std::optional<double> target)
-{
-    if (target) {
-        brls::Logger::info("Seek live TV to {:.0f} s behind live", liveTimeline.behind());
-        MpvPlayer::instance().seekExact(*target);
-    }
-}
-
-void PlayerView::goToLive()
-{
-    if (liveTimeline.live_in_buffer()) {
-        seekLive(liveTimeline.seek_to_behind(0));
-        MpvPlayer::instance().setPaused(false);
-    } else {
-        brls::Logger::info("The buffer ends before live. Open the channel again.");
-        play(queue.index);
-    }
-    showOsd();
-}
-
-void PlayerView::updateLive()
-{
-    auto& player = MpvPlayer::instance();
-    if (!queue.items[queue.index].live || opening || player.loading()) {
-        return;
-    }
-    twinlead::LiveTimeline::State state;
-    state.position = player.position();
-    state.buffer_start = player.bufferStart();
-    state.buffer_end = player.bufferEnd();
-    state.paused = player.paused();
-    state.buffer_full = player.bufferFull();
-    liveTimeline.update(brls::getCPUTimeUsec() / 1e6, state);
-}
-
-bool PlayerView::behindLive() const { return queue.items[queue.index].live && !liveTimeline.at_live(); }
-
 int64_t PlayerView::broadcastTime() const
 {
-    return now() - (behindLive() ? std::lround(liveTimeline.behind()) : 0);
+    return now() - (session().behindLive() ? std::lround(session().timeline().behind()) : 0);
 }
 
 void PlayerView::showOsd() { osdHideTime = brls::getCPUTimeUsec() + kOsdShowTimeUs; }
@@ -554,7 +306,7 @@ void PlayerView::tapAt(brls::Point point)
     }
     // The time line. The area is higher than the line, for a finger.
     auto& player = MpvPlayer::instance();
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
     brls::Rect bar = progress->getFrame();
     constexpr float kTouchMargin = 24;
     bool onBar = point.x >= bar.getMinX() && point.x <= bar.getMaxX() &&
@@ -562,12 +314,12 @@ void PlayerView::tapAt(brls::Point point)
     double barFraction = std::clamp((point.x - bar.getMinX()) / bar.getWidth(), 0.0f, 1.0f);
     const twinlead::Airing* airing = item.live ? currentAiring() : nullptr;
     if (airing && onBar) {
-        seekLive(liveTimeline.seek_to_behind((double)(now() - airing->time) - barFraction * airing->duration));
+        session().seekToBehind((double)(now() - airing->time) - barFraction * airing->duration);
         showOsd();
         return;
     }
-    if (!item.live && length() > 0 && onBar) {
-        double target = length() * barFraction;
+    if (!item.live && session().length() > 0 && onBar) {
+        double target = session().length() * barFraction;
         brls::Logger::info("Seek to {:.0f} s", target);
         player.seekAbsolute(target);
         lastPosition = target;
@@ -627,7 +379,7 @@ void PlayerView::close()
 
 const twinlead::Airing* PlayerView::currentAiring() const
 {
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
     int64_t t = broadcastTime();
     for (const auto& airing : item.airings) {
         if (airing.is_on_at(t)) {
@@ -639,7 +391,7 @@ const twinlead::Airing* PlayerView::currentAiring() const
 
 void PlayerView::updateInfo()
 {
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
     const twinlead::Airing* airing = currentAiring();
     shownAiringTime = airing ? airing->time : 0;
     logo->setUrl(ImageCache::sized(item.logo, 300, 200));
@@ -682,19 +434,19 @@ void PlayerView::updateInfo()
 void PlayerView::updateTimes()
 {
     auto& player = MpvPlayer::instance();
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
     if (item.live) {
         const twinlead::Airing* airing = currentAiring();
         if (airing) {
             position->setText(style::clockTime(airing->time));
             duration->setText(style::clockTime(airing->ends_at()));
         } else {
-            position->setText(behindLive() ? "-" + formatTime(liveTimeline.behind()) : "main/player/live"_i18n);
+            position->setText(session().behindLive() ? "-" + formatTime(session().timeline().behind()) : "main/player/live"_i18n);
             duration->setText("");
         }
     } else {
         position->setText(formatTime(player.position()));
-        duration->setText(length() > 0 ? formatTime(length()) : "");
+        duration->setText(session().length() > 0 ? formatTime(session().length()) : "");
     }
 }
 
@@ -735,7 +487,7 @@ void PlayerView::openOptions()
         audio,
         "main/player/technical_info"_i18n + ": " + (showTechnicalInfo ? "main/player/on"_i18n : "main/player/off"_i18n),
     };
-    if (!queue.items[queue.index].commercials.empty()) {
+    if (!session().item().commercials.empty()) {
         items.push_back("main/player/skip_commercials"_i18n + ": " +
                         (commercialSkip ? "main/player/on"_i18n : "main/player/off"_i18n));
     }
@@ -801,12 +553,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     // The video goes first, directly into the framebuffer. NanoVG draws the overlay on top later in the frame.
     player.render();
-    ImageCache::instance().setPaused(player.loading());
-
-    updateLive();
     skipCommercials();
-    saveProgress(false);
-    reportLiveStream();
 
     // A live channel goes to its next program while it plays.
     const twinlead::Airing* airing = currentAiring();
@@ -816,9 +563,9 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     // The status shows at all times when there is something to report.
     std::string statusText;
-    if (!openError.empty()) {
-        statusText = "main/player/open_error"_i18n + "\n" + openError;
-    } else if (opening) {
+    if (!session().openError().empty()) {
+        statusText = "main/player/open_error"_i18n + "\n" + session().openError();
+    } else if (session().opening()) {
         statusText = "main/player/tuning"_i18n;
     } else if (!player.lastError().empty()) {
         statusText = "main/player/error"_i18n + "\n" + player.lastError();
@@ -837,7 +584,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         showOsd();
     }
     bool osdVisible = brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty() ||
-                      !openError.empty();
+                      !session().openError().empty();
     osdShown = osdVisible;
     auto osdVisibility = osdVisible ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE;
     osdTop->setVisibility(osdVisibility);
@@ -864,7 +611,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     // the OSD, because the user can watch behind live for a long time.
     float promptBottom = osdVisible ? osdBottom->getY() : y + height;
     bool skipPrompt = brls::getCPUTimeUsec() < skipPromptHideTime;
-    bool livePrompt = osdVisible && behindLive();
+    bool livePrompt = osdVisible && session().behindLive();
     promptShown = skipPrompt || livePrompt;
     if (livePrompt) {
         drawPrompt(vg, "main/player/go_to_live"_i18n, x + width, promptBottom, 0);
@@ -938,7 +685,7 @@ void PlayerView::drawTechnicalInfo(NVGcontext* vg, float x, float y)
 void PlayerView::drawProgress(NVGcontext* vg)
 {
     auto& player = MpvPlayer::instance();
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
 
     double fraction = -1;
     double liveFraction = -1;  // The live position, when playback is behind it.
@@ -946,12 +693,12 @@ void PlayerView::drawProgress(NVGcontext* vg)
         const twinlead::Airing* airing = currentAiring();
         if (airing && airing->duration > 0) {
             fraction = (double)(broadcastTime() - airing->time) / airing->duration;
-            if (behindLive()) {
+            if (session().behindLive()) {
                 liveFraction = std::clamp((double)(now() - airing->time) / airing->duration, 0.0, 1.0);
             }
         }
-    } else if (length() > 0) {
-        fraction = player.position() / length();
+    } else if (session().length() > 0) {
+        fraction = player.position() / session().length();
     }
     if (fraction < 0) {
         return;
@@ -982,10 +729,10 @@ void PlayerView::drawProgress(NVGcontext* vg)
     nvgFill(vg);
 
     // The commercial breaks of a recording show in yellow.
-    if (!item.live && length() > 0) {
+    if (!item.live && session().length() > 0) {
         for (const auto& [start, end] : item.commercials) {
-            float left = x + w * (float)std::clamp(start / length(), 0.0, 1.0);
-            float right = x + w * (float)std::clamp(end / length(), 0.0, 1.0);
+            float left = x + w * (float)std::clamp(start / session().length(), 0.0, 1.0);
+            float right = x + w * (float)std::clamp(end / session().length(), 0.0, 1.0);
             nvgBeginPath(vg);
             nvgRect(vg, left, y, std::max(right - left, 2.0f), h);
             nvgFillColor(vg, nvgRGBA(255, 205, 80, 210));
@@ -1001,7 +748,7 @@ void PlayerView::drawProgress(NVGcontext* vg)
 
     // Live TV shows its distance from live below the marker.
     if (item.live) {
-        std::string text = behindLive() ? "-" + formatTime(liveTimeline.behind()) : "main/player/live"_i18n;
+        std::string text = session().behindLive() ? "-" + formatTime(session().timeline().behind()) : "main/player/live"_i18n;
         nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
         nvgFontSize(vg, 15);
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_TOP);
@@ -1012,7 +759,7 @@ void PlayerView::drawProgress(NVGcontext* vg)
 void PlayerView::skipCommercials()
 {
     auto& player = MpvPlayer::instance();
-    const auto& item = queue.items[queue.index];
+    const auto& item = session().item();
     if (item.live || item.commercials.empty() || player.loading()) {
         return;
     }
@@ -1057,59 +804,5 @@ PlayerActivity::PlayerActivity(PlayQueue queue)
 }
 
 brls::View* PlayerActivity::createContentView() { return new PlayerView(queue); }
-
-void PlayerView::saveProgress(bool force, std::function<void()> then)
-{
-    auto finish = [then]() {
-        if (then) {
-            brls::sync(then);
-        }
-    };
-    const auto& item = queue.items[queue.index];
-    auto recordings = twinlead::recordings();
-    auto& player = MpvPlayer::instance();
-    double position = player.position();
-    double length = this->length();
-    if (item.live || item.fileId.empty() || !recordings || (!ended && (position <= 0 || player.loading()))) {
-        finish();
-        return;
-    }
-    brls::Time now = brls::getCPUTimeUsec();
-    if (!force && now < nextSaveTime) {
-        return;
-    }
-    nextSaveTime = now + kSaveIntervalUs;
-
-    // Near the end, the recording counts as watched, as in the other Channels apps.
-    bool watched = ended || (length > 0 && length - position <= kWatchedRemainingSeconds);
-    bool sendWatched = watched && !watchedSent;
-    bool sendPosition = !watched && std::fabs(position - savedPosition) >= 1;
-    if (!sendWatched && !sendPosition) {
-        finish();
-        return;
-    }
-    watchedSent = watchedSent || sendWatched;
-    savedPosition = position;
-
-    std::string fileId = item.fileId;
-    int seconds = (int)position;
-    int duration = (int)length;
-    brls::async([recordings, fileId, seconds, duration, sendWatched, then]() {
-        try {
-            if (sendWatched) {
-                recordings->set_watched(fileId, true);
-                brls::Logger::info("Recording {}: watched", fileId);
-            } else {
-                recordings->set_position(fileId, seconds, duration);
-                brls::Logger::debug("Recording {}: position {} s", fileId, seconds);
-            }
-        } catch (const std::exception& e) {
-            brls::Logger::warning("Cannot save the watch state of recording {}: {}", fileId, e.what());
-        }
-        if (then) {
-            brls::sync(then);
-        }
-    });
-}
 
 }  // namespace twinlead

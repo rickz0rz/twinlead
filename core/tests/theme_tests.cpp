@@ -141,10 +141,12 @@ TEST_CASE("layout reads the choices")
     CHECK(defaults.layout.progress_bars);
     CHECK(defaults.layout.header == HeaderStyle::None);
     CHECK(defaults.layout.filter == FilterPosition::Corner);
+    CHECK((defaults.layout.preview == PreviewPosition::None));
 
     Theme theme = parse_theme(R"({"layout": {
         "details": "bottom", "details_image": false, "channel_cell": "number_name",
-        "focus": "glossy", "edge_arrows": false, "progress_bars": false, "header": "tabs", "filter": "side"
+        "focus": "glossy", "edge_arrows": false, "progress_bars": false, "header": "tabs", "filter": "side",
+        "preview": "corner"
     }})");
     CHECK(theme.layout.details == DetailsPosition::Bottom);
     CHECK_FALSE(theme.layout.details_image);
@@ -154,6 +156,7 @@ TEST_CASE("layout reads the choices")
     CHECK_FALSE(theme.layout.progress_bars);
     CHECK(theme.layout.header == HeaderStyle::Tabs);
     CHECK(theme.layout.filter == FilterPosition::Side);
+    CHECK((theme.layout.preview == PreviewPosition::Corner));
 
     try {
         parse_theme(R"({"layout": {"focus": "shiny"}})");
@@ -163,6 +166,7 @@ TEST_CASE("layout reads the choices")
     }
     CHECK_THROWS_AS(parse_theme(R"({"layout": {"details_image": "no"}})"), ThemeError);
     CHECK_THROWS_AS(parse_theme(R"({"layout": {"tabs": true}})"), ThemeError);
+    CHECK_THROWS_AS(parse_theme(R"({"layout": {"preview": true}})"), ThemeError);
 }
 
 TEST_CASE("parse_theme refuses bad files")
