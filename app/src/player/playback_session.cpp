@@ -322,6 +322,19 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
     if (playerEvent == PlayerEvent::FirstFrame) {
         // The recovery ends when the new stream shows video.
         recovering_ = false;
+        if (!opening_ && item().live) {
+            const std::string& number = item().channel.number;
+            int generation = twinlead::server_generation();
+            if (generation != tunedGeneration_) {
+                tunedGeneration_ = generation;
+                tunedChannel_.clear();
+                previousTunedChannel_.clear();
+            }
+            if (!number.empty() && number != tunedChannel_) {
+                previousTunedChannel_ = tunedChannel_;
+                tunedChannel_ = number;
+            }
+        }
         // A stream that the backend did not open yet has no first frame. The event is late.
         if (tuneTiming_ && tuneTiming_->streamOpenUs != 0) {
             endTuneTiming("ok");
@@ -480,6 +493,16 @@ void PlaybackSession::update()
     saveProgress(false);
     reportLiveStream();
     extendAirings();
+}
+
+std::string PlaybackSession::lastChannel() const
+{
+    if (tunedGeneration_ != twinlead::server_generation() || !active_ || !item().live) {
+        return "";
+    }
+    // After a failed tune, the current channel is not in the history. Then go back to the last
+    // channel that showed video.
+    return item().channel.number == tunedChannel_ ? previousTunedChannel_ : tunedChannel_;
 }
 
 void PlaybackSession::extendAirings()

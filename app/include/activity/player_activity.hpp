@@ -30,6 +30,8 @@ private:
     // Plays the live channel of a typed number. A channel that is not in the items plays after
     // the current item, so that the previous channel is one step back.
     void goToChannel(const std::string& typed);
+    // Goes to the channel of PlaybackSession::lastChannel().
+    void goToLastChannel();
     void showOsd();
     void close();
     void updateInfo();

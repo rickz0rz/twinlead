@@ -130,6 +130,10 @@ public:
     // True when the recovery screen can offer "Try Transcoding": the stream is in the original
     // format and the server can convert it.
     bool canTryTranscoding() const;
+    // The channel number for the Last Channel action: the last live channel that showed video, or
+    // the channel before it when the current channel showed video. Empty when there is none.
+    // A failed tune does not change it. A server change clears it.
+    std::string lastChannel() const;
     // Opens the current item again after a failure. A recording continues at the position where it
     // stopped. With a format, only this attempt uses it. The viewer selects it on the recovery
     // screen. A failure of this attempt shows the recovery screen again, with no automatic retry.
@@ -211,6 +215,10 @@ private:
     double lastPosition_ = 0;  // The last position of a recording, for the recovery.
     // The guide request of extendAirings(). Only one is open. After a failure or an empty result,
     // the next request waits.
+    // The last two live channels that showed video, and the server of them.
+    std::string tunedChannel_;
+    std::string previousTunedChannel_;
+    int tunedGeneration_ = 0;
     bool guideRequestOpen_ = false;
     brls::Time nextGuideRequest_ = 0;
     twinlead::LiveTimeline timeline_;

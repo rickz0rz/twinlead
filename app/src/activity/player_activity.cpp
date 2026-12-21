@@ -174,6 +174,15 @@ PlayerView::PlayerView(PlayQueue queue)
         },
         true);
 
+    // R goes back to the last channel, as the Last button of a TV remote does.
+    this->registerAction(
+        "main/player/last_channel"_i18n, brls::BUTTON_RB,
+        [this](brls::View*) {
+            this->goToLastChannel();
+            return true;
+        },
+        true);
+
     auto* gesture = touch::add(this);
     gesture->onTap = [this](brls::Point point) { tapAt(point); };
     gesture->onDrag = [this](const touch::Drag& drag, bool ended) {
@@ -264,6 +273,31 @@ void PlayerView::goToChannel(const std::string& typed)
         brls::Application::notify(brls::getStr("main/guide/channel_not_found", typed));
         return;
     }
+    session().insertAndPlay(std::move(*item));
+}
+
+void PlayerView::goToLastChannel()
+{
+    std::string number = session().lastChannel();
+    if (number.empty()) {
+        showOsd();
+        return;
+    }
+    const auto& queue = session().queue();
+    for (size_t i = 0; i < queue.items.size(); i++) {
+        if (queue.items[i].live && queue.items[i].channel.number == number) {
+            brls::Logger::info("Go to the last channel {}", number);
+            session().play(i);
+            return;
+        }
+    }
+    // The channel is not in the list of this player, for example after a filter change.
+    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(number) : std::nullopt;
+    if (!item) {
+        brls::Application::notify(brls::getStr("main/guide/channel_not_found", number));
+        return;
+    }
+    brls::Logger::info("Go to the last channel {}", number);
     session().insertAndPlay(std::move(*item));
 }
 

@@ -241,6 +241,7 @@ In the player:
 | + | Show the time bar and the program information. Press + again to open the options: captions, caption style, audio track, technical info and the commercial skip. The menu stays open after a change and shows the new value. Caption Style and Audio open a list of their values. Press B to close the menu. |
 | X | Skip the commercial break, while the prompt shows. When live TV is behind, go to live. |
 | Up, down | Go to the next or the previous channel. For a recording, show the time bar. |
+| R | Go back to the last channel. Press R again to return. A channel that did not show video does not count. A server change clears the history. |
 | Left, right | Go back 10 seconds or forward 30 seconds. Live TV stops at live. |
 
 ### Touch
