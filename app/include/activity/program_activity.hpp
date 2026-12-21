@@ -5,8 +5,10 @@
 
 #include <borealis.hpp>
 #include <functional>
+#include <memory>
 #include <optional>
 
+#include "twinlead/backend.hpp"
 #include "twinlead/models.hpp"
 #include "ui/image_cache.hpp"
 
@@ -30,8 +32,9 @@ private:
     void onPassPressed();
     // Sends a change of the pass on a background thread. change returns the new pass, or nothing
     // when the pass is gone. Then the view gets the job of this airing again, because the server
-    // schedules or cancels the jobs of the pass.
-    void changePass(std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText);
+    // schedules or cancels the jobs of the pass. Both requests go to backend.
+    void changePass(std::shared_ptr<twinlead::Backend> backend,
+                    std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText);
 
     twinlead::GuideChannelInfo channel;
     twinlead::Airing airing;

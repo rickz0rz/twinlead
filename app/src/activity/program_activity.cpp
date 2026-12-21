@@ -195,6 +195,7 @@ void ProgramView::onPassPressed()
         twinlead::RecordingRule rule = *pass;
         auto remove = [this, backend, rule]() {
             changePass(
+                backend,
                 [backend, rule]() {
                     backend->cancel_series(rule);
                     return std::optional<twinlead::RecordingRule>();
@@ -215,26 +216,31 @@ void ProgramView::onPassPressed()
                                         [this, backend, value, where](int selected) {
         if (selected < 0) return;
         bool newOnly = selected == 0;
-        changePass([backend, value, where, newOnly]() { return std::optional<twinlead::RecordingRule>(
-                                                            backend->record_series(value, where, newOnly)); },
-                   style::serverText("main/program/pass_added"));
+        changePass(
+            backend,
+            [backend, value, where, newOnly]() {
+                return std::optional<twinlead::RecordingRule>(backend->record_series(value, where, newOnly));
+            },
+            style::serverText("main/program/pass_added"));
     });
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
-void ProgramView::changePass(std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText)
+void ProgramView::changePass(std::shared_ptr<twinlead::Backend> backend,
+                             std::function<std::optional<twinlead::RecordingRule>()> change, std::string doneText)
 {
     busy = true;
     updateRecordState();
     twinlead::Airing value = airing;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, change, doneText, value]() {
+    brls::async([ASYNC_TOKEN, backend, change, doneText, value]() {
         std::optional<twinlead::RecordingRule> result;
         std::optional<twinlead::RecordingJob> newJob;
         std::string error;
         try {
             result = change();
-            for (auto& item : twinlead::backend()->scheduled_recordings()) {
+            // Use the backend of the change. The UI thread can replace the global backend now.
+            for (auto& item : backend->scheduled_recordings()) {
                 if (item.records(value)) {
                     newJob = std::move(item);
                     break;
