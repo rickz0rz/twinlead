@@ -5,9 +5,13 @@ All channels, programs, logos and images are made up. The server changes nothing
 DELETE requests get an empty answer. The stream of each channel and recording is color bars that
 ffmpeg makes.
 
-Usage: python3 demo_server.py [--port 18089] [--bind 127.0.0.1]
+Usage: python3 demo_server.py [--port 18089] [--bind 127.0.0.1] [--extra-channels N] [--hours H]
+                             [--log-requests] [--keep-alive]
+
+GET /test/events?type=jobs.created&count=5&interval_ms=100 sends events to the open event streams.
+GET /test/delay?path=/api/v1/episodes&seconds=3 makes the answers for a path wait. 0 seconds ends it.
 """
-import argparse, json, os, re, subprocess, sys, threading, time, zlib
+import argparse, json, os, queue, re, subprocess, sys, threading, time, zlib
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import urlparse, parse_qs
 
@@ -117,12 +121,34 @@ def anchor():
     t = int(time.time())
     return t - t % 1800 - 3600  # One hour before the current half hour.
 
+# The size of the guide. --extra-channels and --hours change it for load tests.
+OPTS = {"extra_channels": 0, "hours": 10, "log_requests": False, "delays": {}}
+# The queues of the open event streams.
+_listeners = []
+_listeners_lock = threading.Lock()
+_cache = {}
+
+def channels():
+    """The channels of CH, then the extra channels. An extra channel copies the programs of a channel of CH."""
+    out = list(CH)
+    for k in range(OPTS["extra_channels"]):
+        num, name, logo, hd, fav, progs = CH[k % len(CH)]
+        out.append((f"{100 + k}.1", f"TEST{k}", logo, hd, False, progs))
+    return out
+
 def build():
     start = anchor()
+    key = (start, base())
+    if key not in _cache:
+        _cache.clear()
+        _cache[key] = make_guide(start)
+    return _cache[key]
+
+def make_guide(start):
     out, img = [], 0
-    for idx, (num, name, logo, hd, fav, progs) in enumerate(CH):
+    for idx, (num, name, logo, hd, fav, progs) in enumerate(channels()):
         airings, t, i = [], start - (idx % 3) * 900, 0
-        while t < start + 10 * 3600:
+        while t < start + OPTS["hours"] * 3600:
             mins, title, ep, summ, genres, cats, rating = progs[i % len(progs)]
             img += 1
             a = {"Source": "tms", "Channel": num, "Time": t, "Duration": mins * 60, "Title": title,
@@ -211,6 +237,20 @@ def group_airings(group_id):
 class H(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
     def log_message(self, *a): pass
+    def setup(self):
+        super().setup()
+        if OPTS.get("log_requests"):
+            sys.stderr.write("CONNECTION\n"); sys.stderr.flush()
+    def read_body(self):
+        """Reads the request body. With keep-alive, a body that stays unread breaks the next request."""
+        length = int(self.headers.get("Content-Length") or 0)
+        if length:
+            self.rfile.read(length)
+    def open_ended(self, ctype):
+        """Starts an answer without a length. The connection closes at its end."""
+        self.send_response(200); self.send_header("Content-Type", ctype)
+        self.send_header("Connection", "close"); self.end_headers()
+        self.close_connection = True
     def send_json(self, obj):
         body = json.dumps(obj).encode()
         self.send_response(200); self.send_header("Content-Type", "application/json")
@@ -222,7 +262,7 @@ class H(BaseHTTPRequestHandler):
         self.send_response(200); self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
     def stream(self, label):
-        self.send_response(200); self.send_header("Content-Type", "video/mp2t"); self.end_headers()
+        self.open_ended("video/mp2t")
         cmd = ["ffmpeg", "-loglevel", "error", "-re", "-f", "lavfi", "-i", "smptehdbars=size=1280x720:rate=30",
                "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000",
                "-c:v", "mpeg2video", "-b:v", "6M", "-c:a", "aac", "-f", "mpegts", "-"]
@@ -237,18 +277,52 @@ class H(BaseHTTPRequestHandler):
         finally:
             p.kill()
     def events(self):
-        """The event stream: a hello event, then the stream stays open. The data never changes."""
-        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers()
+        """The event stream: a hello event, then the events of /test/events. The data never changes."""
+        self.open_ended("application/json")
+        q = queue.Queue()
+        with _listeners_lock:
+            _listeners.append(q)
         try:
             self.wfile.write(json.dumps({"Type": "hello", "Name": "Demo Server"}).encode() + b"\n")
             self.wfile.flush()
             while True:
-                time.sleep(60)
+                try:
+                    event = q.get(timeout=60)
+                except queue.Empty:
+                    continue
+                self.wfile.write(json.dumps(event).encode() + b"\n")
+                self.wfile.flush()
         except Exception:
             pass
+        finally:
+            with _listeners_lock:
+                _listeners.remove(q)
+    def test_events(self, q):
+        """Sends events to the open event streams, for tests of the live updates."""
+        kind = q.get("type", ["jobs.created"])[0]
+        count = int(q.get("count", ["1"])[0])
+        interval = int(q.get("interval_ms", ["0"])[0]) / 1000
+        for n in range(count):
+            with _listeners_lock:
+                for listener in _listeners:
+                    listener.put({"Type": kind, "Name": f"test{n}"})
+            if interval:
+                time.sleep(interval)
+        return self.send_json({"sent": count})
     def do_GET(self):
         _request.base = "http://" + (self.headers.get("Host") or "127.0.0.1:18089")
         u = urlparse(self.path); q = parse_qs(u.query); p = u.path
+        if OPTS.get("log_requests"):
+            sys.stderr.write("GET " + self.path + "\n"); sys.stderr.flush()
+        if p == "/test/events":
+            return self.test_events(q)
+        if p == "/test/delay":
+            # The next answers for the path wait, for tests of slow requests. 0 seconds ends it.
+            OPTS["delays"][q.get("path", [""])[0]] = float(q.get("seconds", ["0"])[0])
+            return self.send_json({"delays": OPTS["delays"]})
+        for path, seconds in list(OPTS["delays"].items()):
+            if path and p.startswith(path) and seconds > 0:
+                time.sleep(seconds)
         if p == "/status":
             return self.send_json({"name": "Demo Server", "version": "2026.12.01", "os": "linux", "arch": "amd64", "features": {}})
         if p == "/dvr":
@@ -286,16 +360,27 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/images/"): return self.send_file(os.path.join(HERE, "assets/images", os.path.basename(p)), "image/jpeg")
         if p.endswith("/stream.mpg"): return self.stream(p)
         self.send_error(404)
-    def do_PUT(self): sys.stderr.write("PUT " + self.path + "\n"); sys.stderr.flush(); self.send_json({})
-    def do_POST(self): self.send_json({})
-    def do_DELETE(self): self.send_json({})
+    def do_PUT(self): self.read_body(); sys.stderr.write("PUT " + self.path + "\n"); sys.stderr.flush(); self.send_json({})
+    def do_POST(self): self.read_body(); self.send_json({})
+    def do_DELETE(self): self.read_body(); self.send_json({})
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="A demo Channels DVR server with made-up data.")
     parser.add_argument("--port", type=int, default=18089)
     parser.add_argument("--bind", default="127.0.0.1",
                         help="the address to listen on. Use 0.0.0.0 for other computers.")
+    parser.add_argument("--extra-channels", type=int, default=0,
+                        help="add this number of channels, for load tests of the guide.")
+    parser.add_argument("--hours", type=int, default=10,
+                        help="the hours of guide data from one hour before now.")
+    parser.add_argument("--log-requests", action="store_true",
+                        help="print the path of each GET request and a line for each new connection.")
+    parser.add_argument("--keep-alive", action="store_true", help="use HTTP/1.1, so a client can use a connection again.")
     args = parser.parse_args()
+    OPTS["log_requests"] = args.log_requests
+    if args.keep_alive:
+        H.protocol_version = "HTTP/1.1"
+    OPTS["extra_channels"], OPTS["hours"] = args.extra_channels, args.hours
     print(f"Demo server on http://{args.bind}:{args.port}", flush=True)
     ThreadingHTTPServer.daemon_threads = True
     ThreadingHTTPServer((args.bind, args.port), H).serve_forever()

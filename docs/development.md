@@ -56,7 +56,15 @@ If the display of the Mac is asleep, the app stops at start. GLFW finds no monit
 
 On the desktop, a window that is larger than 1280x720 shows more content, not larger content (`patches/borealis/fixed-scale.patch`). A smaller window makes the content smaller. The Steam Deck profile keeps the usual scale. To test a large screen, set `TWINLEAD_FULLSCREEN=1`. The app then starts in full screen.
 
-To test without a real server, use the demo server in `scripts/demo-server`. It has made-up channels, recordings, search results, padding and disk space. It also opens the event stream, but sends no events. Use it for the screenshots in `docs/screenshots`. A screenshot shows only the window content, without the title bar.
+To test without a real server, use the demo server in `scripts/demo-server`. It has made-up channels, recordings, search results, padding and disk space. It also opens the event stream. Use it for the screenshots in `docs/screenshots`.
+
+The demo server has options and test paths for measurements:
+
+- `--extra-channels N` adds made-up channels, and `--hours H` makes the guide longer. Use them to measure memory with a large lineup.
+- `--log-requests` prints the path of each GET request and a line for each new connection. Use it to count the requests and the connections of a screen.
+- `--keep-alive` uses HTTP/1.1, so the app can use a connection again. Without it, the server closes each connection after one answer.
+- `GET /test/events?type=jobs.created&count=10&interval_ms=100` sends events to the open event streams.
+- `GET /test/delay?path=/api/v1/episodes&seconds=3` makes the answers for a path wait. Send 0 seconds to stop it. A screenshot shows only the window content, without the title bar.
 
 ## Test with button input
 
