@@ -1,0 +1,51 @@
+diff --git a/library/include/borealis/views/dropdown.hpp b/library/include/borealis/views/dropdown.hpp
+index 751239c4..b626df7a 100644
+--- a/library/include/borealis/views/dropdown.hpp
++++ b/library/include/borealis/views/dropdown.hpp
+@@ -49,6 +49,7 @@ class Dropdown : public Box, private RecyclerDataSource
+     BRLS_BIND(AppletFrame, applet, "brls/dropdown/applet");
+     ValueSelectedEvent::Callback cb;
+     ValueSelectedEvent::Callback dismissCb;
++    std::function<std::vector<std::string>(int)> stayOpenCb;
+     std::vector<std::string> values;
+     int selected;
+     Animatable showOffset = 0;
+@@ -72,6 +73,13 @@ class Dropdown : public Box, private RecyclerDataSource
+     virtual AppletFrame* getAppletFrame() override;
+     virtual View* getParentNavigationDecision(View* from, View* newFocus, FocusDirection direction) override;
+ 
++    // Keeps the dropdown open after a selection. The callback gets the selected index and
++    // returns the new values. An empty list closes the dropdown as usual.
++    void setStayOpen(std::function<std::vector<std::string>(int)> update)
++    {
++        this->stayOpenCb = update;
++    }
++
+     Event<RecyclerCell*> *getCellFocusDidChangeEvent() {
+         return &cellFocusDidChangeEvent;
+     }
+diff --git a/library/lib/views/dropdown.cpp b/library/lib/views/dropdown.cpp
+index d32b3eb6..36c78968 100644
+--- a/library/lib/views/dropdown.cpp
++++ b/library/lib/views/dropdown.cpp
+@@ -146,6 +146,20 @@ RecyclerCell* Dropdown::cellForRow(RecyclerFrame* recycler, IndexPath index)
+ 
+ void Dropdown::didSelectRowAt(RecyclerFrame* recycler, IndexPath index)
+ {
++    if (this->stayOpenCb)
++    {
++        std::vector<std::string> newValues = this->stayOpenCb(index.row);
++        if (newValues.size() == this->values.size())
++        {
++            // The rows stay the same. Only the text of the selected row can change.
++            this->values = newValues;
++            RadioCell* cell = dynamic_cast<RadioCell*>(Application::getCurrentFocus());
++            if (cell && cell->getIndexPath().row == index.row)
++                cell->title->setText(this->values[index.row]);
++            return;
++        }
++    }
++
+     this->cb(index.row);
+     Application::popActivity(TransitionAnimation::FADE, [this, index]
+         { this->dismissCb(index.row); });

@@ -51,6 +51,7 @@ private:
     // remains, from 1 to 0.
     void drawPrompt(NVGcontext* vg, const std::string& label, float right, float bottom, float remaining);
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
+    std::vector<std::string> optionItems();
     void openOptions();
     void openAudioTracks();
     // The time of the broadcast that plays: the time now, or an earlier time when live TV is behind.
