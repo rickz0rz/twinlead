@@ -23,6 +23,8 @@
 
 namespace twinlead {
 
+struct TuneTiming;
+
 struct PlayItem {
     std::string title;     // For example "2.1 WAAA".
     std::string subtitle;  // For example the program that is on now.
@@ -145,6 +147,8 @@ private:
     void saveProgress(bool force, std::function<void()> then = nullptr);
     // Tells the server each 10 seconds that the live stream still plays, when the backend needs it.
     void reportLiveStream();
+    // Writes the times of the current channel change to the log, with its result.
+    void endTuneTiming(const char* result);
 
     PlayQueue queue_;
     bool active_ = false;
@@ -164,6 +168,9 @@ private:
     brls::Time nextSaveTime = 0;
     bool watchedSent = false;
     bool ended = false;  // The current recording played to its end.
+    // The times of the channel change that has no first frame yet. Null when there is none.
+    std::shared_ptr<TuneTiming> tuneTiming_;
+    int tuneCount_ = 0;
 
     static PlaybackSession* created;  // Null before the first use.
     brls::VoidEvent itemChangedEvent;

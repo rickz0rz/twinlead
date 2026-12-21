@@ -41,6 +41,7 @@ enum class PlayerEvent {
     FileLoaded,  // The stream is open and the first frame comes soon.
     Ended,       // The stream ended normally.
     Failed,      // The stream did not open or stopped with an error. Read lastError().
+    FirstFrame,  // The first frame of the stream after a load. An estimate: mpv starts the playback.
 };
 
 class MpvPlayer {

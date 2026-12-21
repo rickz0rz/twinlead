@@ -25,6 +25,13 @@ std::timed_mutex& tunerMutex()
 
 constexpr auto kTunerWait = std::chrono::seconds(5);
 
+// A monotonic time in microseconds, for the times of channel changes.
+int64_t monotonicUs()
+{
+    return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
+        .count();
+}
+
 // Stops a live stream. Call it on a worker thread, with the tuner lock.
 void stopStream(const std::shared_ptr<twinlead::LiveStream>& stream)
 {
@@ -56,6 +63,15 @@ constexpr double kWatchedRemainingSeconds = 120;
 constexpr brls::Time kReportIntervalUs = 10 * 1000 * 1000;
 
 }  // namespace
+
+// The times of one channel change. The UI thread sets selectedUs. The worker thread sets the
+// other times. A time is 0 until the step occurs.
+struct TuneTiming {
+    int number = 0;
+    int64_t selectedUs = 0;
+    std::atomic<int64_t> workerStartUs{0};
+    std::atomic<int64_t> streamOpenUs{0};
+};
 
 PlaybackSession* PlaybackSession::created = nullptr;
 
@@ -158,6 +174,14 @@ void PlaybackSession::play(size_t index)
     *playToken = playCount;
     opening_ = false;
     openError_.clear();
+    if (tuneTiming_) {
+        endTuneTiming("cancelled");
+    }
+    if (item.url.empty() && item.live) {
+        tuneTiming_ = std::make_shared<TuneTiming>();
+        tuneTiming_->number = ++tuneCount_;
+        tuneTiming_->selectedUs = monotonicUs();
+    }
     if (item.url.empty() && (item.live || item.open)) {
         MpvPlayer::instance().stop();
         // The open of the next channel first stops this stream.
@@ -197,6 +221,9 @@ void PlaybackSession::stop()
     playCount++;
     *playToken = playCount;
     opening_ = false;
+    if (tuneTiming_) {
+        endTuneTiming("cancelled");
+    }
     stopLiveStream();
     ImageCache::instance().setPaused(false);
     brls::Application::getPlatform()->disableScreenDimming(false, "", "twinlead");
@@ -220,6 +247,16 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
 {
     if (!active_) {
         return;
+    }
+    if (playerEvent == PlayerEvent::FirstFrame) {
+        // A stream that the backend did not open yet has no first frame. The event is late.
+        if (tuneTiming_ && tuneTiming_->streamOpenUs != 0) {
+            endTuneTiming("ok");
+        }
+        return;
+    }
+    if (playerEvent == PlayerEvent::Failed && tuneTiming_) {
+        endTuneTiming("failed");
     }
     if (playerEvent == PlayerEvent::Ended && behindLive()) {
         // The server closed the stream during a long pause. The buffer has no more video.
@@ -283,7 +320,11 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
     bool live = queue_.items[index].live;
     int count = playCount;
     auto token = playToken;
-    brls::async([this, backend, channel, openItem, startSeconds, live, count, token, previous]() {
+    auto timing = tuneTiming_;
+    brls::async([this, backend, channel, openItem, startSeconds, live, count, token, previous, timing]() {
+        if (timing) {
+            timing->workerStartUs = monotonicUs();
+        }
         std::shared_ptr<twinlead::LiveStream> stream;
         std::string error;
         {
@@ -300,6 +341,9 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
             }
             try {
                 stream = openItem ? openItem() : backend->open_channel(channel);
+                if (timing) {
+                    timing->streamOpenUs = monotonicUs();
+                }
             } catch (const std::exception& e) {
                 error = e.what();
             }
@@ -319,6 +363,9 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
             this->opening_ = false;
             if (!stream) {
                 brls::Logger::error("Cannot open the stream of {}: {}", channel.number, error);
+                if (this->tuneTiming_) {
+                    this->endTuneTiming("failed");
+                }
                 this->openError_ = error;
                 if (this->preview_) {
                     this->failPreview("main/player/open_error"_i18n);
@@ -333,6 +380,27 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
                                        stream->request().buffer_seconds, live);
         });
     });
+}
+
+void PlaybackSession::endTuneTiming(const char* result)
+{
+    auto timing = std::move(tuneTiming_);
+    tuneTiming_ = nullptr;
+    int64_t now = monotonicUs();
+    int64_t workerStart = timing->workerStartUs;
+    int64_t streamOpen = timing->streamOpenUs;
+    bool frame = std::string(result) == "ok";
+    // An interval that did not occur shows as "-".
+    auto ms = [](int64_t from, int64_t to) {
+        return from != 0 && to != 0 ? std::to_string((to - from) / 1000) : std::string("-");
+    };
+    auto backend = twinlead::backend();
+    // No URL and no address: the line names only the type of server and the stream format.
+    brls::Logger::info("Tune {}: {}. Queue {} ms, open {} ms, first frame {} ms, total {} ms. Server {}, format {}",
+                       timing->number, result, ms(timing->selectedUs, workerStart), ms(workerStart, streamOpen),
+                       frame ? ms(streamOpen, now) : std::string("-"), frame ? ms(timing->selectedUs, now) : std::string("-"),
+                       backend ? backend->server_type() : std::string("none"),
+                       twinlead::config().stream_format == "hls" ? "transcoded" : "original");
 }
 
 void PlaybackSession::stopLiveStream()

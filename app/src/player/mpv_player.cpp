@@ -304,6 +304,7 @@ void MpvPlayer::processEvents()
                 brls::Logger::info("mpv: first frame, {} ms after the load. Log writes since the load: {} lines, {} ms",
                                    (brls::getCPUTimeUsec() - loadStartUs_) / 1000, log_timing::lines - loadLogLines_,
                                    (log_timing::writeUs - loadLogWriteUs_) / 1000);
+                event.fire(PlayerEvent::FirstFrame);
             }
             break;
 
@@ -441,6 +442,8 @@ void MpvPlayer::load(const std::string& url, double startSeconds, const std::vec
 void MpvPlayer::stop()
 {
     loading_ = false;
+    // A late event of the stopped stream must not count as the first frame of the next stream.
+    waitingFirstFrame_ = false;
     command({"stop"});
 }
 
