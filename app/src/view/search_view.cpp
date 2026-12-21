@@ -244,7 +244,8 @@ void SearchView::search(const std::string& value)
     auto recordings = twinlead::recordings();
     auto cached = recordingList;
     auto viewAlive = alive;
-    brls::async([this, backend, recordings, cached, query, number, viewAlive]() {
+    int generation = twinlead::server_generation();
+    brls::async([this, backend, recordings, cached, query, number, viewAlive, generation]() {
         std::shared_ptr<twinlead::RecordingList> list = cached;
         std::vector<twinlead::GuideSearchResult> found;
         std::vector<twinlead::RecordingJob> jobs;
@@ -270,16 +271,17 @@ void SearchView::search(const std::string& value)
         }
         twinlead::RecordingList matched = list ? twinlead::match_recordings(*list, query) : twinlead::RecordingList{};
         brls::sync([this, list, matched = std::move(matched), found = std::move(found), jobs = std::move(jobs), error,
-                    query, number, viewAlive]() {
-            if (!*viewAlive) {
+                    query, number, viewAlive, generation]() {
+            // Results of an old server must not fill the cache of the new server.
+            if (!*viewAlive || generation != twinlead::server_generation()) {
                 return;
-            }
-            if (list) {
-                recordingList = list;
             }
             if (number != version) {
                 // A newer search started. Its results show instead.
                 return;
+            }
+            if (list) {
+                recordingList = list;
             }
             running.clear();
             brls::Logger::info("Search: {} recordings, {} airings", matched.episodes.size(), found.size());

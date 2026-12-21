@@ -206,7 +206,8 @@ void RecordingsView::load(bool live)
 
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
-    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames, live]() {
+    int generation = twinlead::server_generation();
+    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames, live, generation]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
         std::string error;
@@ -231,8 +232,13 @@ void RecordingsView::load(bool live)
                 brls::Logger::warning("Cannot get the recording jobs: {}", e.what());
             }
         }
-        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), error, live]() mutable {
+        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), error, live,
+                    generation]() mutable {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                // The recordings of an old server. The load for the new server is on the way.
+                return;
+            }
             if (!error.empty() && live && !this->list->getShows().empty()) {
                 brls::Logger::warning("Cannot get the recordings: {}", error);
                 return;
@@ -496,8 +502,9 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
     if (!recordings) {
         return;
     }
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, recordings, fileIds]() {
+    brls::async([ASYNC_TOKEN, recordings, fileIds, generation]() {
         std::string error;
         size_t deleted = 0;
         for (const auto& id : fileIds) {
@@ -510,8 +517,12 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
                 brls::Logger::error("Cannot delete recording {}: {}", id, error);
             }
         }
-        brls::sync([ASYNC_TOKEN, deleted, error]() {
+        brls::sync([ASYNC_TOKEN, deleted, error, generation]() {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                // The words and the list belong to another server now.
+                return;
+            }
             if (!error.empty()) {
                 brls::Application::notify("main/recordings/change_error"_i18n);
             } else {
@@ -528,8 +539,9 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
     if (!recordings) {
         return;
     }
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, recordings, fileId, watched]() {
+    brls::async([ASYNC_TOKEN, recordings, fileId, watched, generation]() {
         std::string error;
         try {
             // "Not watched" also starts the recording again from the start.
@@ -537,8 +549,11 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
         } catch (const std::exception& e) {
             error = e.what();
         }
-        brls::sync([ASYNC_TOKEN, fileId, watched, error]() {
+        brls::sync([ASYNC_TOKEN, fileId, watched, error, generation]() {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                return;
+            }
             if (!error.empty()) {
                 brls::Logger::error("Cannot change the watch state of recording {}: {}", fileId, error);
                 brls::Application::notify("main/recordings/change_error"_i18n);

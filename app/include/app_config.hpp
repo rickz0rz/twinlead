@@ -90,6 +90,10 @@ AppConfig load_config(int argc, char* argv[]);
 
 // The backend for the configured server, or null when no server is configured.
 std::shared_ptr<twinlead::Backend> backend();
+// Changes each time that the app uses a new backend: for another server, another account or other
+// backend options. Capture it with the backend before a request. If it changed when the result
+// arrives, the result is from an old server. Do not show it.
+int server_generation();
 // Makes the backend of the server of the configuration. Call it after set_config().
 void start_backend();
 

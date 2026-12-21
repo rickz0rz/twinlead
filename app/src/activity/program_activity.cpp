@@ -163,8 +163,9 @@ void ProgramView::loadPass()
         return;
     }
     twinlead::Airing value = airing;
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, backend, value]() {
+    brls::async([ASYNC_TOKEN, backend, value, generation]() {
         std::optional<twinlead::RecordingRule> found;
         std::string error;
         try {
@@ -172,8 +173,11 @@ void ProgramView::loadPass()
         } catch (const std::exception& e) {
             error = e.what();
         }
-        brls::sync([ASYNC_TOKEN, found, error]() {
+        brls::sync([ASYNC_TOKEN, found, error, generation]() {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                return;
+            }
             if (!error.empty()) {
                 brls::Logger::warning("Cannot get the recording rules: {}", error);
                 return;

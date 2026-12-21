@@ -23,6 +23,7 @@ namespace {
 std::shared_ptr<twinlead::Backend> g_backend;
 AppConfig g_config;
 brls::VoidEvent g_server_changed;
+int g_server_generation = 0;
 brls::VoidEvent g_schedule_changed;
 brls::VoidEvent g_recordings_changed;
 // The live updates of the current server. The number changes with each backend, so that a
@@ -294,6 +295,7 @@ void start_live_updates()
 void set_backend(std::shared_ptr<twinlead::Backend> backend)
 {
     g_backend = std::move(backend);
+    ++g_server_generation;
     start_live_updates();
     if (g_backend && g_config.server_type == "plex") {
         std::string prefix = g_config.server_url;
@@ -362,6 +364,8 @@ AppConfig load_config(int argc, char* argv[])
 }
 
 std::shared_ptr<twinlead::Backend> backend() { return g_backend; }
+
+int server_generation() { return g_server_generation; }
 
 void start_backend() { set_backend(make_backend(g_config)); }
 

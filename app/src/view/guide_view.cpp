@@ -143,6 +143,9 @@ GuideView::GuideView()
     serverChanged = twinlead::server_changed()->subscribe([this]() {
         allRows.clear();
         collections.clear();
+        jobs.clear();
+        // A request to the old server can be open. Its result is ignored, so it does not clear this.
+        loadingMore = false;
         grid->setRows({}, 0, 0);
         this->load();
     });
@@ -597,8 +600,9 @@ void GuideView::load()
     int64_t start = (int64_t)std::time(nullptr);
     start -= start % kStepSeconds;
 
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, start]() {
+    brls::async([ASYNC_TOKEN, client, start, generation]() {
         std::vector<GuideRow> rows;
         std::vector<twinlead::ChannelCollection> collections;
         std::string error;
@@ -615,9 +619,14 @@ void GuideView::load()
                 brls::Logger::warning("Cannot get the channel collections: {}", e.what());
             }
         }
-        brls::sync([ASYNC_TOKEN, rows = std::move(rows), collections = std::move(collections), error,
-                    start]() mutable {
+        brls::sync([ASYNC_TOKEN, rows = std::move(rows), collections = std::move(collections), error, start,
+                    generation]() mutable {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                // The guide of an old server. The load for the new server is on the way.
+                brls::Logger::info("Guide: ignore the result from the previous server");
+                return;
+            }
             if (!error.empty()) {
                 brls::Logger::error("Cannot get the guide: {}", error);
                 this->showMessage("main/guide/error"_i18n + "\n" + error);
@@ -648,16 +657,21 @@ void GuideView::loadMore(int64_t from)
         return;
     }
     loadingMore = true;
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, from]() {
+    brls::async([ASYNC_TOKEN, client, from, generation]() {
         std::vector<twinlead::GuideChannel> more;
         try {
             more = client->guide(from, kChunkSeconds);
         } catch (const std::exception& e) {
             brls::Logger::warning("Cannot get more of the guide: {}", e.what());
         }
-        brls::sync([ASYNC_TOKEN, more = std::move(more), from]() {
+        brls::sync([ASYNC_TOKEN, more = std::move(more), from, generation]() {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                // The server change cleared loadingMore. A request to the new server can set it now.
+                return;
+            }
             this->loadingMore = false;
             if (!more.empty()) {
                 addAiringsToRows(this->allRows, more);
@@ -675,8 +689,9 @@ void GuideView::loadJobs()
     if (!backend) {
         return;
     }
+    int generation = twinlead::server_generation();
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, backend]() {
+    brls::async([ASYNC_TOKEN, backend, generation]() {
         std::vector<twinlead::RecordingJob> result;
         std::string error;
         try {
@@ -684,8 +699,11 @@ void GuideView::loadJobs()
         } catch (const std::exception& e) {
             error = e.what();
         }
-        brls::sync([ASYNC_TOKEN, result = std::move(result), error]() mutable {
+        brls::sync([ASYNC_TOKEN, result = std::move(result), error, generation]() mutable {
             ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                return;
+            }
             if (!error.empty()) {
                 // The guide works without the marks.
                 brls::Logger::warning("Cannot get the recording jobs: {}", error);
