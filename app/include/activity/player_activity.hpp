@@ -53,7 +53,8 @@ private:
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
     std::vector<std::string> optionItems();
     void openOptions();
-    void openAudioTracks();
+    void openCaptionStyles(brls::Dropdown* options);
+    void openAudioTracks(brls::Dropdown* options);
     // The time of the broadcast that plays: the time now, or an earlier time when live TV is behind.
     int64_t broadcastTime() const;
     // The airing of the current live item at the broadcast time, or null.

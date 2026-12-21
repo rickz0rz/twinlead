@@ -496,24 +496,20 @@ std::vector<std::string> PlayerView::optionItems()
 
 void PlayerView::openOptions()
 {
-    // The audio row opens the list of tracks after this menu closes.
-    auto* dropdown = new brls::Dropdown("main/player/options"_i18n, optionItems(), [this](int selected) {
-        if (selected == 2) {
-            brls::sync([this]() { this->openAudioTracks(); });
-        }
-    });
-    // The other rows change a value. The menu stays open and shows the new value.
-    dropdown->setStayOpen([this](int selected) -> std::vector<std::string> {
+    // An on/off row changes its value at once. A row with more values opens a list on top of the
+    // menu. The menu stays open in both cases and shows the new value. B closes it.
+    auto* dropdown = new brls::Dropdown("main/player/options"_i18n, optionItems(), [](int) {});
+    dropdown->setStayOpen([this, dropdown](int selected) -> std::vector<std::string> {
         switch (selected) {
         case 0:
             MpvPlayer::instance().toggleCaptions();
             break;
-        case 1: {
-            bool background = !MpvPlayer::instance().captionBackground();
-            MpvPlayer::instance().setCaptionBackground(background);
-            twinlead::save_caption_style(background ? "background" : "outline");
+        case 1:
+            brls::sync([this, dropdown]() { this->openCaptionStyles(dropdown); });
             break;
-        }
+        case 2:
+            brls::sync([this, dropdown]() { this->openAudioTracks(dropdown); });
+            break;
         case 3:
             showTechnicalInfo = !showTechnicalInfo;
             technicalInfoTime = 0;
@@ -522,14 +518,31 @@ void PlayerView::openOptions()
             commercialSkip = !commercialSkip;
             break;
         default:
-            return {};
+            break;
         }
         return optionItems();
     });
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 
-void PlayerView::openAudioTracks()
+void PlayerView::openCaptionStyles(brls::Dropdown* options)
+{
+    std::vector<std::string> names = {"main/player/caption_outline"_i18n, "main/player/caption_background"_i18n};
+    int current = MpvPlayer::instance().captionBackground() ? 1 : 0;
+    auto* dropdown = new brls::Dropdown(
+        "main/player/caption_style"_i18n, names,
+        [](int selected) {
+            if (selected == 0 || selected == 1) {
+                bool background = selected == 1;
+                MpvPlayer::instance().setCaptionBackground(background);
+                twinlead::save_caption_style(background ? "background" : "outline");
+            }
+        },
+        current, [this, options](int) { options->setValue(1, optionItems()[1]); });
+    brls::Application::pushActivity(new brls::Activity(dropdown));
+}
+
+void PlayerView::openAudioTracks(brls::Dropdown* options)
 {
     auto tracks = MpvPlayer::instance().tracks("audio");
     if (tracks.empty()) {
@@ -551,7 +564,13 @@ void PlayerView::openAudioTracks()
                 MpvPlayer::instance().selectAudioTrack(tracks[selected].id);
             }
         },
-        selectedIndex);
+        selectedIndex,
+        [this, options, tracks](int selected) {
+            // mpv changes the track a moment later. The row shows the selected track at once.
+            if (selected >= 0 && selected < (int)tracks.size()) {
+                options->setValue(2, "main/player/audio"_i18n + ": " + trackName(tracks[selected]));
+            }
+        });
     brls::Application::pushActivity(new brls::Activity(dropdown));
 }
 

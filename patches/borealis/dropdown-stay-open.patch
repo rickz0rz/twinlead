@@ -1,5 +1,5 @@
 diff --git a/library/include/borealis/views/dropdown.hpp b/library/include/borealis/views/dropdown.hpp
-index 751239c4..b626df7a 100644
+index 751239c4..39761515 100644
 --- a/library/include/borealis/views/dropdown.hpp
 +++ b/library/include/borealis/views/dropdown.hpp
 @@ -49,6 +49,7 @@ class Dropdown : public Box, private RecyclerDataSource
@@ -10,7 +10,7 @@ index 751239c4..b626df7a 100644
      std::vector<std::string> values;
      int selected;
      Animatable showOffset = 0;
-@@ -72,6 +73,13 @@ class Dropdown : public Box, private RecyclerDataSource
+@@ -72,6 +73,20 @@ class Dropdown : public Box, private RecyclerDataSource
      virtual AppletFrame* getAppletFrame() override;
      virtual View* getParentNavigationDecision(View* from, View* newFocus, FocusDirection direction) override;
  
@@ -19,16 +19,23 @@ index 751239c4..b626df7a 100644
 +    void setStayOpen(std::function<std::vector<std::string>(int)> update)
 +    {
 +        this->stayOpenCb = update;
++        // A dropdown that stays open is a menu. Its rows show their values as text, not with a check.
++        this->selected = -1;
++        this->recycler->reloadData();
 +    }
++
++    // Changes the text of a row. Use it when the dropdown stays open, for example after a
++    // second dropdown on top of it closes.
++    void setValue(int row, std::string text);
 +
      Event<RecyclerCell*> *getCellFocusDidChangeEvent() {
          return &cellFocusDidChangeEvent;
      }
 diff --git a/library/lib/views/dropdown.cpp b/library/lib/views/dropdown.cpp
-index d32b3eb6..36c78968 100644
+index d32b3eb6..e34c7363 100644
 --- a/library/lib/views/dropdown.cpp
 +++ b/library/lib/views/dropdown.cpp
-@@ -146,6 +146,20 @@ RecyclerCell* Dropdown::cellForRow(RecyclerFrame* recycler, IndexPath index)
+@@ -146,11 +146,35 @@ RecyclerCell* Dropdown::cellForRow(RecyclerFrame* recycler, IndexPath index)
  
  void Dropdown::didSelectRowAt(RecyclerFrame* recycler, IndexPath index)
  {
@@ -49,3 +56,18 @@ index d32b3eb6..36c78968 100644
      this->cb(index.row);
      Application::popActivity(TransitionAnimation::FADE, [this, index]
          { this->dismissCb(index.row); });
+ }
+ 
++void Dropdown::setValue(int row, std::string text)
++{
++    if (row < 0 || row >= (int)this->values.size())
++        return;
++    this->values[row] = text;
++    RadioCell* cell = dynamic_cast<RadioCell*>(Application::getCurrentFocus());
++    if (cell && cell->getIndexPath().row == row)
++        cell->title->setText(text);
++}
++
+ AppletFrame* Dropdown::getAppletFrame()
+ {
+     return applet;
