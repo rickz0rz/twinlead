@@ -59,6 +59,39 @@ std::vector<RecordedShow> makeShows(std::vector<twinlead::Show> shows, std::vect
     return result;
 }
 
+// The "Continue Watching" entry: the episodes that Play continues, the newest first. Empty when
+// there are none. The episodes also stay in their shows.
+std::vector<RecordedShow> makeContinueWatching(const std::vector<RecordedShow>& shows)
+{
+    RecordedShow entry;
+    for (const auto& show : shows) {
+        for (const auto& episode : show.episodes) {
+            if (resumesPlay(episode)) {
+                entry.episodes.push_back(episode);
+            }
+        }
+    }
+    if (entry.episodes.empty()) {
+        return {};
+    }
+    std::sort(entry.episodes.begin(), entry.episodes.end(), [](const twinlead::Episode& a, const twinlead::Episode& b) {
+        return a.created_at_ms > b.created_at_ms;
+    });
+    entry.continueWatching = true;
+    entry.show.id = "continue-watching";
+    entry.show.name = "main/recordings/continue_watching"_i18n;
+    // The image of the show of the newest episode.
+    for (const auto& show : shows) {
+        if (show.show.id == entry.episodes.front().show_id) {
+            entry.show.image_url = show.show.image_url;
+            break;
+        }
+    }
+    std::vector<RecordedShow> result;
+    result.push_back(std::move(entry));
+    return result;
+}
+
 // The "Upcoming" entry: the jobs of airings that have not ended, the earliest first. Empty when
 // there are none.
 std::vector<RecordedShow> makeUpcoming(std::vector<twinlead::RecordingJob> jobs)
@@ -209,6 +242,9 @@ void RecordingsView::load(bool live)
         try {
             auto found = recordings->list();
             shows = makeShows(std::move(found.shows), std::move(found.episodes));
+            auto unfinished = makeContinueWatching(shows);
+            shows.insert(shows.begin(), std::make_move_iterator(unfinished.begin()),
+                         std::make_move_iterator(unfinished.end()));
         } catch (const std::exception& e) {
             error = e.what();
         }
@@ -216,8 +252,9 @@ void RecordingsView::load(bool live)
         if (error.empty() && backend) {
             try {
                 auto upcoming = makeUpcoming(backend->scheduled_recordings());
-                shows.insert(shows.begin(), std::make_move_iterator(upcoming.begin()),
-                             std::make_move_iterator(upcoming.end()));
+                // Upcoming comes after Continue Watching.
+                auto at = shows.begin() + (!shows.empty() && shows.front().continueWatching ? 1 : 0);
+                shows.insert(at, std::make_move_iterator(upcoming.begin()), std::make_move_iterator(upcoming.end()));
                 if (needNames && client) {
                     for (const auto& channel : client->channels()) {
                         names.emplace(channel.number, channel);
@@ -362,6 +399,8 @@ void RecordingsView::play(size_t showIndex, size_t episodeIndex, bool fromStart)
     if (fromStart) {
         queue.items[0].startSeconds = 0;
     }
+    brls::Logger::info("Play the recording {} from {} at {:.0f} s", episode.id, shows[showIndex].show.id,
+                       queue.items[0].startSeconds);
     // Show the new watch positions after the player closes. The save can end after this view
     // closes, so check that the view still exists.
     queue.onClose = [this, alive = std::weak_ptr<bool>(alive)]() {
@@ -425,7 +464,7 @@ void RecordingsView::showOptions()
     bool canDelete = recordings && recordings->can_delete();
 
     if (!episode) {
-        if (!canDelete) {
+        if (!canDelete || entry.continueWatching) {
             // The only action for a show is a delete.
             return;
         }
@@ -454,7 +493,7 @@ void RecordingsView::showOptions()
 
     bool watched = episode->watched;
     std::string fileId = episode->id;
-    std::string name = entry.show.name;
+    std::string name = entry.continueWatching ? episode->title : entry.show.name;
     std::string numbers = shortSeasonEpisode(*episode);
     if (!episode->episode_title.empty()) {
         name += " - " + episode->episode_title;

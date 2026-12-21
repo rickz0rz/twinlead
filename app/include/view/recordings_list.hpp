@@ -20,6 +20,8 @@ struct RecordedShow {
     std::vector<twinlead::Episode> episodes;  // The newest first.
     // The "Upcoming" entry has jobs and no episodes. The earliest job first.
     bool upcoming = false;
+    // The "Continue Watching" entry: the episodes of all shows that Play continues.
+    bool continueWatching = false;
     std::vector<twinlead::RecordingJob> jobs;
 
     size_t itemCount() const { return upcoming ? jobs.size() : episodes.size(); }
@@ -67,7 +69,9 @@ private:
     void focusChanged();
     int visibleRows();
     void drawShow(NVGcontext* vg, size_t index, float x, float y, float width);
-    void drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y, float width);
+    // withShow adds the name of the show, for an entry with episodes of more than one show.
+    void drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y, float width,
+                     bool withShow = false);
     void drawJob(NVGcontext* vg, const twinlead::RecordingJob& job, bool focused, float x, float y, float width);
 
     std::vector<RecordedShow> shows;

@@ -398,7 +398,7 @@ void RecordingsList::draw(NVGcontext* vg, float x, float y, float width, float h
         if (entry.upcoming) {
             drawJob(vg, entry.jobs[i], focused, episodeX, rowY, episodeWidth);
         } else {
-            drawEpisode(vg, entry.episodes[i], focused, episodeX, rowY, episodeWidth);
+            drawEpisode(vg, entry.episodes[i], focused, episodeX, rowY, episodeWidth, entry.continueWatching);
         }
     }
 }
@@ -457,7 +457,7 @@ void RecordingsList::drawShow(NVGcontext* vg, size_t index, float x, float y, fl
 }
 
 void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episode, bool focused, float x, float y,
-                                 float width)
+                                 float width, bool withShow)
 {
     if (focused) {
         drawFocusedRow(vg, x, y, width, kRowHeight);
@@ -478,6 +478,9 @@ void RecordingsList::drawEpisode(NVGcontext* vg, const twinlead::Episode& episod
     std::string numbers = shortSeasonEpisode(episode);
     std::string name = episode.episode_title.empty() ? episode.title : episode.episode_title;
     std::string line = numbers.empty() ? name : numbers + "   " + name;
+    if (withShow && !episode.episode_title.empty()) {
+        line = episode.title + "   " + line;
+    }
 
     std::string details = recordedDate(episode);
     if (episode.duration > 0) {

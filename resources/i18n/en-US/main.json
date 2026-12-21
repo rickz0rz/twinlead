@@ -222,7 +222,8 @@
     "upcoming_hint@jellyfin": "Select a recording to see its details, cancel it, or skip an airing from a series recording.",
     "details": "Details",
     "refresh": "Refresh",
-    "not_supported": "twinlead can't show the recordings of this server yet."
+    "not_supported": "twinlead can't show the recordings of this server yet.",
+    "continue_watching": "Continue Watching"
   },
   "server": {
     "lost": "Couldn't reach {}. Trying again...",

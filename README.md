@@ -189,7 +189,9 @@ On Now shows a tile for each channel of the guide filter, in the order of the gu
 
 In the library:
 
-The first entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel a recording of one airing. With a Channels DVR or Jellyfin server, you can also skip an airing of a series.
+"Continue Watching" is the first entry when some recordings are not finished. It lists them from all shows, the newest recording first. Each recording shows its progress and the minutes left. Press A to continue a recording, or X to start it again. A recording leaves the list when you watch it to the end, mark it as watched, or delete it.
+
+The next entry is "Upcoming" when the server has scheduled recordings. It lists them, the earliest first. Press A on a recording to see its details. There you can cancel a recording of one airing. With a Channels DVR or Jellyfin server, you can also skip an airing of a series.
 
 | Button | Function |
 |---|---|
