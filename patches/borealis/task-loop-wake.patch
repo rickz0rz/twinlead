@@ -1,0 +1,105 @@
+diff --git a/library/include/borealis/core/thread.hpp b/library/include/borealis/core/thread.hpp
+index c300576d..65cd1d91 100644
+--- a/library/include/borealis/core/thread.hpp
++++ b/library/include/borealis/core/thread.hpp
+@@ -19,6 +19,7 @@
+ #include <unistd.h>
+ 
+ #include <chrono>
++#include <condition_variable>
+ #include <functional>
+ #include <mutex>
+ #include <thread>
+@@ -112,6 +113,8 @@ class Threading
+     inline static std::vector<std::function<void()>> m_sync_functions;
+ 
+     inline static std::mutex m_async_mutex;
++    // Wakes the task loop when a task arrives or the loop must stop. Use m_async_mutex with it.
++    inline static std::condition_variable m_async_condition;
+     inline static std::vector<std::function<void()>> m_async_tasks;
+ 
+     inline static std::mutex m_delay_mutex;
+@@ -119,7 +122,8 @@ class Threading
+     inline static std::set<size_t> m_delay_cancel_set;
+     inline static size_t m_delay_index = 0;
+ 
+-    inline static volatile bool task_loop_active = true;
++    // Guarded by m_async_mutex.
++    inline static bool task_loop_active = true;
+ 
+     static void* task_loop(void* a);
+     static void std_task_loop();
+diff --git a/library/lib/core/thread.cpp b/library/lib/core/thread.cpp
+index 3a5162bd..7a07d434 100644
+--- a/library/lib/core/thread.cpp
++++ b/library/lib/core/thread.cpp
+@@ -72,8 +72,11 @@ void Threading::sync(const std::function<void()>& func)
+ 
+ void Threading::async(const std::function<void()>& task)
+ {
+-    std::lock_guard<std::mutex> guard(m_async_mutex);
+-    m_async_tasks.push_back(task);
++    {
++        std::lock_guard<std::mutex> guard(m_async_mutex);
++        m_async_tasks.push_back(task);
++    }
++    m_async_condition.notify_one();
+ }
+ 
+ size_t Threading::delay(long milliseconds, const std::function<void()>& func)
+@@ -169,13 +172,20 @@ void Threading::performSyncTasks()
+ 
+ void Threading::start()
+ {
+-    task_loop_active = true;
++    {
++        std::lock_guard<std::mutex> guard(m_async_mutex);
++        task_loop_active = true;
++    }
+     start_task_loop();
+ }
+ 
+ void Threading::stop()
+ {
+-    task_loop_active = false;
++    {
++        std::lock_guard<std::mutex> guard(m_async_mutex);
++        task_loop_active = false;
++    }
++    m_async_condition.notify_one();
+ 
+ #ifdef BOREALIS_USE_STD_THREAD
+     task_loop_thread->join();
+@@ -190,21 +200,25 @@ void Threading::std_task_loop() {
+ }
+ void* Threading::task_loop(void* a)
+ {
+-    while (task_loop_active)
++    while (true)
+     {
+         std::vector<std::function<void()>> m_tasks_copy;
+         {
+-            std::lock_guard<std::mutex> guard(m_async_mutex);
+-            m_tasks_copy = m_async_tasks;
+-            m_async_tasks.clear();
++            // Wait for a task or for the stop, not for a fixed time. The tasks run in the order
++            // of submission, without the lock.
++            std::unique_lock<std::mutex> lock(m_async_mutex);
++            m_async_condition.wait(lock, [] { return !task_loop_active || !m_async_tasks.empty(); });
++            if (!task_loop_active)
++            {
++                break;
++            }
++            m_tasks_copy.swap(m_async_tasks);
+         }
+ 
+-        for (auto task : m_tasks_copy)
++        for (auto& task : m_tasks_copy)
+         {
+             task();
+         }
+-
+-        retro_sleep(500);
+     }
+     return NULL;
+ }
