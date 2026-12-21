@@ -116,6 +116,22 @@ public:
     // Why the server could not open the channel. Empty when it could.
     const std::string& openError() const { return openError_; }
 
+    // The kind of the last failure. The recovery screen gives guidance for Tuner and SignIn.
+    enum class Failure { None, Temporary, Tuner, SignIn };
+    Failure failure() const { return failure_; }
+    // The text for the viewer about the last failure that the session did not recover. Empty when
+    // there is none.
+    const std::string& failureText() const { return failureText_; }
+    // True while the session opens the stream again after an interruption.
+    bool recovering() const { return recovering_; }
+    // True when the recovery screen can offer "Try Transcoding": the stream is in the original
+    // format and the server can convert it.
+    bool canTryTranscoding() const;
+    // Opens the current item again after a failure. A recording continues at the position where it
+    // stopped. With a format, only this attempt uses it. The viewer selects it on the recovery
+    // screen. A failure of this attempt shows the recovery screen again, with no automatic retry.
+    void retry(std::optional<twinlead::StreamFormat> format = std::nullopt);
+
     // The length of the recording that plays, in seconds. 0 when it is not known.
     double length() const;
 
@@ -163,6 +179,12 @@ private:
     void retryWatchUpdates();
     // Writes the times of the current channel change to the log, with its result.
     void endTuneTiming(const char* result);
+    // Handles an interruption: a failure, or an unexpected end of live TV. For a temporary failure,
+    // it opens the stream again one time, after a short wait. Returns true when it does. Else the
+    // caller reports the failure.
+    bool recover(Failure failure, const std::string& reason);
+    // Plays the current item again, in the format or in the format of the last attempt.
+    void reopen(std::optional<twinlead::StreamFormat> format);
 
     PlayQueue queue_;
     bool active_ = false;
@@ -170,6 +192,15 @@ private:
     bool opening_ = false;
     std::string openError_;
     twinlead::StreamFormat attemptFormat_ = twinlead::StreamFormat::Original;
+    // Recovery. Each interruption gets one automatic retry. The retry is available again after
+    // 30 seconds of normal playback, and when the viewer plays another item.
+    Failure failure_ = Failure::None;
+    std::string failureText_;
+    bool retryUsed_ = false;
+    bool recovering_ = false;
+    bool recoveryPlay_ = false;  // play() runs for a recovery, not for a selection of the viewer.
+    brls::Time normalSince_ = 0;
+    double lastPosition_ = 0;  // The last position of a recording, for the recovery.
     twinlead::LiveTimeline timeline_;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;

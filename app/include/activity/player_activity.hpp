@@ -53,6 +53,9 @@ private:
     void drawTechnicalInfo(NVGcontext* vg, float x, float y);
     std::vector<std::string> optionItems();
     void openOptions();
+    // After a failure that the session cannot recover: the reason, and Retry, Try Transcoding and
+    // a way back.
+    void openRecovery();
     void openCaptionStyles(brls::Dropdown* options);
     void openAudioTracks(brls::Dropdown* options);
     // The time of the broadcast that plays: the time now, or an earlier time when live TV is behind.

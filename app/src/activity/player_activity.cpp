@@ -187,6 +187,7 @@ PlayerView::PlayerView(PlayQueue queue)
     playerSubscription = session().getEvent()->subscribe([this](PlayerEvent event) {
         if (event == PlayerEvent::Failed) {
             this->showOsd();
+            this->openRecovery();
         } else if (event == PlayerEvent::Ended) {
             this->close();
         }
@@ -369,6 +370,28 @@ void PlayerView::measureHints(NVGcontext* vg)
         start = next;
     }
     nvgRestore(vg);
+}
+
+void PlayerView::openRecovery()
+{
+    std::string text = session().failureText();
+    if (session().failure() == PlaybackSession::Failure::Tuner) {
+        text += "\n\n" + "main/player/tuner_busy"_i18n;
+    } else if (session().failure() == PlaybackSession::Failure::SignIn) {
+        text += "\n\n" + "main/player/sign_in_error"_i18n;
+    }
+    auto* dialog = new brls::Dialog(text);
+    // The buttons act after the dialog closes.
+    dialog->addButton("main/player/retry"_i18n, []() { brls::sync([]() { session().retry(); }); });
+    if (session().canTryTranscoding()) {
+        dialog->addButton("main/player/try_transcoding"_i18n, []() {
+            brls::sync([]() { session().retry(twinlead::StreamFormat::Transcoded); });
+        });
+    }
+    bool live = session().active() && session().item().live;
+    dialog->addButton(live ? "main/player/return_to_guide"_i18n : "main/player/return_to_library"_i18n,
+                      [this]() { this->close(); });
+    dialog->open();
 }
 
 void PlayerView::close()
@@ -591,7 +614,11 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     // The status shows at all times when there is something to report.
     std::string statusText;
-    if (!session().openError().empty()) {
+    if (session().recovering()) {
+        statusText = "main/player/reconnecting"_i18n;
+    } else if (!session().failureText().empty()) {
+        statusText = session().failureText();
+    } else if (!session().openError().empty()) {
         statusText = "main/player/open_error"_i18n + "\n" + session().openError();
     } else if (session().opening()) {
         statusText = "main/player/tuning"_i18n;
@@ -612,6 +639,7 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
         showOsd();
     }
     bool osdVisible = brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty() ||
+                      !session().failureText().empty() ||
                       !session().openError().empty();
     osdShown = osdVisible;
     auto osdVisibility = osdVisible ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE;

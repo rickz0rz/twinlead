@@ -38,7 +38,16 @@
     "skip_commercial": "Skip Commercial",
     "go_to_live": "Go to Live",
     "tuning": "Tuning...",
-    "open_error": "Couldn't open the channel."
+    "open_error": "Couldn't open the channel.",
+    "reconnecting": "Reconnecting...",
+    "stream_ended": "The channel stopped sending video.",
+    "retry": "Retry",
+    "try_transcoding": "Try Transcoding",
+    "return_to_guide": "Return to Guide",
+    "return_to_library": "Return to Library",
+    "tuner_busy": "All tuners on your server are in use. Stop another stream or recording, then retry.",
+    "sign_in_error": "Your server didn't accept the sign-in. Sign in to the server again in Settings.",
+    "stream_stopped": "The recording stopped before its end."
   },
   "header": {
     "on_now": "on now",

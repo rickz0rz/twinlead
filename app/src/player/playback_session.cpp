@@ -6,6 +6,9 @@
 #include <mutex>
 
 #include "app_config.hpp"
+#include "twinlead/http.hpp"
+#include "twinlead/jellyfin/client.hpp"
+#include "twinlead/plex/client.hpp"
 #include "ui/image_cache.hpp"
 #include "ui/style.hpp"
 
@@ -54,6 +57,13 @@ void stopStreamLater(std::shared_ptr<twinlead::LiveStream> stream)
         stopStream(stream);
     });
 }
+
+// The wait before the automatic retry after an interruption. A short network failure can end in it.
+constexpr long kRetryDelayMs = 2000;
+// A recording that ends earlier than this before its length from the list was interrupted.
+constexpr double kEarlyEndSeconds = 60;
+// The automatic retry is available again after this time of normal playback.
+constexpr brls::Time kNormalPlaybackUs = 30 * 1000 * 1000;
 
 // The interval between two saves of the watch position of a recording.
 constexpr brls::Time kSaveIntervalUs = 10 * 1000 * 1000;
@@ -198,6 +208,15 @@ void PlaybackSession::play(size_t index, std::optional<twinlead::StreamFormat> f
     itemRecordings_ = twinlead::recordings();
     itemGeneration_ = twinlead::server_generation();
     attemptFormat_ = format.value_or(twinlead::saved_stream_format());
+    failure_ = Failure::None;
+    failureText_.clear();
+    normalSince_ = 0;
+    if (!recoveryPlay_) {
+        // The viewer selected the item. Its first interruption gets a retry again.
+        retryUsed_ = false;
+        recovering_ = false;
+        lastPosition_ = queue_.items[index].startSeconds;
+    }
     const auto& item = this->item();
     if (item.live) {
         twinlead::channel_played(item.channel.number);
@@ -266,7 +285,7 @@ void PlaybackSession::stop()
 bool PlaybackSession::canPreview() const
 {
     return style::layout().preview == twinlead::theme::PreviewPosition::Corner && active_ && item().live &&
-           openError_.empty() && MpvPlayer::instance().lastError().empty();
+           openError_.empty() && failureText_.empty() && MpvPlayer::instance().lastError().empty();
 }
 
 void PlaybackSession::moveToPreview()
@@ -282,6 +301,8 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
         return;
     }
     if (playerEvent == PlayerEvent::FirstFrame) {
+        // The recovery ends when the new stream shows video.
+        recovering_ = false;
         // A stream that the backend did not open yet has no first frame. The event is late.
         if (tuneTiming_ && tuneTiming_->streamOpenUs != 0) {
             endTuneTiming("ok");
@@ -292,10 +313,42 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
         endTuneTiming("failed");
     }
     if (playerEvent == PlayerEvent::Ended && behindLive()) {
-        // The server closed the stream during a long pause. The buffer has no more video.
+        // The server closed the stream during a long pause. The buffer has no more video. This is
+        // not an interruption, so it does not use the retry.
         brls::Logger::info("The stream ended {:.0f} s behind live. Open the channel again.", timeline_.behind());
-        play(queue_.index);
+        play(queue_.index, attemptFormat_);
         return;
+    }
+    if (playerEvent == PlayerEvent::Ended && item().live) {
+        // Live TV has no end. The server or the network stopped the stream.
+        if (recover(Failure::Temporary, "the live stream ended")) {
+            return;
+        }
+        failureText_ = "main/player/stream_ended"_i18n;
+        if (preview_) {
+            failPreview(failureText_);
+        } else {
+            event.fire(PlayerEvent::Failed);
+        }
+        return;
+    }
+    if (playerEvent == PlayerEvent::Ended && !item().live && item().durationSeconds > 0 &&
+        lastPosition_ < item().durationSeconds - kEarlyEndSeconds) {
+        // The stream of the recording stopped before the end of the recording.
+        if (recover(Failure::Temporary, fmt::format("the recording stopped at {:.0f} s", lastPosition_))) {
+            return;
+        }
+        failureText_ = "main/player/stream_stopped"_i18n;
+        event.fire(PlayerEvent::Failed);
+        return;
+    }
+    if (playerEvent == PlayerEvent::Failed) {
+        const std::string& error = MpvPlayer::instance().lastError();
+        bool signIn = error.find("401") != std::string::npos || error.find("403") != std::string::npos;
+        if (recover(signIn ? Failure::SignIn : Failure::Temporary, error)) {
+            return;
+        }
+        failureText_ = "main/player/error"_i18n + "\n" + error;
     }
     if (playerEvent == PlayerEvent::Ended) {
         ended = true;
@@ -309,6 +362,59 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
         return;
     }
     event.fire(playerEvent);
+}
+
+bool PlaybackSession::recover(Failure failure, const std::string& reason)
+{
+    failure_ = failure;
+    recovering_ = false;
+    normalSince_ = 0;
+    if (failure != Failure::Temporary || retryUsed_) {
+        brls::Logger::warning("Playback stopped: {}. No automatic retry.", reason);
+        return false;
+    }
+    retryUsed_ = true;
+    recovering_ = true;
+    brls::Logger::warning("Playback interrupted: {}. Open the stream again in {} ms.", reason, kRetryDelayMs);
+    int count = playCount;
+    brls::delay(kRetryDelayMs, [this, count]() {
+        // The viewer left or selected another item during the wait.
+        if (count != playCount || !active_) {
+            return;
+        }
+        reopen(std::nullopt);
+    });
+    return true;
+}
+
+void PlaybackSession::reopen(std::optional<twinlead::StreamFormat> format)
+{
+    auto& item = queue_.items[queue_.index];
+    if (!item.live && lastPosition_ > 0) {
+        item.startSeconds = lastPosition_;
+        brls::Logger::info("Continue the recording at {:.0f} s", lastPosition_);
+    }
+    recoveryPlay_ = true;
+    play(queue_.index, format ? format : std::optional<twinlead::StreamFormat>(attemptFormat_));
+    recoveryPlay_ = false;
+}
+
+bool PlaybackSession::canTryTranscoding() const
+{
+    auto backend = twinlead::backend();
+    return active_ && attemptFormat_ == twinlead::StreamFormat::Original && backend && backend->can_transcode() &&
+           (item().live || item().open);
+}
+
+void PlaybackSession::retry(std::optional<twinlead::StreamFormat> format)
+{
+    if (!active_) {
+        return;
+    }
+    brls::Logger::info("Retry {}", format == twinlead::StreamFormat::Transcoded ? "with transcoding" : "the stream");
+    retryUsed_ = true;
+    recovering_ = true;
+    reopen(format);
 }
 
 void PlaybackSession::failPreview(const std::string& error)
@@ -332,6 +438,24 @@ void PlaybackSession::update()
     auto& player = MpvPlayer::instance();
     // On a screen without the video, mpv must still go to its next frame.
     player.skipUnusedFrame();
+    // During a recovery, the playback is not normal until the first frame of the new stream.
+    bool normal = !recovering_ && !opening_ && openError_.empty() && failureText_.empty() &&
+                  player.lastError().empty() && !player.idle() && !player.loading() && !player.buffering() &&
+                  !player.paused();
+    if (normal) {
+        brls::Time now = brls::getCPUTimeUsec();
+        if (normalSince_ == 0) {
+            normalSince_ = now;
+        } else if (retryUsed_ && now - normalSince_ >= kNormalPlaybackUs) {
+            brls::Logger::info("Playback is normal again. The next interruption gets a retry.");
+            retryUsed_ = false;
+        }
+        if (!item().live && player.position() > 0) {
+            lastPosition_ = player.position();
+        }
+    } else {
+        normalSince_ = 0;
+    }
     ImageCache::instance().setPaused(player.loading());
     updateLive();
     saveProgress(false);
@@ -363,6 +487,7 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
         }
         std::shared_ptr<twinlead::LiveStream> stream;
         std::string error;
+        Failure failure = Failure::Temporary;
         {
             std::unique_lock<std::timed_mutex> lock(tunerMutex(), std::defer_lock);
             if (!lock.try_lock_for(kTunerWait)) {
@@ -380,6 +505,17 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
                 if (timing) {
                     timing->streamOpenUs = monotonicUs();
                 }
+            } catch (const twinlead::ApiError& e) {
+                error = e.what();
+                if (e.status() == 401 || e.status() == 403) {
+                    failure = Failure::SignIn;
+                }
+            } catch (const twinlead::plex::TuneError& e) {
+                error = e.what();
+                failure = Failure::Tuner;
+            } catch (const twinlead::jellyfin::TuneError& e) {
+                error = e.what();
+                failure = Failure::Tuner;
             } catch (const std::exception& e) {
                 error = e.what();
             }
@@ -388,7 +524,7 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
                 return;
             }
         }
-        brls::sync([this, stream, error, count, channel, startSeconds, live]() {
+        brls::sync([this, stream, error, failure, count, channel, startSeconds, live]() {
             if (count != this->playCount) {
                 // The session stopped or plays another item now. Free the tuner.
                 if (stream) {
@@ -403,6 +539,10 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
                     this->endTuneTiming("failed");
                 }
                 this->openError_ = error;
+                if (this->recover(failure, error)) {
+                    return;
+                }
+                this->failureText_ = "main/player/open_error"_i18n + "\n" + error;
                 if (this->preview_) {
                     this->failPreview("main/player/open_error"_i18n);
                 } else {
