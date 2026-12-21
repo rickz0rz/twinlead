@@ -96,6 +96,8 @@
   },
   "filter": {
     "title": "Filter",
+    "now": "Now",
+    "plus_24_hours": "+24 Hours",
     "all": "All Channels",
     "hd": "HD Channels",
     "sd": "SD Channels",

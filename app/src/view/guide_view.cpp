@@ -87,7 +87,7 @@ GuideView::GuideView()
     grid->onWatch = [this](size_t row) { watch(row); };
     grid->onChannel = [this](size_t row) { showChannel(row); };
     grid->onDetails = [this](size_t row, const twinlead::Airing& airing) { showDetails(row, airing); };
-    grid->onNeedMore = [this](int64_t from) { loadMore(from); };
+    grid->onNeedMore = [this](int64_t gapStart, int64_t needed, int64_t gapEnd) { loadMore(gapStart, needed, gapEnd); };
     grid->onFilters = [this]() { showFilters(); };
 
     this->registerAction("main/filter/title"_i18n, brls::BUTTON_Y, [this](brls::View*) {
@@ -146,7 +146,8 @@ GuideView::GuideView()
         jobs.clear();
         // A request to the old server can be open. Its result is ignored, so it does not clear this.
         loadingMore = false;
-        grid->setRows({}, 0, 0);
+        loadedRanges.clear();
+        grid->setRows({}, 0, {});
         this->load();
     });
     // The red dots follow the schedule of the server.
@@ -423,7 +424,9 @@ void GuideView::showScreens()
 void GuideView::showFilters()
 {
     const std::string& current = twinlead::config().guide_filter;
-    std::vector<std::string> items;
+    // The first items move the time line. The filters follow.
+    std::vector<std::string> items = {"main/filter/now"_i18n, "main/filter/plus_24_hours"_i18n};
+    constexpr int kTimeItems = 2;
     std::vector<std::string> ids;
     for (twinlead::GuideFilter filter : twinlead::kGuideFilters) {
         items.push_back(filterLabel(filter));
@@ -433,16 +436,26 @@ void GuideView::showFilters()
         items.push_back(collection.name);
         ids.push_back(kCollectionPrefix + collection.slug);
     }
-    int selected = 0;
+    int selected = kTimeItems;
     for (size_t i = 0; i < ids.size(); i++) {
         if (ids[i] == current) {
-            selected = (int)i;
+            selected = kTimeItems + (int)i;
         }
     }
     // The guide is the first screen, so it exists while the menu is open.
     auto* dropdown = new brls::Dropdown(
         "main/filter/title"_i18n, items,
         [this, ids](int index) {
+            if (index == 0) {
+                grid->jumpTo((int64_t)std::time(nullptr));
+                return;
+            }
+            if (index == 1) {
+                // The same channel, 24 hours later than the focus.
+                grid->jumpTo(grid->focusTime() + 24 * 60 * 60);
+                return;
+            }
+            index -= kTimeItems;
             if (index < 0 || index >= (int)ids.size()) return;
             save_guide_filter(ids[index]);
             applyFilter(true);
@@ -504,7 +517,7 @@ void GuideView::applyFilter(bool resetFocus)
     }
     grid->setEmptyText(message);
     status->setVisibility(brls::Visibility::GONE);
-    grid->setRows(std::move(rows), guideStart, loadedUntil, resetFocus);
+    grid->setRows(std::move(rows), guideStart, loadedRanges, resetFocus);
     if (!grid->getRows().empty()) {
         auto stack = brls::Application::getActivitiesStack();
         if (!stack.empty() && stack.back() == this->getParentActivity()) {
@@ -642,7 +655,7 @@ void GuideView::load()
             this->allRows = std::move(rows);
             this->collections = std::move(collections);
             this->guideStart = start;
-            this->loadedUntil = start + kChunkSeconds;
+            this->loadedRanges = {{start, start + kChunkSeconds}};
             // The focus goes to the grid only when this screen is on top. The player can be open.
             this->applyFilter(false);
             this->focusPlayedChannel();
@@ -650,37 +663,51 @@ void GuideView::load()
     });
 }
 
-void GuideView::loadMore(int64_t from)
+void GuideView::loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd)
 {
     auto client = twinlead::backend();
     if (!client || loadingMore) {
         return;
     }
+    // Get one chunk at the needed time. When the gap ends near it, the chunk ends at the end of
+    // the gap, so a scroll back after a jump gets the time before the loaded data.
+    int64_t from = needed;
+    if (gapEnd != INT64_MAX) {
+        from = std::max(gapStart, std::min(needed, gapEnd - kChunkSeconds));
+    }
+    from -= from % kStepSeconds;
     loadingMore = true;
     int generation = twinlead::server_generation();
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, from, generation]() {
         std::vector<twinlead::GuideChannel> more;
+        std::string error;
         try {
             more = client->guide(from, kChunkSeconds);
         } catch (const std::exception& e) {
-            brls::Logger::warning("Cannot get more of the guide: {}", e.what());
+            error = e.what();
         }
-        brls::sync([ASYNC_TOKEN, more = std::move(more), from, generation]() {
+        brls::sync([ASYNC_TOKEN, more = std::move(more), from, error, generation]() {
             ASYNC_RELEASE
             if (generation != twinlead::server_generation()) {
                 // The server change cleared loadingMore. A request to the new server can set it now.
                 return;
             }
             this->loadingMore = false;
+            if (!error.empty()) {
+                brls::Logger::warning("Cannot get more of the guide: {}", error);
+                return;
+            }
+            brls::Logger::info("Guide: got {} min from {}", kChunkSeconds / 60, style::clockTime(from));
+            // A range with no airings is loaded too, so the grid does not ask for it again.
+            addTimeRange(this->loadedRanges, {from, from + kChunkSeconds});
+            addAiringsToRows(this->allRows, more);
             if (!more.empty()) {
-                addAiringsToRows(this->allRows, more);
                 // The player can use the new airings too.
                 PlaybackSession::addGuideData(more);
-                this->loadedUntil = std::max(this->loadedUntil, from + kChunkSeconds);
-                this->grid->addAirings(more, from + kChunkSeconds);
-                this->rowsChangedEvent.fire();
             }
+            this->grid->addAirings(more, from, from + kChunkSeconds);
+            this->rowsChangedEvent.fire();
         });
     });
 }

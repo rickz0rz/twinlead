@@ -574,7 +574,7 @@ size_t PlaybackSession::mergeGuide(const std::vector<twinlead::GuideChannel>& gu
         if (found == byNumber.end()) {
             continue;
         }
-        size_t added = twinlead::append_airings(item.airings, found->second->airings);
+        size_t added = twinlead::merge_airings(item.airings, found->second->airings);
         if (i == queue_.index) {
             current = added;
         }

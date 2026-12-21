@@ -302,7 +302,7 @@ GuideGrid::GuideGrid()
     };
 }
 
-void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, int64_t until, bool resetFocus)
+void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, std::vector<TimeRange> ranges, bool resetFocus)
 {
     bool firstLoad = rows.empty() || resetFocus;
     if (resetFocus) {
@@ -311,7 +311,7 @@ void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, int64_t un
     }
     rows = std::move(newRows);
     guideStart = start;
-    loadedUntil = until;
+    loaded = std::move(ranges);
     windowStart = std::max(windowStart, guideStart);
     if (cursorTime < guideStart) {
         cursorTime = now();
@@ -360,10 +360,114 @@ void GuideGrid::moveToRow(size_t row)
     }
 }
 
-void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t until)
+void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t from, int64_t until)
 {
+    // New airings before the focused airing move it in the list. Find it again by its time.
+    int64_t focusedTime = focusColumn >= 0 && focusRow < rows.size() && focusColumn < (int)rows[focusRow].airings.size()
+                              ? rows[focusRow].airings[focusColumn].time
+                              : -1;
     addAiringsToRows(rows, more);
-    loadedUntil = std::max(loadedUntil, until);
+    if (focusedTime >= 0) {
+        const auto& airings = rows[focusRow].airings;
+        for (size_t i = 0; i < airings.size(); i++) {
+            if (airings[i].time == focusedTime) {
+                focusColumn = (int)i;
+                break;
+            }
+        }
+    }
+    addTimeRange(loaded, {from, until});
+    if (jumpPending && isLoaded(cursorTime)) {
+        jumpPending = false;
+        focusCursorTime();
+        focusChanged();
+    }
+}
+
+void GuideGrid::jumpTo(int64_t time)
+{
+    cursorTime = std::max(time, guideStart);
+    windowStart = std::max(guideStart, floorToStep(cursorTime));
+    jumpPending = !isLoaded(cursorTime);
+    focusCursorTime();
+    checkNeedMore(windowStart, windowStart + visibleSeconds);
+    focusChanged();
+}
+
+void GuideGrid::focusCursorTime()
+{
+    if (rows.empty()) {
+        return;
+    }
+    focusColumn = isLoaded(cursorTime) ? airingIndexAt(rows[focusRow], cursorTime) : -1;
+    // A channel with no airing at the time keeps the focus on the channel cell.
+    if (focusColumn >= 0) {
+        const auto& airing = rows[focusRow].airings[focusColumn];
+        if (airing.ends_at() <= windowStart || airing.time >= windowStart + visibleSeconds) {
+            focusColumn = -1;
+        }
+    }
+}
+
+int64_t GuideGrid::firstUnloaded(int64_t from, int64_t until) const
+{
+    int64_t t = from;
+    for (const auto& range : loaded) {
+        if (t >= until) {
+            return -1;
+        }
+        if (range.second <= t) {
+            continue;
+        }
+        if (range.first > t) {
+            return t;
+        }
+        t = range.second;
+    }
+    return t < until ? t : -1;
+}
+
+int64_t GuideGrid::lastUnloaded(int64_t from, int64_t until) const
+{
+    int64_t t = until - 1;
+    for (auto range = loaded.rbegin(); range != loaded.rend(); ++range) {
+        if (t < from) {
+            return -1;
+        }
+        if (range->first > t) {
+            continue;
+        }
+        if (range->second <= t) {
+            return t;
+        }
+        t = range->first - 1;
+    }
+    return t >= from ? t : -1;
+}
+
+bool GuideGrid::isLoaded(int64_t time) const
+{
+    for (const auto& range : loaded) {
+        if (range.first <= time && time < range.second) {
+            return true;
+        }
+    }
+    return false;
+}
+
+void addTimeRange(std::vector<TimeRange>& ranges, TimeRange range)
+{
+    ranges.push_back(range);
+    std::sort(ranges.begin(), ranges.end());
+    std::vector<TimeRange> joined;
+    for (const auto& r : ranges) {
+        if (!joined.empty() && r.first <= joined.back().second) {
+            joined.back().second = std::max(joined.back().second, r.second);
+        } else {
+            joined.push_back(r);
+        }
+    }
+    ranges = std::move(joined);
 }
 
 void GuideGrid::setCornerText(const std::string& text, bool highlight)
@@ -385,7 +489,7 @@ void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::G
         if (it == indexByNumber.end()) {
             continue;
         }
-        twinlead::append_airings(rows[it->second].airings, entry.airings);
+        twinlead::merge_airings(rows[it->second].airings, entry.airings);
     }
 }
 
@@ -468,9 +572,19 @@ void GuideGrid::moveColumn(int delta)
     }
     const auto& airings = rows[focusRow].airings;
 
+    jumpPending = false;
     if (delta > 0) {
         if (focusColumn < 0) {
             focusColumn = airingIndexAt(rows[focusRow], std::max(windowStart, now()));
+        } else if (int64_t gap = focusColumn + 1 < (int)airings.size()
+                                     ? firstUnloaded(airings[focusColumn].ends_at(), airings[focusColumn + 1].time)
+                                     : -1;
+                   gap >= 0) {
+            // The guide does not have the time after this airing yet, for example before a jump
+            // of 24 hours. Get it, and do not jump over it.
+            checkNeedMore(gap, gap);
+            this->shakeHighlight(brls::FocusDirection::RIGHT);
+            return;
         } else if (focusColumn + 1 < (int)airings.size()) {
             focusColumn++;
         } else {
@@ -479,6 +593,14 @@ void GuideGrid::moveColumn(int delta)
         }
     } else {
         if (focusColumn < 0) {
+            this->shakeHighlight(brls::FocusDirection::LEFT);
+            return;
+        }
+        // The guide does not have the time before this airing yet, for example after a jump of 24
+        // hours. Get it, and do not jump over it.
+        if (int64_t gap = focusColumn > 0 ? lastUnloaded(airings[focusColumn - 1].ends_at(), airings[focusColumn].time) : -1;
+            gap >= 0) {
+            checkNeedMore(gap, gap);
             this->shakeHighlight(brls::FocusDirection::LEFT);
             return;
         }
@@ -505,16 +627,32 @@ void GuideGrid::moveColumn(int delta)
     while (airing.time < windowStart && windowStart > guideStart) {
         windowStart = std::max(guideStart, windowStart - kStepSeconds);
     }
-    if (onNeedMore && airing.ends_at() + kPrefetchSeconds >= loadedUntil) {
-        onNeedMore(loadedUntil);
-    }
+    checkNeedMore(airing.time, airing.ends_at());
     focusChanged();
 }
 
-void GuideGrid::checkNeedMore(int64_t until)
+void GuideGrid::checkNeedMore(int64_t from, int64_t until)
 {
-    if (onNeedMore && until + kPrefetchSeconds >= loadedUntil) {
-        onNeedMore(loadedUntil);
+    if (!onNeedMore) {
+        return;
+    }
+    // The first time from "from" that no loaded range has, and the gap around it.
+    int64_t needed = std::max(from, guideStart);
+    int64_t gapStart = guideStart;
+    int64_t gapEnd = INT64_MAX;
+    for (const auto& range : loaded) {
+        if (range.second <= needed) {
+            gapStart = range.second;
+        } else if (range.first <= needed) {
+            needed = range.second;
+            gapStart = range.second;
+        } else {
+            gapEnd = range.first;
+            break;
+        }
+    }
+    if (needed < until + kPrefetchSeconds) {
+        onNeedMore(gapStart, needed, gapEnd);
     }
 }
 
@@ -550,7 +688,7 @@ void GuideGrid::tapAt(brls::Point point)
             return;  // A tap between the airings, or in a row without the guide data.
         }
         cursorTime = std::max(airings[column].time, guideStart);
-        checkNeedMore(airings[column].ends_at());
+        checkNeedMore(airings[column].time, airings[column].ends_at());
     }
     focusRow = row;
     focusColumn = column;
@@ -610,7 +748,8 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
     if (steps == 0) {
         return;
     }
-    int64_t lastStart = std::max(guideStart, floorToStep(loadedUntil) - kStepSeconds);
+    int64_t loadedEnd = loaded.empty() ? guideStart : loaded.back().second;
+    int64_t lastStart = std::max(guideStart, floorToStep(loadedEnd) - kStepSeconds);
     int64_t start = std::clamp(windowStart + steps * kStepSeconds, guideStart, lastStart);
     if (start == windowStart) {
         this->shakeHighlight(steps < 0 ? brls::FocusDirection::LEFT : brls::FocusDirection::RIGHT);
@@ -625,7 +764,7 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
             focusColumn = airingIndexAt(rows[focusRow], windowStart);
         }
     }
-    checkNeedMore(windowStart + visibleSeconds);
+    checkNeedMore(windowStart, windowStart + visibleSeconds);
     focusChanged();
 }
 
@@ -728,8 +867,10 @@ void GuideGrid::drawRuler(NVGcontext* vg, float x, float y, float width)
         nvgFillColor(vg, style::text());
         style::drawFittedText(vg, x + 4, y + kRulerHeight / 2 - 4, sizes.channel_width - 8,
                               style::shortDate(windowStart));
-    } else if (style::layout().corner_date && !cornerHighlight) {
-        // No filter is on. The corner shows the date of the time line.
+    } else if ((style::layout().corner_date && !cornerHighlight) ||
+               style::shortDate(windowStart) != style::shortDate(now())) {
+        // No filter is on, or the time line is on another day, for example after +24 Hours. The
+        // corner shows the date of the time line.
         nvgFontSize(vg, 21);
         style::TextLook look{style::text()};
         look.shadow = true;

@@ -59,7 +59,9 @@ private:
     void goToChannel(const std::string& typed);
     // Gets the guide on a background thread, then shows it.
     void load();
-    void loadMore(int64_t from);
+    // Gets the guide for a time that the guide does not have. The arguments are those of
+    // GuideGrid::onNeedMore.
+    void loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd);
     // Gets the recording jobs on a background thread, then shows their marks.
     void loadJobs();
     // The job that records the airing, or null.
@@ -76,7 +78,8 @@ private:
     std::vector<GuideRow> allRows;
     std::vector<twinlead::ChannelCollection> collections;
     int64_t guideStart = 0;
-    int64_t loadedUntil = 0;
+    // The time ranges that the guide has, in time order.
+    std::vector<TimeRange> loadedRanges;
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
     brls::VoidEvent::Subscription scheduleChanged;

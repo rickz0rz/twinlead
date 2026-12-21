@@ -13,15 +13,18 @@ std::vector<std::pair<double, double>> Episode::commercial_breaks() const
     return breaks;
 }
 
-size_t append_airings(std::vector<Airing>& airings, std::vector<Airing> more)
+size_t merge_airings(std::vector<Airing>& airings, std::vector<Airing> more)
 {
     std::sort(more.begin(), more.end(), [](const Airing& a, const Airing& b) { return a.time < b.time; });
-    int64_t lastEnd = airings_end(airings);
     size_t added = 0;
     for (auto& airing : more) {
-        if (airing.time >= lastEnd) {
-            lastEnd = airing.ends_at();
-            airings.push_back(std::move(airing));
+        // The first airing that starts at or after the new one.
+        auto next = std::lower_bound(airings.begin(), airings.end(), airing.time,
+                                     [](const Airing& a, int64_t time) { return a.time < time; });
+        bool overlaps = (next != airings.end() && next->time < airing.ends_at()) ||
+                        (next != airings.begin() && std::prev(next)->ends_at() > airing.time);
+        if (!overlaps) {
+            airings.insert(next, std::move(airing));
             added++;
         }
     }

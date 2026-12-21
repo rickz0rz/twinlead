@@ -119,7 +119,7 @@ In the guide:
 | A | On a channel: show the channel screen. On a program: show its details. |
 | X | Watch the channel of the focused row. |
 | ZL, ZR | Go up or down one page. |
-| Y | Open the Filter menu. |
+| Y | Open the Filter menu. Its first items move the time line: "Now" goes back to the current time, and "+24 Hours" goes one day later on the same channel. When the time line is on another day, the date shows above the channels. |
 | L | Open On Now. |
 | −, R | Open the library. Press R again to open the search, and again to open the settings. While live TV plays in the corner of the guide, − stops it. |
 | + | Open the settings. |
