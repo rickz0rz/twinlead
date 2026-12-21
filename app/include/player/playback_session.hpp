@@ -78,6 +78,9 @@ public:
     static PlaybackSession& instance();
     // True when live TV plays in the corner of the guide. It does not make the session.
     static bool previewPlays();
+    // Adds guide data to the live items of the queue, for example after the guide loads more. It
+    // adds only airings after the ones that an item has. It does not make the session.
+    static void addGuideData(const std::vector<twinlead::GuideChannel>& guide);
     // Forgets the watch update of the recording that the server did not confirm yet. Call it when
     // the user changes the watch state in another way, so that a retry does not undo that change.
     // It does not make the session.
@@ -185,6 +188,11 @@ private:
     bool recover(Failure failure, const std::string& reason);
     // Plays the current item again, in the format or in the format of the last attempt.
     void reopen(std::optional<twinlead::StreamFormat> format);
+    // Gets more guide data from the server when the airings of the live item end soon.
+    void extendAirings();
+    // Adds the guide data to the live items of the queue. Returns the number of added airings for
+    // the current item.
+    size_t mergeGuide(const std::vector<twinlead::GuideChannel>& guide);
 
     PlayQueue queue_;
     bool active_ = false;
@@ -201,6 +209,10 @@ private:
     bool recoveryPlay_ = false;  // play() runs for a recovery, not for a selection of the viewer.
     brls::Time normalSince_ = 0;
     double lastPosition_ = 0;  // The last position of a recording, for the recovery.
+    // The guide request of extendAirings(). Only one is open. After a failure or an empty result,
+    // the next request waits.
+    bool guideRequestOpen_ = false;
+    brls::Time nextGuideRequest_ = 0;
     twinlead::LiveTimeline timeline_;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;

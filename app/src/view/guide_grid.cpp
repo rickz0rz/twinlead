@@ -385,15 +385,7 @@ void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::G
         if (it == indexByNumber.end()) {
             continue;
         }
-        auto& airings = rows[it->second].airings;
-        int64_t lastEnd = airings.empty() ? 0 : airings.back().ends_at();
-        for (const auto& airing : entry.airings) {
-            // The new request starts inside an airing of the old one. Skip what the row has.
-            if (airing.time >= lastEnd) {
-                airings.push_back(airing);
-                lastEnd = airing.ends_at();
-            }
-        }
+        twinlead::append_airings(rows[it->second].airings, entry.airings);
     }
 }
 

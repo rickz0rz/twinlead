@@ -675,6 +675,8 @@ void GuideView::loadMore(int64_t from)
             this->loadingMore = false;
             if (!more.empty()) {
                 addAiringsToRows(this->allRows, more);
+                // The player can use the new airings too.
+                PlaybackSession::addGuideData(more);
                 this->loadedUntil = std::max(this->loadedUntil, from + kChunkSeconds);
                 this->grid->addAirings(more, from + kChunkSeconds);
                 this->rowsChangedEvent.fire();

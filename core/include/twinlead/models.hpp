@@ -150,6 +150,14 @@ struct GuideChannelInfo {
     bool favorite = false;
 };
 
+// Adds the airings of more that start at or after the end of the last airing, in time order.
+// airings must be in time order. A request that starts inside an airing gives that airing again,
+// so the function skips it. Returns the number of airings that it added.
+size_t append_airings(std::vector<Airing>& airings, std::vector<Airing> more);
+
+// The end of the last airing, in Unix seconds. 0 when there is no airing.
+int64_t airings_end(const std::vector<Airing>& airings);
+
 // An airing that a guide search found, with the channel that shows it.
 struct GuideSearchResult {
     GuideChannelInfo channel;

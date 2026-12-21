@@ -74,3 +74,29 @@ TEST_CASE("filter IDs read back")
     CHECK(is_category(GuideFilter::Kids));
     CHECK_FALSE(is_category(GuideFilter::Favorites));
 }
+
+TEST_CASE("append_airings adds only the airings after the last one, and airings_end gives the end")
+{
+    auto at = [](int64_t time, int duration, const std::string& title) {
+        Airing a;
+        a.time = time;
+        a.duration = duration;
+        a.title = title;
+        return a;
+    };
+    std::vector<Airing> airings;
+    CHECK(airings_end(airings) == 0);
+    CHECK(append_airings(airings, {at(1000, 1800, "A"), at(2800, 1800, "B")}) == 2);
+    CHECK(airings_end(airings) == 4600);
+
+    // The next request starts inside B, so it gives B again. Its airings are not in order.
+    CHECK(append_airings(airings, {at(6400, 1800, "D"), at(2800, 1800, "B"), at(4600, 1800, "C")}) == 2);
+    REQUIRE(airings.size() == 4);
+    CHECK(airings[2].title == "C");
+    CHECK(airings[3].title == "D");
+    CHECK(airings_end(airings) == 8200);
+
+    // A request with nothing new adds nothing.
+    CHECK(append_airings(airings, {at(6400, 1800, "D")}) == 0);
+    CHECK(append_airings(airings, {}) == 0);
+}
