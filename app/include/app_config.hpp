@@ -78,6 +78,13 @@ struct AppConfig {
     // The stream of a Channels DVR server: empty (the default, the original MPEG-TS) or "hls" (HLS
     // that the server transcodes). From the "stream_format" value.
     std::string stream_format;
+    // True shows the captions when the player starts. The player saves the last state. From the
+    // "captions" value.
+    bool captions = false;
+    // The language of the audio track that the viewer selected last, for example "spa". The
+    // player selects a track in this language when the stream has one. Empty selects the default
+    // track. From the "audio_language" value.
+    std::string audio_language;
 };
 
 // Reads the configuration. The first source that has a server URL wins:
@@ -172,6 +179,10 @@ std::string take_played_channel();
 // Fired when the player closes.
 brls::VoidEvent* player_closed();
 bool save_stream_format(const std::string& format);
+// Writes the caption state of the player to the configuration file.
+bool save_captions(bool on);
+// Writes the language of the selected audio track to the configuration file.
+bool save_audio_language(const std::string& language);
 // The format of the "Stream Format" setting. The player uses it unless the viewer selects another
 // format for one attempt.
 twinlead::StreamFormat saved_stream_format();

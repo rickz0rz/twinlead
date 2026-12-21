@@ -560,6 +560,7 @@ void PlayerView::openOptions()
         switch (selected) {
         case 0:
             MpvPlayer::instance().toggleCaptions();
+            twinlead::save_captions(MpvPlayer::instance().captions());
             break;
         case 1:
             brls::sync([this, dropdown]() { this->openCaptionStyles(dropdown); });
@@ -619,6 +620,12 @@ void PlayerView::openAudioTracks(brls::Dropdown* options)
         [tracks](int selected) {
             if (selected >= 0 && selected < (int)tracks.size()) {
                 MpvPlayer::instance().selectAudioTrack(tracks[selected].id);
+                // The next channels and recordings use a track in this language when they have
+                // one. A track without a language clears the preference.
+                const std::string& language = tracks[selected].language;
+                MpvPlayer::instance().setAudioLanguage(language);
+                twinlead::save_audio_language(language);
+                brls::Logger::info("Audio language: {}", language.empty() ? "default" : language);
             }
         },
         selectedIndex,

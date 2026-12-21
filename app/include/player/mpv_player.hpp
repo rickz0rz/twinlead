@@ -26,6 +26,10 @@ struct PlayerOptions {
     std::string audioChannels;
     // True shows the captions on black boxes. False shows them with a black outline.
     bool captionBackground = false;
+    // True shows the captions at the start.
+    bool captions = false;
+    // The preferred audio language, for the mpv "alang" option. Empty selects the default track.
+    std::string audioLanguage;
 };
 
 struct Track {
@@ -66,6 +70,8 @@ public:
     // The tracks of one type: "audio", "video" or "sub".
     std::vector<Track> tracks(const std::string& type);
     void selectAudioTrack(int64_t id);
+    // Sets the preferred audio language for the next files. Empty selects the default track.
+    void setAudioLanguage(const std::string& language);
     // A property as mpv shows it on its OSD, for example "12 Mbps". Empty when not available.
     std::string displayProperty(const char* name);
     bool captions() const { return captions_; }

@@ -284,7 +284,7 @@ int main(int argc, char* argv[])
         brls::Logger::warning("No server URL. Searched: {}", config.config_path);
     }
     twinlead::MpvPlayer::setOptions({config.hwdec, config.deinterlace, config.mpv_log_level, config.audio_channels,
-                                            config.caption_style == "background"});
+                                     config.caption_style == "background", config.captions, config.audio_language});
     twinlead::set_config(std::move(config));
     twinlead::start_backend();
 

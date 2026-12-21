@@ -118,6 +118,8 @@ void read_config_file(AppConfig& result)
         result.skip_commercials = json.value("skip_commercials", true);
         result.last_channel = json.value("last_channel", std::string());
         result.stream_format = json.value("stream_format", "");
+        result.captions = json.value("captions", false);
+        result.audio_language = json.value("audio_language", "");
         result.server_id = json.value("server_id", "");
         // An older version wrote no list. Then the list starts with the current server, and
         // load_config() writes it.
@@ -519,6 +521,32 @@ bool save_caption_style(const std::string& style)
 {
     g_config.caption_style = style;
     bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["caption_style"] = style; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    return saved;
+}
+
+bool save_captions(bool on)
+{
+    if (g_config.captions == on) {
+        return true;
+    }
+    g_config.captions = on;
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["captions"] = on; });
+    if (!saved) {
+        brls::Logger::error("Cannot write {}", g_config.config_path);
+    }
+    return saved;
+}
+
+bool save_audio_language(const std::string& language)
+{
+    if (g_config.audio_language == language) {
+        return true;
+    }
+    g_config.audio_language = language;
+    bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["audio_language"] = language; });
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);
     }

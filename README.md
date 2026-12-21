@@ -265,6 +265,8 @@ The progress bar of a recording shows the commercial breaks in yellow. The playe
 
 The caption style is "Outline" (white text with a black outline, the default) or "Background" (white text on a black box for each line, as on a TV). The app keeps the style in `caption_style` (`outline` or `background`).
 
+The app keeps the caption state. When you turn on the captions, they are on for the next channels and recordings, also after a restart. The app also keeps the language of the audio track that you select. The next channels and recordings play a track in that language when they have one. Else they play their default track. A track without a language clears the choice.
+
 The captions use the Noto Sans Mono font. The font is in `resources/captions`, and its license (SIL Open Font License 1.1) is in `resources/licenses`.
 
 The player saves the watch position of a recording to the server each 10 seconds, and when it closes. When less than 2 minutes remain, it marks the recording as watched. Thus the other Channels apps continue at the same position. "Mark Unwatched" also sets the position to the start.
@@ -291,11 +293,11 @@ The app saves the server in a JSON file:
 
 For a Plex server, the file also has `server_type` (`plex`), `server_token` and `plex_client_id`. Plex lineups can have channel numbers such as `002`. The guide shows `2`, as Channels DVR does. Set `plex_channel_zeros` to `true` to show `002`. `server_token` gives access to the Plex server. The file is not encrypted, also on the SD card of the Switch. Do not share the file. To remove the access, go to the device list of your Plex account and remove the twinlead device.
 
-`always_show_logos` and `skip_commercials` are `true` or `false`. `stream_format` is empty for the original stream, or `hls` for the transcoded stream.
+`always_show_logos` and `skip_commercials` are `true` or `false`. `stream_format` is empty for the original stream, or `hls` for the transcoded stream. `captions` is `true` or `false`. `audio_language` is a language code such as `spa`, or empty for the default track.
 
 For a Jellyfin server, the file has `server_type` (`jellyfin`), `server_token`, `server_user` and `jellyfin_device_id`. `server_token` gives access to the Jellyfin server. To remove the access, go to the Devices page of the Jellyfin dashboard and remove the twinlead device.
 
-The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `server_id`, `servers`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format`, `skip_commercials` and `last_channel`. When it writes them, it keeps the other values. The other values are optional.
+The app writes `server_url`, `server_name`, `server_type`, `server_token`, `server_user`, `server_id`, `servers`, `plex_client_id`, `jellyfin_device_id`, `plex_channel_zeros`, `theme`, `guide_filter`, `caption_style`, `always_show_logos`, `stream_format`, `skip_commercials`, `last_channel`, `captions` and `audio_language`. When it writes them, it keeps the other values. The other values are optional.
 
 `servers` is the list of saved servers, the last used first. Each entry has `name`, `url` and `type`, and can have `user`, `id` (the machine identifier of a Plex server) and `token`. The tokens are in the file without encryption. `server_id` is the machine identifier of the current Plex server.
 

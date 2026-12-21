@@ -162,8 +162,13 @@ void MpvPlayer::init()
 #endif
     setOption(mpv, "user-agent", "twinlead");
     setOption(mpv, "network-timeout", "15");
-    // Captions are off at start. The player view has a button to show them.
-    setOption(mpv, "sub-visibility", "no");
+    // The captions start in the state that the viewer selected last.
+    captions_ = g_options.captions;
+    setOption(mpv, "sub-visibility", captions_ ? "yes" : "no");
+    // mpv selects an audio track in this language when a file has one. Else it selects the default.
+    if (!g_options.audioLanguage.empty()) {
+        setOption(mpv, "alang", g_options.audioLanguage);
+    }
     // Make the track of the closed captions (EIA-608 in the video) when the file opens. Without
     // it, the track comes later, when the first caption arrives, and mpv does not select it.
     setOption(mpv, "sub-create-cc-track", "yes");
@@ -462,6 +467,7 @@ void MpvPlayer::toggleCaptions()
         return;
     }
     captions_ = !captions_;
+    g_options.captions = captions_;
     int flag = captions_ ? 1 : 0;
     check(mpv_set_property_async(mpv, 0, "sub-visibility", MPV_FORMAT_FLAG, &flag), "set sub-visibility");
     selectCaptionTrack();
@@ -541,6 +547,15 @@ std::vector<Track> MpvPlayer::tracks(const std::string& type)
     }
     mpv_free_node_contents(&list);
     return result;
+}
+
+void MpvPlayer::setAudioLanguage(const std::string& language)
+{
+    // The next start of mpv uses the new language too.
+    g_options.audioLanguage = language;
+    if (mpv) {
+        check(mpv_set_property_string(mpv, "alang", language.c_str()), "set alang");
+    }
 }
 
 void MpvPlayer::selectAudioTrack(int64_t id)
