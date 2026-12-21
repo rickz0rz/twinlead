@@ -53,7 +53,7 @@ Most features work with all three servers. With a Plex or Jellyfin server, the a
 |---|---|
 | Nintendo Switch | Released, as homebrew |
 | Steam Deck and Linux (x86_64) | Released, as an AppImage |
-| macOS (Apple silicon) | In work. CI makes an app for macOS 26.0 and later. The app is not signed yet. |
+| macOS (Apple silicon) | Released, as a signed and notarized app for macOS 26.0 and later |
 | Apple TV (tvOS) | Planned |
 
 ## Install on the Switch
