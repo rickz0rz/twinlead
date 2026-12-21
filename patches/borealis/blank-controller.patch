@@ -1,0 +1,46 @@
+diff --git a/library/lib/platforms/glfw/glfw_input.cpp b/library/lib/platforms/glfw/glfw_input.cpp
+index 9b31fcfa..80e5b361 100644
+--- a/library/lib/platforms/glfw/glfw_input.cpp
++++ b/library/lib/platforms/glfw/glfw_input.cpp
+@@ -61,8 +61,26 @@ static const size_t GLFW_AXIS_MAPPING[GLFW_GAMEPAD_AXIS_MAX] = {
+ 
+ static short controllersCount = 0;
+ 
++// A controller can send only zeros before its first real report. GLFW reads the zeros as the
++// sticks at their minimum and the d-pad up, so the focus moves up again and again. The input
++// manager ignores a controller until it sends a reading that is not all zeros.
++static bool controllerAwake[GLFW_JOYSTICK_LAST + 1] = {};
++
++static bool isBlankReading(const GLFWgamepadstate& state)
++{
++    for (int i = 0; i <= GLFW_GAMEPAD_AXIS_LAST; i++)
++    {
++        if (state.axes[i] != -1.0f)
++            return false;
++    }
++    return true;
++}
++
+ static void glfwJoystickCallback(int jid, int event)
+ {
++    if (jid >= 0 && jid <= GLFW_JOYSTICK_LAST)
++        controllerAwake[jid] = false;
++
+     if (event == GLFW_CONNECTED)
+     {
+         Logger::info("glfw: joystick {} connected", jid);
+@@ -294,6 +312,14 @@ void GLFWInputManager::updateControllerState(ControllerState* state, int control
+     GLFWgamepadstate glfwState = {};
+     glfwGetGamepadState(controller, &glfwState);
+ 
++    if (controller >= 0 && controller <= GLFW_JOYSTICK_LAST && !controllerAwake[controller])
++    {
++        if (!glfwJoystickPresent(controller) || isBlankReading(glfwState))
++            return;
++        controllerAwake[controller] = true;
++        Logger::info("glfw: joystick {} sends input", controller);
++    }
++
+     for (size_t i = 0; i < GLFW_GAMEPAD_BUTTON_MAX; i++)
+     {
+         // Translate GLFW gamepad to borealis controller
