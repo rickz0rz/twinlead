@@ -95,7 +95,8 @@ static bool editingText()
 }
 
 // On the desktop, Borealis maps only Enter (A), Escape (B) and the arrow keys. This adds keys for
-// the other buttons of the Switch: = and - for + and -, and X, Y, L and R.
+// the other buttons of the Switch: = and - for + and -, X, Y, L and R, and F for a press of the right
+// stick.
 static void addKeyboardButtons()
 {
     static std::set<int> held;
@@ -113,6 +114,7 @@ static void addKeyboardButtons()
                 case brls::BRLS_KBD_KEY_R: button = brls::BUTTON_RB; break;
                 case brls::BRLS_KBD_KEY_Q: button = brls::BUTTON_LT; break;
                 case brls::BRLS_KBD_KEY_E: button = brls::BUTTON_RT; break;
+                case brls::BRLS_KBD_KEY_F: button = brls::BUTTON_RSB; break;
                 default: return;
             }
             if (!state.pressed) {
@@ -189,7 +191,7 @@ static void scheduleTestInput()
         {"x", brls::BUTTON_X},           {"y", brls::BUTTON_Y},           {"lb", brls::BUTTON_LB},
         {"rb", brls::BUTTON_RB},         {"lt", brls::BUTTON_LT},         {"rt", brls::BUTTON_RT},
         {"plus", brls::BUTTON_START},
-        {"minus", brls::BUTTON_BACK},
+        {"minus", brls::BUTTON_BACK},    {"rsb", brls::BUTTON_RSB},
     };
     long when = 5000;
     std::string list = value;

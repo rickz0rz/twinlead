@@ -59,6 +59,7 @@ On a screen without the preview, `MpvPlayer::skipUnusedFrame()` tells mpv to dro
 | --- | --- | --- |
 | B | Player | Go back to the guide. The video continues in the preview. |
 | X, or a tap on the preview | Guide, on the channel that plays | Show the player at full size, with the same stream. |
+| Right stick (F on a computer) | Guide, any row | Show the player at full size, with the same stream. A label at the bottom of the preview shows the button. The hint bar does not show it. |
 | X | Guide, on another channel | Play that channel. The old live stream stops first. |
 | A | Guide | Show the details of the program, as without the preview. "Watch Live" also keeps the stream. |
 | − | Guide | Stop. Without the preview, − opens the library. |

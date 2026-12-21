@@ -104,6 +104,7 @@ On a computer, use these keys for the buttons of the Switch. A game controller a
 | − | - (or - on the keypad) |
 | X, Y, L, R | X, Y, L, R |
 | ZL, ZR | Q, E |
+| Right stick press | F |
 | D-pad | Arrow keys |
 
 The keys for +, −, X, Y, L and R do not operate in the text dialog, for example when you enter a server address.
@@ -122,6 +123,7 @@ In the guide:
 | L | Open On Now. |
 | −, R | Open the library. Press R again to open the search, and again to open the settings. While live TV plays in the corner of the guide, − stops it. |
 | + | Open the settings. |
+| Right stick | While live TV plays in the corner of the guide: watch it at full size. |
 | B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Search, Settings and Exit. |
 | B on the tabs | Exit the app. The app asks first. |
 
@@ -134,7 +136,7 @@ On a computer, type a channel number to go to it, in the guide or while live TV 
 
 In the MC7 theme, live TV continues when you go back from the player to the guide. The video shows in the lower-left corner of the guide, and the sound stays on. The tuner stays in use.
 
-- To watch the channel at full size again, push X on it, or tap the video. A pause and the place behind live stay.
+- To watch the channel at full size again, push the right stick (F on a computer), push X on the channel, or tap the video. A label on the video shows the button. A pause and the place behind live stay.
 - To watch another channel, push X on that channel.
 - To stop, push −.
 - On the other screens, the sound continues without the video. When you play a recording, the live TV stops.

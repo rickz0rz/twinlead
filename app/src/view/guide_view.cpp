@@ -183,7 +183,14 @@ void GuideView::updatePreview()
             });
             return true;
         });
+        // A press of the right stick shows the preview at full size from any place in the guide.
+        // The label on the preview shows the button, so the hint bar does not show it.
+        this->registerAction("main/guide/full_screen"_i18n, brls::BUTTON_RSB, [this](brls::View*) {
+            brls::sync([this]() { this->watchPreview(); });
+            return true;
+        }, true);
     } else {
+        this->setActionAvailable(brls::BUTTON_RSB, false);
         this->registerAction("main/recordings/title"_i18n, brls::BUTTON_BACK, [](brls::View*) {
             style::pushScreen(new RecordingsActivity());
             return true;

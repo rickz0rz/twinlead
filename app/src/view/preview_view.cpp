@@ -4,6 +4,7 @@
 #include <string>
 
 #include "player/playback_session.hpp"
+#include "ui/keys.hpp"
 #include "ui/style.hpp"
 #include "ui/touch.hpp"
 
@@ -71,6 +72,19 @@ void PreviewView::draw(NVGcontext* vg, float x, float y, float width, float heig
         nvgFillColor(vg, style::osdText());
         nvgText(vg, x + width / 2, y + height / 2, status.c_str(), nullptr);
     }
+
+    // A label at the bottom shows the button that goes back to full size.
+    const float labelHeight = 26;
+    std::string label = keys::icon(brls::BUTTON_RSB) + "  " + "main/guide/full_screen"_i18n;
+    nvgBeginPath(vg);
+    nvgRect(vg, x, y + height - labelHeight, width, labelHeight);
+    nvgFillColor(vg, nvgRGBA(0, 0, 0, 160));
+    nvgFill(vg);
+    nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
+    nvgFontSize(vg, 16);
+    nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+    nvgFillColor(vg, style::osdText());
+    nvgText(vg, x + width / 2, y + height - labelHeight / 2, label.c_str(), nullptr);
 
     nvgBeginPath(vg);
     nvgRect(vg, x - 1, y - 1, width + 2, height + 2);

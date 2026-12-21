@@ -203,7 +203,7 @@ def make_icons(bold):
 # The keyboard keys of the hints, from U+EE00. The Switch fonts and Material Icons have no
 # glyphs there. The order
 # is the same as in app/src/ui/keys.cpp.
-KEYS = ["Enter", "Esc", "X", "Y", "L", "R", "Q", "E", "+", "-", "up", "down", "left", "right"]
+KEYS = ["Enter", "Esc", "X", "Y", "L", "R", "Q", "E", "+", "-", "up", "down", "left", "right", "F"]
 KEY_FIRST = 0xEE00
 
 

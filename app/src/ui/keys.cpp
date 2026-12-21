@@ -37,6 +37,7 @@ constexpr Icons kIcons[] = {
     {brls::BUTTON_RT, 0xE0E7, 0xEE07},     // E
     {brls::BUTTON_START, 0xE0EF, 0xEE08},  // +
     {brls::BUTTON_BACK, 0xE0F0, 0xEE09},   // -
+    {brls::BUTTON_RSB, 0xE105, 0xEE0E},    // F
     {brls::BUTTON_UP, 0xE0EB, 0xEE0A},
     {brls::BUTTON_DOWN, 0xE0EC, 0xEE0B},
     {brls::BUTTON_LEFT, 0xE0ED, 0xEE0C},
