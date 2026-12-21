@@ -73,6 +73,21 @@ struct TuneTiming {
     std::atomic<int64_t> streamOpenUs{0};
 };
 
+// The latest watch action for one recording that the server did not confirm.
+struct WatchUpdate {
+    std::string fileId;
+    std::shared_ptr<twinlead::Recordings> recordings;
+    int generation = 0;
+    bool watched = false;  // Else the action is the position.
+    int seconds = 0;
+    int duration = 0;
+    int sequence = 0;      // Increases for each new action.
+    bool sending = false;  // A request is open. Only one request for each recording is open.
+    brls::Time retryTime = 0;
+    // Each function runs after the request that has its action or a later one, also on failure.
+    std::vector<std::pair<int, std::function<void()>>> waiters;
+};
+
 PlaybackSession* PlaybackSession::created = nullptr;
 
 PlaybackSession& PlaybackSession::instance()
@@ -85,6 +100,13 @@ PlaybackSession& PlaybackSession::instance()
 }
 
 bool PlaybackSession::previewPlays() { return created && created->inPreview(); }
+
+void PlaybackSession::forgetWatchUpdate(const std::string& fileId)
+{
+    if (created && created->watchUpdates_.erase(fileId) > 0) {
+        brls::Logger::info("Recording {}: forget the watch update that the server did not confirm", fileId);
+    }
+}
 
 brls::VoidEvent* PlaybackSession::changed()
 {
@@ -104,6 +126,14 @@ PlaybackSession::PlaybackSession()
     MpvPlayer::instance().getEvent()->subscribe([this](PlayerEvent playerEvent) { onPlayerEvent(playerEvent); });
     // The channels of the old server do not play on the new one.
     twinlead::server_changed()->subscribe([this]() { stop(); });
+    // When the server is back, send the failed watch updates at once.
+    twinlead::server_lost_changed()->subscribe([this]() {
+        if (!twinlead::server_lost()) {
+            for (auto& entry : watchUpdates_) {
+                entry.second->retryTime = 0;
+            }
+        }
+    });
     // Borealis drops the tasks that start during the exit. Stop the stream here, so that the
     // server does not keep the tuner.
     brls::Application::getExitEvent()->subscribe([this]() {
@@ -165,6 +195,8 @@ void PlaybackSession::play(size_t index)
         saveProgress(true);
     }
     queue_.index = index;
+    itemRecordings_ = twinlead::recordings();
+    itemGeneration_ = twinlead::server_generation();
     const auto& item = this->item();
     if (item.live) {
         twinlead::channel_played(item.channel.number);
@@ -286,6 +318,8 @@ void PlaybackSession::failPreview(const std::string& error)
 
 void PlaybackSession::update()
 {
+    // A failed save at the close of the player is sent again also when no item plays.
+    retryWatchUpdates();
     if (!active_) {
         return;
     }
@@ -518,7 +552,7 @@ void PlaybackSession::saveProgress(bool force, std::function<void()> then)
         }
     };
     const auto& item = this->item();
-    auto recordings = twinlead::recordings();
+    auto recordings = itemRecordings_;
     auto& player = MpvPlayer::instance();
     double position = player.position();
     double length = this->length();
@@ -543,12 +577,40 @@ void PlaybackSession::saveProgress(bool force, std::function<void()> then)
     watchedSent = watchedSent || sendWatched;
     savedPosition = position;
 
-    std::string fileId = item.fileId;
-    int seconds = (int)position;
-    int duration = (int)length;
-    brls::async([recordings, fileId, seconds, duration, sendWatched, then]() {
+    // The newest action replaces an action that the server did not confirm yet.
+    auto& update = watchUpdates_[item.fileId];
+    if (!update) {
+        update = std::make_shared<WatchUpdate>();
+        update->fileId = item.fileId;
+    }
+    update->recordings = recordings;
+    update->generation = itemGeneration_;
+    update->watched = sendWatched;
+    update->seconds = (int)position;
+    update->duration = (int)length;
+    update->sequence++;
+    if (then) {
+        update->waiters.emplace_back(update->sequence, std::move(then));
+    }
+    // An open request sends the newest action when it ends.
+    if (!update->sending) {
+        sendWatchUpdate(update);
+    }
+}
+
+void PlaybackSession::sendWatchUpdate(const std::shared_ptr<WatchUpdate>& update)
+{
+    update->sending = true;
+    int sequence = update->sequence;
+    auto recordings = update->recordings;
+    std::string fileId = update->fileId;
+    bool watched = update->watched;
+    int seconds = update->seconds;
+    int duration = update->duration;
+    brls::async([this, update, sequence, recordings, fileId, watched, seconds, duration]() {
+        bool ok = true;
         try {
-            if (sendWatched) {
+            if (watched) {
                 recordings->set_watched(fileId, true);
                 brls::Logger::info("Recording {}: watched", fileId);
             } else {
@@ -556,12 +618,69 @@ void PlaybackSession::saveProgress(bool force, std::function<void()> then)
                 brls::Logger::debug("Recording {}: position {} s", fileId, seconds);
             }
         } catch (const std::exception& e) {
+            ok = false;
             brls::Logger::warning("Cannot save the watch state of recording {}: {}", fileId, e.what());
         }
-        if (then) {
-            brls::sync(then);
-        }
+        brls::sync([this, update, sequence, ok]() { onWatchUpdateDone(update, sequence, ok); });
     });
+}
+
+void PlaybackSession::onWatchUpdateDone(const std::shared_ptr<WatchUpdate>& update, int sequence, bool ok)
+{
+    update->sending = false;
+    std::vector<std::function<void()>> ready;
+    auto& waiters = update->waiters;
+    for (auto it = waiters.begin(); it != waiters.end();) {
+        if (it->first <= sequence) {
+            ready.push_back(std::move(it->second));
+            it = waiters.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    // forgetWatchUpdate() can have removed the update, or a newer update can be in its place.
+    auto found = watchUpdates_.find(update->fileId);
+    if (found != watchUpdates_.end() && found->second == update) {
+        if (ok && update->sequence == sequence) {
+            watchUpdates_.erase(found);
+        } else if (ok) {
+            // A newer action came during the request.
+            sendWatchUpdate(update);
+        } else {
+            update->retryTime = brls::getCPUTimeUsec() + kSaveIntervalUs;
+        }
+    }
+    for (auto& function : ready) {
+        function();
+    }
+}
+
+void PlaybackSession::retryWatchUpdates()
+{
+    if (watchUpdates_.empty()) {
+        return;
+    }
+    brls::Time now = brls::getCPUTimeUsec();
+    int generation = twinlead::server_generation();
+    for (auto it = watchUpdates_.begin(); it != watchUpdates_.end();) {
+        auto update = it->second;
+        if (update->sending) {
+            ++it;
+            continue;
+        }
+        if (update->generation != generation) {
+            // Another server or account is in use now. Do not send the update to it.
+            brls::Logger::warning("Recording {}: the server changed. The last watch state was not saved.",
+                                  update->fileId);
+            it = watchUpdates_.erase(it);
+            continue;
+        }
+        if (now >= update->retryTime && !twinlead::server_lost()) {
+            brls::Logger::info("Recording {}: send the watch state again", update->fileId);
+            sendWatchUpdate(update);
+        }
+        ++it;
+    }
 }
 
 }  // namespace twinlead

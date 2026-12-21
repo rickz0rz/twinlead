@@ -7,6 +7,7 @@
 #include "activity/player_activity.hpp"
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
+#include "player/playback_session.hpp"
 #include "ui/style.hpp"
 #include "view/search_view.hpp"
 #include "view/settings_view.hpp"
@@ -502,6 +503,9 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
     if (!recordings) {
         return;
     }
+    for (const auto& id : fileIds) {
+        PlaybackSession::forgetWatchUpdate(id);
+    }
     int generation = twinlead::server_generation();
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, recordings, fileIds, generation]() {
@@ -539,6 +543,8 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
     if (!recordings) {
         return;
     }
+    // A retry of a position from the player must not undo this change.
+    PlaybackSession::forgetWatchUpdate(fileId);
     int generation = twinlead::server_generation();
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, recordings, fileId, watched, generation]() {

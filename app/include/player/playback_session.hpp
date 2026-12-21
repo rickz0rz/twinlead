@@ -10,6 +10,7 @@
 #include <atomic>
 #include <borealis.hpp>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -24,6 +25,7 @@
 namespace twinlead {
 
 struct TuneTiming;
+struct WatchUpdate;
 
 struct PlayItem {
     std::string title;     // For example "2.1 WAAA".
@@ -76,6 +78,10 @@ public:
     static PlaybackSession& instance();
     // True when live TV plays in the corner of the guide. It does not make the session.
     static bool previewPlays();
+    // Forgets the watch update of the recording that the server did not confirm yet. Call it when
+    // the user changes the watch state in another way, so that a retry does not undo that change.
+    // It does not make the session.
+    static void forgetWatchUpdate(const std::string& fileId);
     // Sent when the session starts, stops, or goes to the guide or the player screen.
     static brls::VoidEvent* changed();
 
@@ -147,6 +153,11 @@ private:
     void saveProgress(bool force, std::function<void()> then = nullptr);
     // Tells the server each 10 seconds that the live stream still plays, when the backend needs it.
     void reportLiveStream();
+    // Sends the latest action of the update to the server on a background thread.
+    void sendWatchUpdate(const std::shared_ptr<WatchUpdate>& update);
+    void onWatchUpdateDone(const std::shared_ptr<WatchUpdate>& update, int sequence, bool ok);
+    // Sends the watch updates again that failed. Updates for an old server are dropped.
+    void retryWatchUpdates();
     // Writes the times of the current channel change to the log, with its result.
     void endTuneTiming(const char* result);
 
@@ -164,9 +175,17 @@ private:
     // The value of playCount for the worker threads.
     std::shared_ptr<std::atomic<int>> playToken = std::make_shared<std::atomic<int>>(0);
     brls::Time nextReportTime = 0;
+    // The last position and the watched flag that the session gave to watchUpdates_ for the item.
     double savedPosition = -1;
     brls::Time nextSaveTime = 0;
     bool watchedSent = false;
+    // The recordings of the server of the item, and the server generation, from the start of the
+    // item. The watch state goes to this server, also after a server change.
+    std::shared_ptr<twinlead::Recordings> itemRecordings_;
+    int itemGeneration_ = 0;
+    // The watch updates that the server did not confirm, by file ID. Only in memory: the app does
+    // not keep them after it exits.
+    std::map<std::string, std::shared_ptr<WatchUpdate>> watchUpdates_;
     bool ended = false;  // The current recording played to its end.
     // The times of the channel change that has no first frame yet. Null when there is none.
     std::shared_ptr<TuneTiming> tuneTiming_;
