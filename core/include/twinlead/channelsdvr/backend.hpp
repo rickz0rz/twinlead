@@ -16,10 +16,7 @@ public:
     std::string server_type() const override { return "channels"; }
 
     // "Transcoded" is the HLS stream of the server.
-    void set_transcode(bool transcode) override
-    {
-        client_->set_stream_format(transcode ? StreamFormat::Hls : StreamFormat::MpegTs);
-    }
+    bool can_transcode() const override { return true; }
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
     std::vector<ChannelCollection> channel_collections() const override;
     // Gets the airings of the first shows that the guide search finds, 4 shows at a time. A show
@@ -27,7 +24,7 @@ public:
     // channels that the guide has and does not hide.
     std::vector<GuideSearchResult> search_guide(const std::string& text) const override;
     // Sends no request. The server tunes a tuner when the player opens the URL.
-    std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const override;
+    std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel, twinlead::StreamFormat format) const override;
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }
     std::vector<RecordingJob> scheduled_recordings() const override { return client_->recording_jobs(); }
     bool can_record() const override { return true; }

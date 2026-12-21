@@ -110,11 +110,6 @@ public:
     // the server shows a "Watching" activity when a client reads it.
     std::string recording_stream_url(const std::string& file_id, StreamFormat format = StreamFormat::MpegTs) const;
 
-    // The format that the app plays: the "Stream Format" setting. The Backend uses it for live TV and
-    // recordings. Another thread can change it.
-    StreamFormat stream_format() const { return stream_format_.load(); }
-    void set_stream_format(StreamFormat format) { stream_format_.store(format); }
-
 
 private:
     std::string get(const std::string& path) const;
@@ -122,7 +117,6 @@ private:
 
     std::string base_url_;
     std::shared_ptr<HttpTransport> transport_;
-    std::atomic<StreamFormat> stream_format_{StreamFormat::MpegTs};
 };
 
 }  // namespace twinlead::channelsdvr

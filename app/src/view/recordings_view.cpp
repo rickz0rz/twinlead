@@ -102,15 +102,9 @@ PlayItem makeItem(const std::shared_ptr<twinlead::Recordings>& recordings, const
     for (size_t i = 0; i < parts.size(); i++) {
         if (!parts[i].empty()) item.subtitle += (item.subtitle.empty() ? "" : "      ") + parts[i];
     }
-    if (recordings->needs_open()) {
-        // The server converts the recording. The player starts the conversion.
-        item.open = [recordings, episode]() { return recordings->open(episode); };
-        item.durationSeconds = episode.duration;
-    } else {
-        auto stream = recordings->stream(episode);
-        item.url = stream.url;
-        item.headers = stream.headers;
-    }
+    // The player opens the stream in the format of the attempt. A server can start a conversion.
+    item.open = [recordings, episode](twinlead::StreamFormat format) { return recordings->open(episode, format); };
+    item.durationSeconds = episode.duration;
     item.live = false;
     if (resumesPlay(episode)) {
         item.startSeconds = episode.playback_time;
@@ -401,11 +395,8 @@ void RecordingsView::showJob(const twinlead::RecordingJob& job)
         item.title = channel.name.empty() ? channel.number : channel.number + "  " + channel.name;
         item.channelLabel = item.title;
         item.logo = channel.image;
-        if (client) {
-            item.url = client->channel_stream_url(channel.number, client->stream_format());
-        } else {
-            item.channel = channel;
-        }
+        // The player opens the channel with the backend, in the format of the attempt.
+        item.channel = channel;
         item.live = true;
         queue.items.push_back(std::move(item));
         brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);

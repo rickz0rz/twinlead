@@ -437,12 +437,12 @@ std::string Client::request(const std::string& method, const std::string& path_a
     return std::move(response.body);
 }
 
-std::string Client::client_query(const std::string& playback_session, bool with_token) const
+std::string Client::client_query(const std::string& playback_session, bool transcode, bool with_token) const
 {
     std::string query = "X-Plex-Client-Identifier=" + encode(client_.identifier) +
                         "&X-Plex-Product=" + encode(client_.product) + "&X-Plex-Session-Identifier=" +
                         encode(playback_session) + "&X-Plex-Client-Profile-Name=Generic" +
-                        "&X-Plex-Client-Profile-Extra=" + encode(*transcode_ ? kTranscodeProfileExtra : kProfileExtra);
+                        "&X-Plex-Client-Profile-Extra=" + encode(transcode ? kTranscodeProfileExtra : kProfileExtra);
     if (!client_.platform.empty()) {
         query += "&X-Plex-Platform=" + encode(client_.platform);
     }
@@ -729,13 +729,15 @@ std::string live_path(const LiveSession& session, bool transcode)
 
 std::string Client::live_stream_url(const LiveSession& session) const
 {
-    return base_url_ + live_path(session, *transcode_) + "&" + client_query(session.playback_session);
+    return base_url_ + live_path(session, session.transcode) + "&" +
+           client_query(session.playback_session, session.transcode);
 }
 
 StreamRequest Client::live_stream(const LiveSession& session) const
 {
     StreamRequest stream;
-    stream.url = base_url_ + live_path(session, *transcode_) + "&" + client_query(session.playback_session, false);
+    stream.url = base_url_ + live_path(session, session.transcode) + "&" +
+                 client_query(session.playback_session, session.transcode, false);
     stream.headers.push_back("X-Plex-Token: " + token_);
     // The server makes segments of 1 second while the tuner sends the channel. A player at the
     // live edge waits for each segment.
@@ -1098,9 +1100,9 @@ StreamRequest Client::transcoded_stream(const std::string& rating_key, const std
     std::string path = transcode_path("/library/metadata/" + rating_key, playback_session, true);
     auto decision = path;
     decision.replace(decision.find("/start.m3u8"), std::string("/start.m3u8").size(), "/decision");
-    request("GET", decision + "&" + client_query(playback_session, false), playback_session);
+    request("GET", decision + "&" + client_query(playback_session, true, false), playback_session);
     StreamRequest stream;
-    stream.url = base_url_ + path + "&" + client_query(playback_session, false);
+    stream.url = base_url_ + path + "&" + client_query(playback_session, true, false);
     stream.headers.push_back("X-Plex-Token: " + token_);
     return stream;
 }

@@ -214,12 +214,6 @@ bool save_server(const AppConfig& config)
     });
 }
 
-twinlead::channelsdvr::StreamFormat stream_format_of(const AppConfig& config)
-{
-    return config.stream_format == "hls" ? twinlead::channelsdvr::StreamFormat::Hls
-                                                : twinlead::channelsdvr::StreamFormat::MpegTs;
-}
-
 std::shared_ptr<twinlead::Backend> make_server_backend(const AppConfig& config)
 {
     if (config.server_url.empty()) {
@@ -238,18 +232,13 @@ std::shared_ptr<twinlead::Backend> make_server_backend(const AppConfig& config)
         return std::make_shared<twinlead::jellyfin::Backend>(client);
     }
     auto client = std::make_shared<twinlead::channelsdvr::Client>(config.server_url);
-    client->set_stream_format(stream_format_of(config));
     return std::make_shared<twinlead::channelsdvr::Backend>(client);
 }
 
-// The backend of the server, with the stream format of the settings.
+// The backend of the server. The player gives the stream format to each open request.
 std::shared_ptr<twinlead::Backend> make_backend(const AppConfig& config)
 {
-    auto backend = make_server_backend(config);
-    if (backend) {
-        backend->set_transcode(config.stream_format == "hls");
-    }
-    return backend;
+    return make_server_backend(config);
 }
 
 // Keeps the backend. The images of a Plex library need the token. Images from other servers do
@@ -607,12 +596,14 @@ bool save_skip_commercials(bool skip)
     return saved;
 }
 
+twinlead::StreamFormat saved_stream_format()
+{
+    return g_config.stream_format == "hls" ? twinlead::StreamFormat::Transcoded : twinlead::StreamFormat::Original;
+}
+
 bool save_stream_format(const std::string& format)
 {
     g_config.stream_format = format;
-    if (g_backend) {
-        g_backend->set_transcode(format == "hls");
-    }
     bool saved = save_values(g_config.config_path, [&](nlohmann::json& json) { json["stream_format"] = format; });
     if (!saved) {
         brls::Logger::error("Cannot write {}", g_config.config_path);

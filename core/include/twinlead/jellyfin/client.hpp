@@ -144,18 +144,15 @@ public:
     // Cancels a series timer, with its scheduled recordings.
     void cancel_series_timer(const std::string& series_timer_id) const;
 
-    // With transcode, the server converts live TV and recordings to H.264 and AAC at 8 Mbit/s at
-    // most. Without it, the server sends the original stream.
-    void set_transcode(bool transcode) { *transcode_ = transcode; }
-    bool transcode() const { return *transcode_; }
-
     // The programs with the text in their name (GET /Items with searchTerm), 100 at most, as
     // airings with the identifier of their channel. Airing::channel is empty. The server ignores
     // the date filters, so the result can have programs that ended.
     std::vector<std::pair<std::string, Airing>> search_programs(const std::string& text) const;
 
-    // Opens the channel on a tuner. Throws TuneError when the server cannot open it.
-    LiveSession open(const std::string& channel_id) const;
+    // Opens the channel on a tuner. Throws TuneError when the server cannot open it. With
+    // transcode, the server converts the stream to H.264 and AAC at 8 Mbit/s at most. Without it,
+    // the server sends the original stream.
+    LiveSession open(const std::string& channel_id, bool transcode) const;
     // Starts the converted stream of a recording (Episode::id). Use live_stream() for the URL and
     // close() to stop the conversion.
     LiveSession open_recording(const Episode& episode) const;
@@ -200,10 +197,9 @@ private:
     std::string token_;
     std::string user_id_;
     std::shared_ptr<HttpTransport> transport_;
-    // Shared by the copies of the client. The settings change it while a worker thread reads it.
-    std::shared_ptr<std::atomic<bool>> transcode_ = std::make_shared<std::atomic<bool>>(false);
 
-    LiveSession playback_info(const std::string& item_id, const std::string& media_source_id, bool live) const;
+    LiveSession playback_info(const std::string& item_id, const std::string& media_source_id, bool live,
+                              bool transcode) const;
 };
 
 // A server that answered the discovery request.

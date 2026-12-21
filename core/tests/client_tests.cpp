@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include "twinlead/channelsdvr/backend.hpp"
 #include "twinlead/channelsdvr/client.hpp"
 #include "twinlead/channelsdvr/parse.hpp"
 #include "fixtures.hpp"
@@ -58,10 +59,34 @@ TEST_CASE_FIXTURE(Fixture, "a 404 throws ApiError with the status, path and body
 TEST_CASE_FIXTURE(Fixture, "stream URLs send no request")
 {
     CHECK(client.channel_stream_url("4.1") == "http://dvr.test:8089/devices/ANY/channels/4.1/stream.mpg");
-    CHECK(client.channel_stream_url("4.1", StreamFormat::Hls) ==
+    CHECK(client.channel_stream_url("4.1", channelsdvr::StreamFormat::Hls) ==
           "http://dvr.test:8089/devices/ANY/channels/4.1/hls/master.m3u8");
     CHECK(client.recording_stream_url("395") == "http://dvr.test:8089/dvr/files/395/stream.mpg");
-    CHECK(client.recording_stream_url("395", StreamFormat::Hls) ==
+    CHECK(client.recording_stream_url("395", channelsdvr::StreamFormat::Hls) ==
+          "http://dvr.test:8089/dvr/files/395/hls/master.m3u8");
+    CHECK(transport->requests.empty());
+}
+
+TEST_CASE_FIXTURE(Fixture, "the Channels DVR backend opens live TV and recordings in the format of the request")
+{
+    auto shared = std::make_shared<Client>("http://dvr.test:8089/", transport);
+    channelsdvr::Backend backend(shared);
+    CHECK(backend.can_transcode());
+
+    GuideChannelInfo channel;
+    channel.number = "4.1";
+    CHECK(backend.open_channel(channel, twinlead::StreamFormat::Original)->request().url ==
+          "http://dvr.test:8089/devices/ANY/channels/4.1/stream.mpg");
+    CHECK(backend.open_channel(channel, twinlead::StreamFormat::Transcoded)->request().url ==
+          "http://dvr.test:8089/devices/ANY/channels/4.1/hls/master.m3u8");
+
+    Episode episode;
+    episode.id = "395";
+    auto recordings = backend.recordings();
+    REQUIRE(recordings);
+    CHECK(recordings->open(episode, twinlead::StreamFormat::Original)->request().url ==
+          "http://dvr.test:8089/dvr/files/395/stream.mpg");
+    CHECK(recordings->open(episode, twinlead::StreamFormat::Transcoded)->request().url ==
           "http://dvr.test:8089/dvr/files/395/hls/master.m3u8");
     CHECK(transport->requests.empty());
 }

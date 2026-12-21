@@ -9,6 +9,12 @@
 namespace twinlead::channelsdvr {
 namespace {
 
+// The URL format of the server for a stream format of the app.
+StreamFormat channels_format(twinlead::StreamFormat format)
+{
+    return format == twinlead::StreamFormat::Transcoded ? StreamFormat::Hls : StreamFormat::MpegTs;
+}
+
 // The recordings of the DVR. Each id is a DVR file identifier.
 class DvrRecordings : public twinlead::Recordings {
 public:
@@ -18,7 +24,14 @@ public:
 
     StreamRequest stream(const Episode& episode) const override
     {
-        return StreamRequest{client_->recording_stream_url(episode.id, client_->stream_format()), {}};
+        return StreamRequest{client_->recording_stream_url(episode.id), {}};
+    }
+
+    // Sends no request. "Transcoded" is the HLS stream of the server.
+    std::unique_ptr<LiveStream> open(const Episode& episode, twinlead::StreamFormat format) const override
+    {
+        return std::make_unique<LiveStream>(
+            StreamRequest{client_->recording_stream_url(episode.id, channels_format(format)), {}});
     }
 
     void set_position(const std::string& episode_id, int seconds, int duration_seconds) const override
@@ -111,9 +124,9 @@ std::vector<GuideSearchResult> Backend::search_guide(const std::string& text) co
     return finish_guide_search(std::move(results), (int64_t)std::time(nullptr));
 }
 
-std::unique_ptr<LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
+std::unique_ptr<LiveStream> Backend::open_channel(const GuideChannelInfo& channel, twinlead::StreamFormat format) const
 {
-    return std::make_unique<LiveStream>(StreamRequest{client_->channel_stream_url(channel.number, client_->stream_format()), {}});
+    return std::make_unique<LiveStream>(StreamRequest{client_->channel_stream_url(channel.number, channels_format(format)), {}});
 }
 
 }  // namespace twinlead::channelsdvr

@@ -304,7 +304,7 @@ TEST_CASE_FIXTURE(Fixture, "with transcode, live TV and recordings are converted
     session.playback_session = "play-1";
     CHECK(client.live_stream(session).url.find("directStream=1") != std::string::npos);
 
-    client.set_transcode(true);
+    session.transcode = true;
     auto live = client.live_stream(session).url;
     CHECK(live.find("directStream=0&directStreamAudio=0") != std::string::npos);
     CHECK(live.find("maxVideoBitrate=8000") != std::string::npos);
@@ -320,10 +320,7 @@ TEST_CASE_FIXTURE(Fixture, "with transcode, live TV and recordings are converted
     REQUIRE(recording.headers.size() == 1);
     CHECK(recording.headers[0] == "X-Plex-Token: secret-token");
 
-    // A copy of the client has the same setting.
     plex::Client copy = client;
-    client.set_transcode(false);
-    CHECK_FALSE(copy.transcode());
 
     // 404: the server ended the conversion already.
     copy.stop_transcode("play-2");
@@ -599,7 +596,7 @@ TEST_CASE("the Plex backend tunes a channel, reports the playback and stops the 
     GuideChannelInfo channel;
     channel.id = "lineup1-chanA";
     channel.device_id = "7";
-    auto stream = backend.open_channel(channel);
+    auto stream = backend.open_channel(channel, StreamFormat::Original);
     REQUIRE(stream);
     CHECK(stream->needs_reports());
     CHECK(stream->request().url.find("path=%2Flivetv%2Fsessions%2Fsession-1") != std::string::npos);
@@ -627,9 +624,15 @@ TEST_CASE("the Plex backend tunes a channel, reports the playback and stops the 
     REQUIRE(transport->sent.size() == before + 3);
     CHECK(transport->sent[before].url.find("state=stopped") != std::string::npos);
     CHECK(transport->sent.back().method == "DELETE");
+    CHECK(stream->request().url.find("directStream=1") != std::string::npos);
+
+    // Transcoded: the same tune, and the stream of the conversion.
+    auto converted = backend.open_channel(channel, StreamFormat::Transcoded);
+    CHECK(converted->request().url.find("directStream=0&directStreamAudio=0") != std::string::npos);
+    CHECK(converted->request().url.find("videoCodec%3Dh264%26audioCodec%3Daac%29") != std::string::npos);
 
     channel.device_id = "99";
-    CHECK_THROWS_AS(backend.open_channel(channel), plex::TuneError);
+    CHECK_THROWS_AS(backend.open_channel(channel, StreamFormat::Original), plex::TuneError);
 }
 
 TEST_CASE("the Channels DVR backend gives the stream URL of the channel number")
@@ -642,7 +645,7 @@ TEST_CASE("the Channels DVR backend gives the stream URL of the channel number")
 
     GuideChannelInfo channel;
     channel.number = "4.1";
-    auto stream = backend.open_channel(channel);
+    auto stream = backend.open_channel(channel, StreamFormat::Original);
     CHECK(stream->request().url == client->channel_stream_url("4.1"));
     CHECK(stream->request().headers.empty());
     CHECK_FALSE(stream->needs_reports());
@@ -916,12 +919,12 @@ TEST_CASE("the Plex backend tunes the channel of a scheduled recording without t
 
     GuideChannelInfo channel;
     channel.id = "lineup1-chanA";
-    auto stream = backend.open_channel(channel);
+    auto stream = backend.open_channel(channel, StreamFormat::Original);
     REQUIRE(stream);
     CHECK(transport->sent.back().url.find("/livetv/dvrs/7/channels/lineup1-chanA/tune") != std::string::npos);
 
     channel.id = "lineup1-unknown";
-    CHECK_THROWS_AS(backend.open_channel(channel), plex::TuneError);
+    CHECK_THROWS_AS(backend.open_channel(channel, StreamFormat::Original), plex::TuneError);
 }
 
 // The template of an episode: one subscription for the episode and one for the show.

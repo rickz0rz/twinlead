@@ -140,6 +140,9 @@ struct LiveSession {
     std::string rating_key;        // The rating key, for timeline().
     std::string video_codec;       // The codecs of the broadcast, for example "mpeg2video" and "ac3".
     std::string audio_codec;
+    // True when the server converts the stream to H.264 and AAC at 1080p and 8 Mbit/s at most.
+    // Else the server copies the streams of the broadcast. Set it before live_stream().
+    bool transcode = false;
 };
 
 // The server could not tune the channel, for example because no tuner is free.
@@ -279,11 +282,6 @@ public:
     // The stream of a media file (Episode::media_key). The token is in a header line.
     StreamRequest media_stream(const std::string& media_key) const;
 
-    // With transcode, the server converts live TV and recordings to H.264 and AAC at 1080p and
-    // 8 Mbit/s at most. Without it, the server copies the streams of the broadcast.
-    void set_transcode(bool transcode) { *transcode_ = transcode; }
-    bool transcode() const { return *transcode_; }
-
     // The HLS stream of a library item (rating_key), converted to H.264 and AAC. The playlist
     // has all the segments, so the player can seek. The client first sends the decision request
     // of the conversion. The token is in a header line. Stop the
@@ -315,7 +313,9 @@ private:
     std::vector<std::string> headers(const std::string& playback_session = "") const;
     std::string request(const std::string& method, const std::string& path_and_query,
                         const std::string& playback_session = "") const;
-    std::string client_query(const std::string& playback_session, bool with_token = true) const;
+    // transcode selects the profile of the client: with conversion, or with the codecs that the
+    // player reads.
+    std::string client_query(const std::string& playback_session, bool transcode, bool with_token = true) const;
     // Sends the subscription of the template of the airing: "All Episodes" when series is true,
     // else "This Episode".
     std::string subscribe(const Airing& airing, bool series, bool new_only) const;
@@ -324,8 +324,6 @@ private:
     std::string token_;
     ClientInfo client_;
     std::shared_ptr<HttpTransport> transport_;
-    // Shared by the copies of the client. The settings change it while a worker thread reads it.
-    std::shared_ptr<std::atomic<bool>> transcode_ = std::make_shared<std::atomic<bool>>(false);
 };
 
 }  // namespace twinlead::plex

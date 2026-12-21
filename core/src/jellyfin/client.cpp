@@ -675,19 +675,19 @@ void Client::delete_item(const std::string& item_id) const
     request("DELETE", "/Items/" + encode(item_id));
 }
 
-LiveSession Client::open(const std::string& channel_id) const
+LiveSession Client::open(const std::string& channel_id, bool transcode) const
 {
-    return playback_info(channel_id, "", true);
+    return playback_info(channel_id, "", true, transcode);
 }
 
 LiveSession Client::open_recording(const Episode& episode) const
 {
-    return playback_info(episode.id, episode.media_key, false);
+    return playback_info(episode.id, episode.media_key, false, true);
 }
 
-LiveSession Client::playback_info(const std::string& item_id, const std::string& media_source_id, bool live) const
+LiveSession Client::playback_info(const std::string& item_id, const std::string& media_source_id, bool live,
+                                  bool transcode) const
 {
-    bool transcode = *transcode_;
     json payload = {
         {"UserId", user_id_},
         {"AutoOpenLiveStream", live},

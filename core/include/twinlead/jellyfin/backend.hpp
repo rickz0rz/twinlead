@@ -25,14 +25,14 @@ public:
     std::vector<GuideSearchResult> search_guide(const std::string& text) const override;
 
     // "Transcoded": the server converts live TV and recordings to H.264 and AAC.
-    void set_transcode(bool transcode) override { client_->set_transcode(transcode); }
+    bool can_transcode() const override { return true; }
 
     // The guide has each channel of the user, also a channel with no airing in the window.
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
 
     // Opens the channel. The stream keeps the tuner until LiveStream::stop(). Throws TuneError
     // when no tuner is free.
-    std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
+    std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel, StreamFormat format) const override;
 
     // The recordings of the user. Delete needs a user that can delete content.
     std::shared_ptr<twinlead::Recordings> recordings() const override { return recordings_; }

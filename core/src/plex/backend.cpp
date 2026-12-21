@@ -99,12 +99,10 @@ public:
     }
 
     // With "Transcoded", the server converts the recording. Episode::id is the rating key.
-    bool needs_open() const override { return client_->transcode(); }
-
-    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode) const override
+    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode, StreamFormat format) const override
     {
-        if (!client_->transcode()) {
-            return twinlead::Recordings::open(episode);
+        if (format != StreamFormat::Transcoded) {
+            return twinlead::Recordings::open(episode, format);
         }
         return std::make_unique<PlexTranscode>(client_, episode.id, new_identifier());
     }
@@ -316,7 +314,7 @@ std::vector<GuideSearchResult> Backend::search_guide(const std::string& text) co
     return finish_guide_search(std::move(results), (int64_t)std::time(nullptr));
 }
 
-std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
+std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel, StreamFormat format) const
 {
     // A channel from a scheduled recording has no DVR key. Then use the DVR that has the channel.
     for (const auto& lineup : lineups()) {
@@ -327,6 +325,7 @@ std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelIn
         }
         if (match) {
             auto session = client_->tune(lineup.dvr, channel.id, new_identifier());
+            session.transcode = format == StreamFormat::Transcoded;
             return std::make_unique<PlexStream>(client_, std::move(session));
         }
     }

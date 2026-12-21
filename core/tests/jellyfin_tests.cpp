@@ -410,11 +410,11 @@ TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the serv
     auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
                                                      transport);
     jellyfin::Backend backend(client);
-    backend.set_transcode(true);
+    CHECK(backend.can_transcode());
 
     GuideChannelInfo channel;
     channel.id = "chan-a";
-    auto stream = backend.open_channel(channel);
+    auto stream = backend.open_channel(channel, StreamFormat::Transcoded);
     auto open = nlohmann::json::parse(transport->find("POST", "/Items/chan-a/PlaybackInfo")->body);
     CHECK(open["EnableTranscoding"] == true);
     CHECK(open["EnableDirectStream"] == false);
@@ -427,19 +427,21 @@ TEST_CASE("with transcode, the Jellyfin backend plays the HLS stream of the serv
 
     auto recordings = backend.recordings();
     REQUIRE(recordings);
-    CHECK(recordings->needs_open());
     Episode episode;
     episode.id = "rec-1";
     episode.media_key = "file-1";
-    auto recording = recordings->open(episode);
+    auto recording = recordings->open(episode, StreamFormat::Transcoded);
     auto body = nlohmann::json::parse(transport->find("POST", "/Items/rec-1/PlaybackInfo")->body);
     CHECK(body["AutoOpenLiveStream"] == false);
     CHECK(body["MediaSourceId"] == "file-1");
     CHECK(recording->request().url == "http://192.0.2.10:8096/videos/rec-1/master.m3u8?MediaSourceId=file-1");
     CHECK_FALSE(recording->needs_reports());
 
-    backend.set_transcode(false);
-    CHECK_FALSE(recordings->needs_open());
+    // The original format sends no request and plays the file.
+    size_t sent = transport->sent.size();
+    auto original = recordings->open(episode, StreamFormat::Original);
+    CHECK(transport->sent.size() == sent);
+    CHECK(original->request().url.find("master.m3u8") == std::string::npos);
 }
 
 TEST_CASE("the Jellyfin backend reads the commercial segments of a recording")
@@ -477,7 +479,7 @@ TEST_CASE("the Jellyfin backend opens a channel, reports the playback and closes
     GuideChannelInfo channel;
     channel.id = "chan-a";
     channel.number = "4";
-    auto stream = backend.open_channel(channel);
+    auto stream = backend.open_channel(channel, StreamFormat::Original);
     auto open = nlohmann::json::parse(transport->find("POST", "/PlaybackInfo")->body);
     CHECK(open["AutoOpenLiveStream"] == true);
     CHECK(open["UserId"] == "user-1");
@@ -516,20 +518,20 @@ TEST_CASE("the stream closes also when the stop report fails, and a refused chan
     transport->routes["POST /LiveStreams/Close"] = {204, ""};
     auto client = std::make_shared<jellyfin::Client>("http://192.0.2.10:8096", client_info(), "secret-token", "user-1",
                                                      transport);
-    auto session = client->open("chan-a");
+    auto session = client->open("chan-a", false);
     CHECK(session.video_codec == "mpeg2video");
     CHECK(session.audio_codec == "ac3");
     CHECK_THROWS_AS(client->close(session), ApiError);
     CHECK(transport->sent.back().url.find("/LiveStreams/Close") != std::string::npos);
 
     transport->routes["POST /Items/chan-a/PlaybackInfo"] = {200, R"({"ErrorCode": "NoCompatibleStream"})"};
-    CHECK_THROWS_AS(client->open("chan-a"), jellyfin::TuneError);
+    CHECK_THROWS_AS(client->open("chan-a", false), jellyfin::TuneError);
 
     // Status 500: no free tuner.
     transport->routes["POST /Items/chan-a/PlaybackInfo"] = {500, ""};
     std::string message;
     try {
-        client->open("chan-a");
+        client->open("chan-a", false);
     } catch (const jellyfin::TuneError& e) {
         message = e.what();
     }

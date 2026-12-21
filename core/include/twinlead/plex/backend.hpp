@@ -32,7 +32,7 @@ public:
     std::string server_type() const override { return "plex"; }
 
     // "Transcoded": the server converts live TV and recordings to H.264 and AAC.
-    void set_transcode(bool transcode) override { client_->set_transcode(transcode); }
+    bool can_transcode() const override { return true; }
 
     // The guide has each channel of the lineup, also a channel with no airing in the window.
     std::vector<GuideChannel> guide(int64_t start_unix_seconds, int duration_seconds) const override;
@@ -42,7 +42,7 @@ public:
 
     // Tunes the channel. The stream keeps the tuner until LiveStream::stop(), or until the
     // player stops to read the stream for some minutes. Throws TuneError when no tuner is free.
-    std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel) const override;
+    std::unique_ptr<twinlead::LiveStream> open_channel(const GuideChannelInfo& channel, StreamFormat format) const override;
 
     // The DVR recordings in the TV show and movie libraries. Delete needs the server setting
     // "Allow media deletion".

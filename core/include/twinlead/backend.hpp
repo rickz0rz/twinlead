@@ -24,6 +24,11 @@ namespace channelsdvr {
 class Client;
 }
 
+// The format of a stream. With Transcoded, the server converts live TV or a recording to H.264 and
+// AAC ("Transcoded" in the settings). With Original, the player gets the stream as the server has it.
+// The app gives the format to each open request.
+enum class StreamFormat { Original, Transcoded };
+
 // A stream that the player opens: a live channel, or a recording that the server converts. For some
 // server types, the server keeps a tuner or a conversion for the stream until stop().
 class LiveStream {
@@ -65,13 +70,12 @@ public:
     // The stream of a recording, with the HTTP headers that the server needs. Sends no request.
     virtual StreamRequest stream(const Episode& episode) const = 0;
 
-    // True when the player must call open() for a recording, because the server starts a
-    // conversion for it. Then the URL of stream() is not used.
-    virtual bool needs_open() const { return false; }
-
-    // Starts the stream of a recording. Call stop() on the result when the player closes it.
-    virtual std::unique_ptr<LiveStream> open(const Episode& episode) const
+    // Starts the stream of a recording in the format. Call stop() on the result when the player
+    // closes it: a server that converts the recording keeps the conversion until then. Can send a
+    // request. The default gives stream() in both formats, for a server that cannot convert.
+    virtual std::unique_ptr<LiveStream> open(const Episode& episode, StreamFormat format) const
     {
+        (void)format;
         return std::make_unique<LiveStream>(stream(episode));
     }
 
@@ -127,13 +131,13 @@ public:
     // The channel collections of the server. The default is an empty list.
     virtual std::vector<ChannelCollection> channel_collections() const { return {}; }
 
-    // Sets the stream format. With transcode, the server converts live TV and recordings to H.264
-    // and AAC ("Transcoded" in the settings). Without it, the player gets the original stream.
-    virtual void set_transcode(bool transcode) { (void)transcode; }
+    // True when the server can convert live TV and recordings: StreamFormat::Transcoded. The
+    // default is false.
+    virtual bool can_transcode() const { return false; }
 
-    // Opens a live channel of the guide. For some server types, this tunes a tuner. Throws an
-    // exception when the server cannot open the channel.
-    virtual std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel) const = 0;
+    // Opens a live channel of the guide in the format. For some server types, this tunes a tuner.
+    // Throws an exception when the server cannot open the channel.
+    virtual std::unique_ptr<LiveStream> open_channel(const GuideChannelInfo& channel, StreamFormat format) const = 0;
 
     // Searches the guide for airings with the text in their title. Gives only the channels of the
     // guide that are not hidden, one airing for each title, episode title and start time, no

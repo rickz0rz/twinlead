@@ -84,11 +84,8 @@ void watchChannel(const twinlead::GuideChannelInfo& channel)
     item.title = channel.name.empty() ? channel.number : channel.number + "  " + channel.name;
     item.channelLabel = item.title;
     item.logo = channel.image;
-    if (client) {
-        item.url = client->channel_stream_url(channel.number, client->stream_format());
-    } else {
-        item.channel = channel;
-    }
+    // The player opens the channel with the backend, in the format of the attempt.
+    item.channel = channel;
     item.live = true;
     queue.items.push_back(std::move(item));
     brls::Application::pushActivity(new PlayerActivity(std::move(queue)), brls::TransitionAnimation::NONE);

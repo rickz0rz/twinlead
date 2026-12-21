@@ -86,12 +86,10 @@ public:
     }
 
     // With "Transcoded", the server converts the recording.
-    bool needs_open() const override { return client_->transcode(); }
-
-    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode) const override
+    std::unique_ptr<twinlead::LiveStream> open(const Episode& episode, StreamFormat format) const override
     {
-        if (!client_->transcode()) {
-            return twinlead::Recordings::open(episode);
+        if (format != StreamFormat::Transcoded) {
+            return twinlead::Recordings::open(episode, format);
         }
         return std::make_unique<JellyfinTranscode>(client_, client_->open_recording(episode));
     }
@@ -274,9 +272,9 @@ RecordingJob Backend::set_skipped(const RecordingJob& job, bool skip) const
     throw std::runtime_error("The server did not keep the recording.");
 }
 
-std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel) const
+std::unique_ptr<twinlead::LiveStream> Backend::open_channel(const GuideChannelInfo& channel, StreamFormat format) const
 {
-    return std::make_unique<JellyfinStream>(client_, client_->open(channel.id));
+    return std::make_unique<JellyfinStream>(client_, client_->open(channel.id, format == StreamFormat::Transcoded));
 }
 
 }  // namespace twinlead::jellyfin

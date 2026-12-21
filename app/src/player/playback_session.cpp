@@ -185,7 +185,7 @@ void PlaybackSession::start(PlayQueue queue)
     changed()->fire();
 }
 
-void PlaybackSession::play(size_t index)
+void PlaybackSession::play(size_t index, std::optional<twinlead::StreamFormat> format)
 {
     if (index >= queue_.items.size()) {
         return;
@@ -197,6 +197,7 @@ void PlaybackSession::play(size_t index)
     queue_.index = index;
     itemRecordings_ = twinlead::recordings();
     itemGeneration_ = twinlead::server_generation();
+    attemptFormat_ = format.value_or(twinlead::saved_stream_format());
     const auto& item = this->item();
     if (item.live) {
         twinlead::channel_played(item.channel.number);
@@ -350,12 +351,13 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
     opening_ = true;
     twinlead::GuideChannelInfo channel = queue_.items[index].channel;
     auto openItem = queue_.items[index].open;
+    auto format = attemptFormat_;
     double startSeconds = queue_.items[index].startSeconds;
     bool live = queue_.items[index].live;
     int count = playCount;
     auto token = playToken;
     auto timing = tuneTiming_;
-    brls::async([this, backend, channel, openItem, startSeconds, live, count, token, previous, timing]() {
+    brls::async([this, backend, channel, openItem, format, startSeconds, live, count, token, previous, timing]() {
         if (timing) {
             timing->workerStartUs = monotonicUs();
         }
@@ -374,7 +376,7 @@ void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveSt
                 return;
             }
             try {
-                stream = openItem ? openItem() : backend->open_channel(channel);
+                stream = openItem ? openItem(format) : backend->open_channel(channel, format);
                 if (timing) {
                     timing->streamOpenUs = monotonicUs();
                 }
@@ -434,7 +436,7 @@ void PlaybackSession::endTuneTiming(const char* result)
                        timing->number, result, ms(timing->selectedUs, workerStart), ms(workerStart, streamOpen),
                        frame ? ms(streamOpen, now) : std::string("-"), frame ? ms(timing->selectedUs, now) : std::string("-"),
                        backend ? backend->server_type() : std::string("none"),
-                       twinlead::config().stream_format == "hls" ? "transcoded" : "original");
+                       attemptFormat_ == twinlead::StreamFormat::Transcoded ? "transcoded" : "original");
 }
 
 void PlaybackSession::stopLiveStream()
@@ -475,7 +477,8 @@ void PlaybackSession::loadCommercials(size_t index)
 double PlaybackSession::length() const
 {
     const auto& item = queue_.items[queue_.index];
-    if (item.durationSeconds > 0) {
+    // The length that the player reads from a converted stream can be wrong.
+    if (item.durationSeconds > 0 && attemptFormat_ == twinlead::StreamFormat::Transcoded) {
         return item.durationSeconds;
     }
     return MpvPlayer::instance().duration();

@@ -51,10 +51,10 @@ struct PlayItem {
     std::string fileId;
     // For live TV from the guide: the channel that the player opens.
     twinlead::GuideChannelInfo channel;
-    // For a recording that the server converts: starts the stream. The URL is then empty.
-    std::function<std::unique_ptr<twinlead::LiveStream>()> open;
-    // For a recording that the server converts: the length from the list, in seconds. The length
-    // that the player reads from a converted stream can be wrong.
+    // For a recording: starts the stream in the format. The URL is then empty.
+    std::function<std::unique_ptr<twinlead::LiveStream>(twinlead::StreamFormat)> open;
+    // For a recording: the length from the list, in seconds. The session uses it for a converted
+    // stream, because the length that the player reads from a converted stream can be wrong.
     double durationSeconds = 0;
     // For a recording on Plex or Jellyfin: gets the commercial breaks from the server. The player
     // calls it on a worker thread after the start.
@@ -88,8 +88,11 @@ public:
     // Plays the queue at full size. It first stops the playback of before. When the preview already
     // plays the live channel of the queue, that stream continues.
     void start(PlayQueue queue);
-    // Plays another item of the queue.
-    void play(size_t index);
+    // Plays another item of the queue. The stream uses the format, or the saved format when there is
+    // none. The format is only for this attempt: the next item uses the saved format again.
+    void play(size_t index, std::optional<twinlead::StreamFormat> format = std::nullopt);
+    // The format of the current attempt.
+    twinlead::StreamFormat attemptFormat() const { return attemptFormat_; }
     // Adds an item after the current item and plays it. The previous item is then one step back.
     void insertAndPlay(PlayItem item);
     // Saves the watch position, stops mpv and stops the live stream, so that the tuner becomes free.
@@ -166,6 +169,7 @@ private:
     bool preview_ = false;
     bool opening_ = false;
     std::string openError_;
+    twinlead::StreamFormat attemptFormat_ = twinlead::StreamFormat::Original;
     twinlead::LiveTimeline timeline_;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
     std::shared_ptr<twinlead::LiveStream> liveStream;

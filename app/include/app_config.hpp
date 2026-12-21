@@ -172,6 +172,9 @@ std::string take_played_channel();
 // Fired when the player closes.
 brls::VoidEvent* player_closed();
 bool save_stream_format(const std::string& format);
+// The format of the "Stream Format" setting. The player uses it unless the viewer selects another
+// format for one attempt.
+twinlead::StreamFormat saved_stream_format();
 
 const AppConfig& config();
 void set_config(AppConfig config);
