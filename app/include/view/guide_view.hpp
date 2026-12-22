@@ -62,6 +62,8 @@ private:
     // Gets the guide for a time that the guide does not have. The arguments are those of
     // GuideGrid::onNeedMore.
     void loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd);
+    // Applies a category filter again when the programs on now change its channels.
+    void refreshCategory();
     // Gets the recording jobs on a background thread, then shows their marks.
     void loadJobs();
     // The job that records the airing, or null.
@@ -73,15 +75,12 @@ private:
 
     std::string message;
     brls::VoidEvent rowsChangedEvent;
-    bool loadingMore = false;
     // All channels of the guide. The grid shows the channels of the filter.
     std::vector<GuideRow> allRows;
     std::vector<twinlead::ChannelCollection> collections;
-    int64_t guideStart = 0;
-    // The time ranges that the guide has, in time order.
-    std::vector<TimeRange> loadedRanges;
     std::vector<twinlead::RecordingJob> jobs;
     brls::VoidEvent::Subscription serverChanged;
+    brls::VoidEvent::Subscription scheduleUpdated;
     brls::VoidEvent::Subscription scheduleChanged;
     brls::VoidEvent::Subscription playerClosed;
     brls::VoidEvent::Subscription serverLost;

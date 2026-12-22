@@ -19,6 +19,7 @@
 
 #include "player/mpv_player.hpp"
 #include "twinlead/backend.hpp"
+#include "twinlead/schedule.hpp"
 #include "twinlead/live_timeline.hpp"
 #include "twinlead/models.hpp"
 
@@ -39,8 +40,9 @@ struct PlayItem {
     double startSeconds = 0;  // The resume position of a recording.
     std::string channelLabel;  // For example "2.1  WAAA". Empty for a recording.
     std::string logo;
-    // For live TV: the guide of the channel. The overlay shows the airing that is on now.
-    std::vector<twinlead::Airing> airings;
+    // For live TV: the airings of the channel in the shared schedule. The overlay shows the
+    // airing that is on now. Null without guide data.
+    twinlead::SharedAirings airings;
     // For a recording: the image and the summary for the overlay, and the commercial breaks as
     // start and end times in seconds.
     std::string image;
@@ -78,9 +80,6 @@ public:
     static PlaybackSession& instance();
     // True when live TV plays in the corner of the guide. It does not make the session.
     static bool previewPlays();
-    // Adds guide data to the live items of the queue, for example after the guide loads more. It
-    // adds only airings after the ones that an item has. It does not make the session.
-    static void addGuideData(const std::vector<twinlead::GuideChannel>& guide);
     // Forgets the watch update of the recording that the server did not confirm yet. Call it when
     // the user changes the watch state in another way, so that a retry does not undo that change.
     // It does not make the session.
@@ -194,9 +193,6 @@ private:
     void reopen(std::optional<twinlead::StreamFormat> format);
     // Gets more guide data from the server when the airings of the live item end soon.
     void extendAirings();
-    // Adds the guide data to the live items of the queue. Returns the number of added airings for
-    // the current item.
-    size_t mergeGuide(const std::vector<twinlead::GuideChannel>& guide);
 
     PlayQueue queue_;
     bool active_ = false;

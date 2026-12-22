@@ -438,7 +438,10 @@ const twinlead::Airing* PlayerView::currentAiring() const
 {
     const auto& item = session().item();
     int64_t t = broadcastTime();
-    for (const auto& airing : item.airings) {
+    if (!item.airings) {
+        return nullptr;
+    }
+    for (const auto& airing : *item.airings) {
         if (airing.is_on_at(t)) {
             return &airing;
         }

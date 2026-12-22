@@ -15,29 +15,29 @@
 #include <vector>
 
 #include "twinlead/models.hpp"
+#include "twinlead/schedule.hpp"
 #include "ui/touch.hpp"
 
 namespace twinlead {
 
 struct GuideRow {
     twinlead::GuideChannelInfo channel;
-    std::vector<twinlead::Airing> airings;  // In time order.
+    // The airings of the channel in the shared schedule. Null for a channel without guide data.
+    twinlead::SharedAirings schedule;
+    // The airings, in time order. Empty without guide data.
+    const std::vector<twinlead::Airing>& airings() const;
 };
-
-// A time range of the guide data: from the first value until the second, in Unix seconds.
-using TimeRange = std::pair<int64_t, int64_t>;
 
 class GuideGrid : public brls::View {
 public:
     GuideGrid();
     static brls::View* create() { return new GuideGrid(); }
 
-    // Replaces the rows. loaded is the list of the time ranges that the guide has, in time order.
-    // The grid keeps the focused row number when it can. With resetFocus, the focus goes to the
-    // program on now in the first row.
-    void setRows(std::vector<GuideRow> rows, int64_t start, std::vector<TimeRange> loaded, bool resetFocus = false);
-    // Adds the airings of a guide request for the time range from..until.
-    void addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t from, int64_t until);
+    // Replaces the rows. The grid keeps the focused row number when it can. With resetFocus, the
+    // focus goes to the program on now in the first row.
+    void setRows(std::vector<GuideRow> rows, bool resetFocus = false);
+    // Called after the shared schedule changes. The focus stays on its airing, found by time.
+    void scheduleChanged();
     // Moves the time line and the focus to the time, in the focused row. When the guide does not
     // have the time yet, the focus goes to the program when its data comes.
     void jumpTo(int64_t time);
@@ -141,7 +141,9 @@ private:
     int64_t windowStart = 0;  // The time at the left edge of the program area.
     int64_t visibleSeconds = 90 * 60;  // The time range on the screen. draw() sets it.
     int64_t guideStart = 0;   // The earliest time that the grid can show.
-    std::vector<TimeRange> loaded;
+    // The start time of the focused airing, to find it again after a change of the schedule.
+    // -1 when the channel cell has the focus.
+    int64_t focusAiringTime = -1;
     // True after jumpTo() to a time that the guide did not have.
     bool jumpPending = false;
     // The key is "<channel>@<start time>". The value is true for a skipped job.
@@ -162,9 +164,6 @@ private:
 
 // Adds later airings to the rows, from a guide request that starts at the end of the airings
 // that the rows have. Channels that are not in the rows are ignored.
-void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::GuideChannel>& more);
-// Adds the range to the list and joins the ranges that touch or overlap. The list stays in order.
-void addTimeRange(std::vector<TimeRange>& ranges, TimeRange range);
 
 // Compares guide numbers such as "4.1" and "4.10" by their numeric parts.
 bool channelNumberLess(const std::string& a, const std::string& b);

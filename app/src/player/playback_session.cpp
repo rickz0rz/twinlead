@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "app_config.hpp"
+#include "schedule_store.hpp"
 #include "twinlead/http.hpp"
 #include "twinlead/jellyfin/client.hpp"
 #include "twinlead/plex/client.hpp"
@@ -120,13 +121,6 @@ PlaybackSession& PlaybackSession::instance()
 }
 
 bool PlaybackSession::previewPlays() { return created && created->inPreview(); }
-
-void PlaybackSession::addGuideData(const std::vector<twinlead::GuideChannel>& guide)
-{
-    if (created && created->active_) {
-        created->mergeGuide(guide);
-    }
-}
 
 void PlaybackSession::forgetWatchUpdate(const std::string& fileId)
 {
@@ -507,79 +501,47 @@ std::string PlaybackSession::lastChannel() const
 
 void PlaybackSession::extendAirings()
 {
-    const auto& item = this->item();
-    if (!item.live || item.channel.number.empty() || guideRequestOpen_ ||
-        brls::getCPUTimeUsec() < nextGuideRequest_) {
+    auto& item = queue_.items[queue_.index];
+    if (!item.live || item.channel.number.empty() || brls::getCPUTimeUsec() < nextGuideRequest_) {
         return;
+    }
+    // The player shares the airings of the schedule. After a new load of the guide, and for a
+    // channel from the search or the library, take the list of the schedule.
+    if (auto shared = twinlead::schedule().find(item.channel.number); shared && shared != item.airings) {
+        item.airings = shared;
     }
     int64_t now = (int64_t)std::time(nullptr);
-    int64_t end = twinlead::airings_end(item.airings);
-    if (end - now > kGuideMarginSeconds) {
-        return;
-    }
-    auto backend = twinlead::backend();
-    if (!backend) {
+    int64_t end = item.airings ? twinlead::airings_end(*item.airings) : 0;
+    if (end - now > kGuideMarginSeconds || twinlead::schedule_request_open()) {
         return;
     }
     // After a long sleep, the airings can end long ago. Then start at the current half hour.
     int64_t from = std::max(end, now - now % 1800);
-    int generation = twinlead::server_generation();
-    guideRequestOpen_ = true;
-    brls::Logger::info("Player: the airings of {} end in {} min. Get the guide for the next hour.",
-                       item.channel.number, (std::max<int64_t>(end, now) - now) / 60);
-    brls::async([this, backend, from, generation]() {
-        std::vector<twinlead::GuideChannel> guide;
-        std::string error;
-        try {
-            guide = backend->guide(from, kGuideExtendSeconds);
-        } catch (const std::exception& e) {
-            error = e.what();
+    std::string number = item.channel.number;
+    size_t before = item.airings ? item.airings->size() : 0;
+    bool started = twinlead::request_schedule(from, kGuideExtendSeconds, [this, number, before](bool ok) {
+        if (!active_) {
+            return;
         }
-        brls::sync([this, guide = std::move(guide), error, generation]() {
-            guideRequestOpen_ = false;
-            // The result of an old server must not go to the channels of the new one.
-            if (generation != twinlead::server_generation() || !active_) {
-                return;
-            }
-            if (!error.empty()) {
-                brls::Logger::warning("Player: cannot get the guide: {}. Try again in 5 min.", error);
-                nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideRetryUs;
-                return;
-            }
-            size_t added = mergeGuide(guide);
-            if (added > 0) {
-                brls::Logger::info("Player: {} new airings for the current channel", added);
-                nextGuideRequest_ = 0;
-            } else {
-                brls::Logger::info("Player: no new airings for the current channel. Try again in 15 min.");
-                nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideEmptyRetryUs;
-            }
-        });
+        if (!ok) {
+            brls::Logger::warning("Player: cannot get the guide. Try again in 5 min.");
+            nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideRetryUs;
+            return;
+        }
+        auto shared = twinlead::schedule().find(number);
+        size_t after = shared ? shared->size() : 0;
+        if (after > before) {
+            brls::Logger::info("Player: {} new airings for the current channel", after - before);
+            nextGuideRequest_ = 0;
+        } else {
+            brls::Logger::info("Player: no new airings for the current channel. Try again in 15 min.");
+            nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideEmptyRetryUs;
+        }
     });
-}
-
-size_t PlaybackSession::mergeGuide(const std::vector<twinlead::GuideChannel>& guide)
-{
-    std::unordered_map<std::string, const twinlead::GuideChannel*> byNumber;
-    for (const auto& entry : guide) {
-        byNumber[entry.channel.number] = &entry;
+    if (started) {
+        brls::Logger::info("Player: the airings of {} end in {} min. Get the guide for the next hour.", number,
+                           (std::max<int64_t>(end, now) - now) / 60);
     }
-    size_t current = 0;
-    for (size_t i = 0; i < queue_.items.size(); i++) {
-        auto& item = queue_.items[i];
-        if (!item.live) {
-            continue;
-        }
-        auto found = byNumber.find(item.channel.number);
-        if (found == byNumber.end()) {
-            continue;
-        }
-        size_t added = twinlead::merge_airings(item.airings, found->second->airings);
-        if (i == queue_.index) {
-            current = added;
-        }
-    }
-    return current;
 }
 
 void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous)

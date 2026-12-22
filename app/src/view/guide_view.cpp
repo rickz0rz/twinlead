@@ -12,6 +12,7 @@
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
 #include "platform/profile.hpp"
+#include "schedule_store.hpp"
 #include "ui/style.hpp"
 #include "ui/touch.hpp"
 #include "view/guide_header.hpp"
@@ -39,17 +40,16 @@ std::string shortSummary(const std::string& text)
     return text.substr(0, cut == std::string::npos ? kMaxSummary : cut) + "...";
 }
 
-std::vector<GuideRow> makeRows(std::vector<twinlead::GuideChannel> guide)
+// The rows of the guide. The airings of each row are the list of its channel in the schedule.
+std::vector<GuideRow> makeRows(const std::vector<twinlead::GuideChannel>& guide)
 {
     std::vector<GuideRow> rows;
     rows.reserve(guide.size());
-    for (auto& entry : guide) {
+    for (const auto& entry : guide) {
         if (entry.channel.hidden) {
             continue;
         }
-        std::sort(entry.airings.begin(), entry.airings.end(),
-                  [](const twinlead::Airing& a, const twinlead::Airing& b) { return a.time < b.time; });
-        rows.push_back({std::move(entry.channel), std::move(entry.airings)});
+        rows.push_back({entry.channel, twinlead::schedule().airings(entry.channel.number)});
     }
     std::stable_sort(rows.begin(), rows.end(), [](const GuideRow& a, const GuideRow& b) {
         return channelNumberLess(a.channel.number, b.channel.number);
@@ -71,7 +71,8 @@ PlayQueue makeLiveQueue(const std::vector<GuideRow>& rows, size_t index)
         item.channel = row.channel;
         item.live = true;
         item.logo = row.channel.image;
-        item.airings = row.airings;
+        // The player shares the airings with the guide.
+        item.airings = row.schedule;
         queue.items.push_back(std::move(item));
     }
     return queue;
@@ -144,11 +145,18 @@ GuideView::GuideView()
         allRows.clear();
         collections.clear();
         jobs.clear();
-        // A request to the old server can be open. Its result is ignored, so it does not clear this.
-        loadingMore = false;
-        loadedRanges.clear();
-        grid->setRows({}, 0, {});
+        twinlead::schedule().clear();
+        grid->setRows({});
         this->load();
+    });
+    // New airings, from the guide or from the player, and removed old airings.
+    scheduleUpdated = twinlead::schedule_updated()->subscribe([this]() {
+        if (this->allRows.empty()) {
+            return;
+        }
+        this->grid->scheduleChanged();
+        this->refreshCategory();
+        this->rowsChangedEvent.fire();
     });
     // The red dots follow the schedule of the server.
     scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->loadJobs(); });
@@ -351,6 +359,7 @@ void GuideView::goToChannel(const std::string& typed)
 GuideView::~GuideView()
 {
     twinlead::server_changed()->unsubscribe(serverChanged);
+    twinlead::schedule_updated()->unsubscribe(scheduleUpdated);
     twinlead::schedule_changed()->unsubscribe(scheduleChanged);
     twinlead::player_closed()->unsubscribe(playerClosed);
     PlaybackSession::changed()->unsubscribe(previewChanged);
@@ -494,7 +503,7 @@ void GuideView::applyFilter(bool resetFocus)
         int64_t t = (int64_t)std::time(nullptr);
         for (const auto& row : allRows) {
             const twinlead::Airing* onNow = nullptr;
-            for (const auto& airing : row.airings) {
+            for (const auto& airing : row.airings()) {
                 if (airing.is_on_at(t)) {
                     onNow = &airing;
                     break;
@@ -517,7 +526,21 @@ void GuideView::applyFilter(bool resetFocus)
     }
     grid->setEmptyText(message);
     status->setVisibility(brls::Visibility::GONE);
-    grid->setRows(std::move(rows), guideStart, loadedRanges, resetFocus);
+    // The focus stays on its channel when the channel is still in the list.
+    std::string focusedChannel;
+    if (!resetFocus && !grid->getRows().empty()) {
+        focusedChannel = grid->getRows()[grid->focusedRowIndex()].channel.number;
+    }
+    grid->setRows(std::move(rows), resetFocus);
+    if (!focusedChannel.empty()) {
+        const auto& shown = grid->getRows();
+        for (size_t i = 0; i < shown.size(); i++) {
+            if (shown[i].channel.number == focusedChannel) {
+                grid->moveToRow(i);
+                break;
+            }
+        }
+    }
     if (!grid->getRows().empty()) {
         auto stack = brls::Application::getActivitiesStack();
         if (!stack.empty() && stack.back() == this->getParentActivity()) {
@@ -616,11 +639,11 @@ void GuideView::load()
     int generation = twinlead::server_generation();
     ASYNC_RETAIN
     brls::async([ASYNC_TOKEN, client, start, generation]() {
-        std::vector<GuideRow> rows;
+        std::vector<twinlead::GuideChannel> guide;
         std::vector<twinlead::ChannelCollection> collections;
         std::string error;
         try {
-            rows = makeRows(client->guide(start, kChunkSeconds));
+            guide = client->guide(start, kChunkSeconds);
         } catch (const std::exception& e) {
             error = e.what();
         }
@@ -632,7 +655,7 @@ void GuideView::load()
                 brls::Logger::warning("Cannot get the channel collections: {}", e.what());
             }
         }
-        brls::sync([ASYNC_TOKEN, rows = std::move(rows), collections = std::move(collections), error, start,
+        brls::sync([ASYNC_TOKEN, guide = std::move(guide), collections = std::move(collections), error, start,
                     generation]() mutable {
             ASYNC_RELEASE
             if (generation != twinlead::server_generation()) {
@@ -645,17 +668,19 @@ void GuideView::load()
                 this->showMessage("main/guide/error"_i18n + "\n" + error);
                 return;
             }
+            // A new schedule. The lists of the old one stay with the player until it plays
+            // another queue.
+            twinlead::schedule().clear();
+            twinlead::schedule().add(guide, start, start + kChunkSeconds);
+            std::vector<GuideRow> rows = makeRows(guide);
             if (rows.empty()) {
                 this->showMessage("main/guide/empty"_i18n);
                 return;
             }
             brls::Logger::info("Guide: {} channels, {} channel collections", rows.size(), collections.size());
             this->loadJobs();
-            this->loadingMore = false;
             this->allRows = std::move(rows);
             this->collections = std::move(collections);
-            this->guideStart = start;
-            this->loadedRanges = {{start, start + kChunkSeconds}};
             // The focus goes to the grid only when this screen is on top. The player can be open.
             this->applyFilter(false);
             this->focusPlayedChannel();
@@ -665,10 +690,6 @@ void GuideView::load()
 
 void GuideView::loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd)
 {
-    auto client = twinlead::backend();
-    if (!client || loadingMore) {
-        return;
-    }
     // Get one chunk at the needed time. When the gap ends near it, the chunk ends at the end of
     // the gap, so a scroll back after a jump gets the time before the loaded data.
     int64_t from = needed;
@@ -676,40 +697,41 @@ void GuideView::loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd)
         from = std::max(gapStart, std::min(needed, gapEnd - kChunkSeconds));
     }
     from -= from % kStepSeconds;
-    loadingMore = true;
-    int generation = twinlead::server_generation();
-    ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, client, from, generation]() {
-        std::vector<twinlead::GuideChannel> more;
-        std::string error;
-        try {
-            more = client->guide(from, kChunkSeconds);
-        } catch (const std::exception& e) {
-            error = e.what();
+    // The schedule_updated() event tells the grid about the new airings.
+    twinlead::request_schedule(from, kChunkSeconds);
+}
+
+void GuideView::refreshCategory()
+{
+    // Only the categories use the programs on now. A channel collection has its own list.
+    const std::string& id = twinlead::config().guide_filter;
+    auto filter = twinlead::filter_from_id(id);
+    if (!filter || !twinlead::is_category(*filter)) {
+        return;
+    }
+    int64_t t = (int64_t)std::time(nullptr);
+    std::vector<std::string> numbers;
+    for (const auto& row : allRows) {
+        const twinlead::Airing* onNow = nullptr;
+        for (const auto& airing : row.airings()) {
+            if (airing.is_on_at(t)) {
+                onNow = &airing;
+                break;
+            }
         }
-        brls::sync([ASYNC_TOKEN, more = std::move(more), from, error, generation]() {
-            ASYNC_RELEASE
-            if (generation != twinlead::server_generation()) {
-                // The server change cleared loadingMore. A request to the new server can set it now.
-                return;
-            }
-            this->loadingMore = false;
-            if (!error.empty()) {
-                brls::Logger::warning("Cannot get more of the guide: {}", error);
-                return;
-            }
-            brls::Logger::info("Guide: got {} min from {}", kChunkSeconds / 60, style::clockTime(from));
-            // A range with no airings is loaded too, so the grid does not ask for it again.
-            addTimeRange(this->loadedRanges, {from, from + kChunkSeconds});
-            addAiringsToRows(this->allRows, more);
-            if (!more.empty()) {
-                // The player can use the new airings too.
-                PlaybackSession::addGuideData(more);
-            }
-            this->grid->addAirings(more, from, from + kChunkSeconds);
-            this->rowsChangedEvent.fire();
-        });
-    });
+        if (twinlead::filter_shows(*filter, row.channel, onNow)) numbers.push_back(row.channel.number);
+    }
+    const auto& shown = grid->getRows();
+    bool same = numbers.size() == shown.size();
+    for (size_t i = 0; same && i < numbers.size(); i++) {
+        same = numbers[i] == shown[i].channel.number;
+    }
+    if (!same) {
+        applyFilter(false);
+        const auto& rows = grid->getRows();
+        brls::Logger::info("Guide: the programs on now changed the channels of the filter: {} channels. Focus: {}",
+                           rows.size(), rows.empty() ? "-" : rows[grid->focusedRowIndex()].channel.number);
+    }
 }
 
 void GuideView::loadJobs()

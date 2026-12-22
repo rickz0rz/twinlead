@@ -1,5 +1,7 @@
 #include "view/guide_grid.hpp"
 
+#include "schedule_store.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -302,7 +304,7 @@ GuideGrid::GuideGrid()
     };
 }
 
-void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, std::vector<TimeRange> ranges, bool resetFocus)
+void GuideGrid::setRows(std::vector<GuideRow> newRows, bool resetFocus)
 {
     bool firstLoad = rows.empty() || resetFocus;
     if (resetFocus) {
@@ -310,8 +312,7 @@ void GuideGrid::setRows(std::vector<GuideRow> newRows, int64_t start, std::vecto
         cursorTime = now();
     }
     rows = std::move(newRows);
-    guideStart = start;
-    loaded = std::move(ranges);
+    guideStart = twinlead::schedule().start();
     windowStart = std::max(windowStart, guideStart);
     if (cursorTime < guideStart) {
         cursorTime = now();
@@ -360,23 +361,31 @@ void GuideGrid::moveToRow(size_t row)
     }
 }
 
-void GuideGrid::addAirings(const std::vector<twinlead::GuideChannel>& more, int64_t from, int64_t until)
+void GuideGrid::scheduleChanged()
 {
-    // New airings before the focused airing move it in the list. Find it again by its time.
-    int64_t focusedTime = focusColumn >= 0 && focusRow < rows.size() && focusColumn < (int)rows[focusRow].airings.size()
-                              ? rows[focusRow].airings[focusColumn].time
-                              : -1;
-    addAiringsToRows(rows, more);
-    if (focusedTime >= 0) {
-        const auto& airings = rows[focusRow].airings;
+    guideStart = twinlead::schedule().start();
+    windowStart = std::max(windowStart, guideStart);
+    cursorTime = std::max(cursorTime, guideStart);
+    if (rows.empty()) {
+        return;
+    }
+    // New airings before the focused airing, or removed old airings, move it in the list. Find it
+    // again by its time.
+    if (focusAiringTime >= 0) {
+        const auto& airings = rows[focusRow].airings();
+        focusColumn = -1;
         for (size_t i = 0; i < airings.size(); i++) {
-            if (airings[i].time == focusedTime) {
+            if (airings[i].time == focusAiringTime) {
                 focusColumn = (int)i;
                 break;
             }
         }
+        if (focusColumn < 0) {
+            // The airing ended long ago. Focus the airing at the time of the cursor.
+            focusColumn = airingIndexAt(rows[focusRow], cursorTime);
+            focusChanged();
+        }
     }
-    addTimeRange(loaded, {from, until});
     if (jumpPending && isLoaded(cursorTime)) {
         jumpPending = false;
         focusCursorTime();
@@ -402,7 +411,7 @@ void GuideGrid::focusCursorTime()
     focusColumn = isLoaded(cursorTime) ? airingIndexAt(rows[focusRow], cursorTime) : -1;
     // A channel with no airing at the time keeps the focus on the channel cell.
     if (focusColumn >= 0) {
-        const auto& airing = rows[focusRow].airings[focusColumn];
+        const auto& airing = rows[focusRow].airings()[focusColumn];
         if (airing.ends_at() <= windowStart || airing.time >= windowStart + visibleSeconds) {
             focusColumn = -1;
         }
@@ -411,64 +420,15 @@ void GuideGrid::focusCursorTime()
 
 int64_t GuideGrid::firstUnloaded(int64_t from, int64_t until) const
 {
-    int64_t t = from;
-    for (const auto& range : loaded) {
-        if (t >= until) {
-            return -1;
-        }
-        if (range.second <= t) {
-            continue;
-        }
-        if (range.first > t) {
-            return t;
-        }
-        t = range.second;
-    }
-    return t < until ? t : -1;
+    return twinlead::schedule().first_unloaded(from, until);
 }
 
 int64_t GuideGrid::lastUnloaded(int64_t from, int64_t until) const
 {
-    int64_t t = until - 1;
-    for (auto range = loaded.rbegin(); range != loaded.rend(); ++range) {
-        if (t < from) {
-            return -1;
-        }
-        if (range->first > t) {
-            continue;
-        }
-        if (range->second <= t) {
-            return t;
-        }
-        t = range->first - 1;
-    }
-    return t >= from ? t : -1;
+    return twinlead::schedule().last_unloaded(from, until);
 }
 
-bool GuideGrid::isLoaded(int64_t time) const
-{
-    for (const auto& range : loaded) {
-        if (range.first <= time && time < range.second) {
-            return true;
-        }
-    }
-    return false;
-}
-
-void addTimeRange(std::vector<TimeRange>& ranges, TimeRange range)
-{
-    ranges.push_back(range);
-    std::sort(ranges.begin(), ranges.end());
-    std::vector<TimeRange> joined;
-    for (const auto& r : ranges) {
-        if (!joined.empty() && r.first <= joined.back().second) {
-            joined.back().second = std::max(joined.back().second, r.second);
-        } else {
-            joined.push_back(r);
-        }
-    }
-    ranges = std::move(joined);
-}
+bool GuideGrid::isLoaded(int64_t time) const { return twinlead::schedule().is_loaded(time); }
 
 void GuideGrid::setCornerText(const std::string& text, bool highlight)
 {
@@ -478,19 +438,10 @@ void GuideGrid::setCornerText(const std::string& text, bool highlight)
 
 void GuideGrid::setEmptyText(const std::string& text) { emptyText = text; }
 
-void addAiringsToRows(std::vector<GuideRow>& rows, const std::vector<twinlead::GuideChannel>& more)
+const std::vector<twinlead::Airing>& GuideRow::airings() const
 {
-    std::unordered_map<std::string, size_t> indexByNumber;
-    for (size_t i = 0; i < rows.size(); i++) {
-        indexByNumber[rows[i].channel.number] = i;
-    }
-    for (const auto& entry : more) {
-        auto it = indexByNumber.find(entry.channel.number);
-        if (it == indexByNumber.end()) {
-            continue;
-        }
-        twinlead::merge_airings(rows[it->second].airings, entry.airings);
-    }
+    static const std::vector<twinlead::Airing> kNone;
+    return schedule ? *schedule : kNone;
 }
 
 const twinlead::Airing* GuideGrid::focusedAiring() const
@@ -498,7 +449,7 @@ const twinlead::Airing* GuideGrid::focusedAiring() const
     if (rows.empty() || focusColumn < 0) {
         return nullptr;
     }
-    const auto& airings = rows[focusRow].airings;
+    const auto& airings = rows[focusRow].airings();
     return focusColumn < (int)airings.size() ? &airings[focusColumn] : nullptr;
 }
 
@@ -508,7 +459,7 @@ const twinlead::Airing* GuideGrid::airingOnNow(size_t row) const
         return nullptr;
     }
     int64_t t = now();
-    for (const auto& airing : rows[row].airings) {
+    for (const auto& airing : rows[row].airings()) {
         if (airing.is_on_at(t)) {
             return &airing;
         }
@@ -518,7 +469,7 @@ const twinlead::Airing* GuideGrid::airingOnNow(size_t row) const
 
 int GuideGrid::airingIndexAt(const GuideRow& row, int64_t time) const
 {
-    const auto& airings = row.airings;
+    const auto& airings = row.airings();
     if (airings.empty()) {
         return -1;
     }
@@ -570,7 +521,7 @@ void GuideGrid::moveColumn(int delta)
     if (rows.empty()) {
         return;
     }
-    const auto& airings = rows[focusRow].airings;
+    const auto& airings = rows[focusRow].airings();
 
     jumpPending = false;
     if (delta > 0) {
@@ -636,23 +587,11 @@ void GuideGrid::checkNeedMore(int64_t from, int64_t until)
     if (!onNeedMore) {
         return;
     }
-    // The first time from "from" that no loaded range has, and the gap around it.
-    int64_t needed = std::max(from, guideStart);
-    int64_t gapStart = guideStart;
-    int64_t gapEnd = INT64_MAX;
-    for (const auto& range : loaded) {
-        if (range.second <= needed) {
-            gapStart = range.second;
-        } else if (range.first <= needed) {
-            needed = range.second;
-            gapStart = range.second;
-        } else {
-            gapEnd = range.first;
-            break;
-        }
-    }
-    if (needed < until + kPrefetchSeconds) {
-        onNeedMore(gapStart, needed, gapEnd);
+    // The first time from "from" that the schedule does not have, and the gap around it.
+    int64_t needed = firstUnloaded(std::max(from, guideStart), until + kPrefetchSeconds);
+    if (needed >= 0) {
+        twinlead::ScheduleGap gap = twinlead::schedule().gap_at(needed);
+        onNeedMore(gap.start, needed, gap.end);
     }
 }
 
@@ -677,7 +616,7 @@ void GuideGrid::tapAt(brls::Point point)
     int column = -1;
     if (point.x >= layout.programX) {
         int64_t time = windowStart + (int64_t)((point.x - layout.programX) / layout.scale);
-        const auto& airings = rows[row].airings;
+        const auto& airings = rows[row].airings();
         for (size_t i = 0; i < airings.size(); i++) {
             if (airings[i].time <= time && airings[i].ends_at() > time) {
                 column = (int)i;
@@ -697,7 +636,7 @@ void GuideGrid::tapAt(brls::Point point)
     if (column < 0) {
         if (onChannel) onChannel(focusRow);
     } else if (onDetails) {
-        onDetails(focusRow, rows[focusRow].airings[column]);
+        onDetails(focusRow, rows[focusRow].airings()[column]);
     }
 }
 
@@ -748,7 +687,7 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
     if (steps == 0) {
         return;
     }
-    int64_t loadedEnd = loaded.empty() ? guideStart : loaded.back().second;
+    int64_t loadedEnd = std::max(guideStart, twinlead::schedule().end());
     int64_t lastStart = std::max(guideStart, floorToStep(loadedEnd) - kStepSeconds);
     int64_t start = std::clamp(windowStart + steps * kStepSeconds, guideStart, lastStart);
     if (start == windowStart) {
@@ -770,6 +709,8 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
 
 void GuideGrid::focusChanged()
 {
+    const auto* airing = focusedAiring();
+    focusAiringTime = airing ? airing->time : -1;
     if (onFocusChange) {
         onFocusChange();
     }
@@ -1067,7 +1008,7 @@ void GuideGrid::drawPendingFocus(NVGcontext* vg)
     }
     PendingFocus focus = *pendingFocus;
     pendingFocus.reset();
-    if (focus.row >= rows.size() || focus.airing >= rows[focus.row].airings.size()) {
+    if (focus.row >= rows.size() || focus.airing >= rows[focus.row].airings().size()) {
         return;
     }
     // The cell grows past its neighbors, but not past the program area at the left and the right.
@@ -1075,7 +1016,7 @@ void GuideGrid::drawPendingFocus(NVGcontext* vg)
     nvgSave(vg);
     nvgIntersectScissor(vg, focus.programX - kGrow, focus.y - kGrow, focus.programWidth + kGrow * 2,
                         style::guideSizes().row_height + kGrow * 2);
-    drawAiring(vg, rows[focus.row].airings[focus.airing], focus.left, focus.y, focus.cellWidth, focus.programX,
+    drawAiring(vg, rows[focus.row].airings()[focus.airing], focus.left, focus.y, focus.cellWidth, focus.programX,
                focus.scale, true, kGrow);
     nvgRestore(vg);
 }
@@ -1172,7 +1113,7 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
     nvgSave(vg);
     nvgIntersectScissor(vg, programX, y, programWidth, rowHeight);
 
-    if (row.airings.empty()) {
+    if (row.airings().empty()) {
         drawCell(vg, programX, y, programWidth, rowHeight, style::programLater());
         nvgFontSize(vg, 20);
         nvgFillColor(vg, style::secondaryText());
@@ -1180,8 +1121,8 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
         nvgText(vg, programX + 12, y + rowHeight / 2, "main/guide/no_data"_i18n.c_str(), nullptr);
     }
 
-    for (size_t i = 0; i < row.airings.size(); i++) {
-        const auto& airing = row.airings[i];
+    for (size_t i = 0; i < row.airings().size(); i++) {
+        const auto& airing = row.airings()[i];
         if (airing.ends_at() <= windowStart) {
             continue;
         }

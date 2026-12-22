@@ -154,7 +154,7 @@ const twinlead::Airing* OnNowGrid::onNow(size_t index) const
         return nullptr;
     }
     int64_t now = (int64_t)std::time(nullptr);
-    for (const auto& airing : rows[index].airings) {
+    for (const auto& airing : rows[index].airings()) {
         if (airing.is_on_at(now)) {
             return &airing;
         }

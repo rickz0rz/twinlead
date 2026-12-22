@@ -27,6 +27,7 @@
 #include "activity/main_activity.hpp"
 #include "activity/player_activity.hpp"
 #include "app_config.hpp"
+#include "schedule_store.hpp"
 #include "twinlead/http.hpp"
 #include "log_timing.hpp"
 #include "platform/profile.hpp"
@@ -347,6 +348,7 @@ int main(int argc, char* argv[])
     while (brls::Application::mainLoop()) {
         twinlead::keys::poll();
         twinlead::PlaybackSession::updateActive();
+        twinlead::update_schedule();
     }
 
     twinlead::stop_live_updates();
