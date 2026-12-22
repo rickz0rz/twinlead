@@ -1,0 +1,15 @@
+diff --git a/library/lib/views/label.cpp b/library/lib/views/label.cpp
+index fcce14fa..9da93074 100644
+--- a/library/lib/views/label.cpp
++++ b/library/lib/views/label.cpp
+@@ -91,6 +91,10 @@ static YGSize labelMeasureFunc(YGNodeRef node, float width, YGMeasureMode widthM
+         {
+             size.height = 0;
+         }
++        // An empty label needs no height. With the free height of its parent, it pushed the other
++        // views of a column out of their places.
++        if (heightMode != YGMeasureModeExactly)
++            size.height = 0;
+         return size;
+     }
+ 
