@@ -40,6 +40,8 @@
     "go_to_live": "Go to Live",
     "tuning": "Tuning...",
     "open_error": "Couldn't open the channel.",
+    "channel_not_found": "This channel isn't available on your server.",
+    "recording_not_found": "This recording isn't available on your server.",
     "reconnecting": "Reconnecting...",
     "stream_ended": "The channel stopped sending video.",
     "retry": "Retry",

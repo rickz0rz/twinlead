@@ -377,7 +377,11 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
         if (recover(kind, status ? fmt::format("{}, HTTP {}", error, status) : error)) {
             return;
         }
-        failureText_ = "main/player/error"_i18n + "\n" + error;
+        if (kind == Failure::NotFound) {
+            failureText_ = item().live ? "main/player/channel_not_found"_i18n : "main/player/recording_not_found"_i18n;
+        } else {
+            failureText_ = "main/player/error"_i18n + "\n" + error;
+        }
     }
     if (playerEvent == PlayerEvent::Ended) {
         ended = true;
@@ -387,7 +391,7 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
             return;
         }
     } else if (playerEvent == PlayerEvent::Failed && preview_) {
-        failPreview("main/player/error"_i18n);
+        failPreview(failure_ == Failure::NotFound ? failureText_ : "main/player/error"_i18n);
         return;
     }
     event.fire(playerEvent);

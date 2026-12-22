@@ -506,16 +506,27 @@ void PlayerView::openRecovery()
         text += "\n\n" + "main/player/sign_in_error"_i18n;
     }
     auto* dialog = new brls::Dialog(text);
+    bool live = session().active() && session().item().live;
+    auto addReturn = [this, dialog, live]() {
+        dialog->addButton(live ? "main/player/return_to_guide"_i18n : "main/player/return_to_library"_i18n,
+                          [this]() { this->close(); });
+    };
+    // The first button has the focus. A retry or another format does not help when the server does
+    // not have the stream, so the way back comes first.
+    bool notFound = session().failure() == PlaybackSession::Failure::NotFound;
+    if (notFound) {
+        addReturn();
+    }
     // The buttons act after the dialog closes.
     dialog->addButton("main/player/retry"_i18n, []() { brls::sync([]() { session().retry(); }); });
-    if (session().canTryTranscoding()) {
+    if (!notFound && session().canTryTranscoding()) {
         dialog->addButton("main/player/try_transcoding"_i18n, []() {
             brls::sync([]() { session().retry(twinlead::StreamFormat::Transcoded); });
         });
     }
-    bool live = session().active() && session().item().live;
-    dialog->addButton(live ? "main/player/return_to_guide"_i18n : "main/player/return_to_library"_i18n,
-                      [this]() { this->close(); });
+    if (!notFound) {
+        addReturn();
+    }
     dialog->open();
 }
 
