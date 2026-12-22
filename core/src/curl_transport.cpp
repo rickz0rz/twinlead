@@ -21,6 +21,45 @@ int check_cancel(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
     return cancel->load() ? 1 : 0;
 }
 
+// The connections, the TLS sessions and the DNS results that all transports share. A request can
+// then use an open connection again, without a new TCP connection and a new TLS handshake. Only
+// these items are shared. Each request sets its own URL, headers and body.
+class SharedCache {
+public:
+    SharedCache()
+    {
+        share_ = curl_share_init();
+        if (!share_) {
+            return;
+        }
+        curl_share_setopt(share_, CURLSHOPT_LOCKFUNC, lock);
+        curl_share_setopt(share_, CURLSHOPT_UNLOCKFUNC, unlock);
+        curl_share_setopt(share_, CURLSHOPT_USERDATA, this);
+        curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT);
+        curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
+        curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
+    }
+    CURLSH* get() const { return share_; }
+
+private:
+    static void lock(CURL*, curl_lock_data data, curl_lock_access, void* user)
+    {
+        static_cast<SharedCache*>(user)->mutexes_[data].lock();
+    }
+    static void unlock(CURL*, curl_lock_data data, void* user) { static_cast<SharedCache*>(user)->mutexes_[data].unlock(); }
+
+    CURLSH* share_ = nullptr;
+    std::mutex mutexes_[CURL_LOCK_DATA_LAST];
+};
+
+// The cache stays until the process ends. Requests on other threads can run at exit, so the app
+// does not delete it.
+CURLSH* shared_cache()
+{
+    static auto* cache = new SharedCache();
+    return cache->get();
+}
+
 struct CurlHandle {
     CURL* handle = curl_easy_init();
     ~CurlHandle() { curl_easy_cleanup(handle); }
@@ -56,6 +95,9 @@ HttpResponse CurlTransport::send_with_headers(const std::string& method, const s
     char error[CURL_ERROR_SIZE] = {};
 
     curl_easy_setopt(curl.handle, CURLOPT_URL, url.c_str());
+    if (CURLSH* share = shared_cache()) {
+        curl_easy_setopt(curl.handle, CURLOPT_SHARE, share);
+    }
     if (method != "GET") {
         curl_easy_setopt(curl.handle, CURLOPT_CUSTOMREQUEST, method.c_str());
     }
