@@ -34,8 +34,8 @@ TEST_CASE("Schedule shares one list for each channel")
     CHECK(schedule.add({channel("2.1", {at(0, 1800, "A"), at(1800, 1800, "B")})}, 0, 3600) == 2);
     // The view that kept the list sees the new airings.
     REQUIRE(kept->size() == 2);
-    CHECK(schedule.find("2.1") == kept);
-    CHECK(schedule.find("4.1") == nullptr);
+    CHECK((schedule.find("2.1") == kept));
+    CHECK_FALSE(schedule.find("4.1"));
     CHECK(schedule.start() == 0);
     CHECK(schedule.end() == 3600);
 }
@@ -75,6 +75,6 @@ TEST_CASE("Schedule removes ended airings and the time before them")
     CHECK(schedule.loaded().front().first == 3000);
     CHECK(schedule.remove_before(100) == 0);
     schedule.clear();
-    CHECK(schedule.find("2.1") == nullptr);
+    CHECK_FALSE(schedule.find("2.1"));
     CHECK(schedule.loaded().empty());
 }
