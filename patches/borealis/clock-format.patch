@@ -1,0 +1,24 @@
+diff --git a/library/lib/views/bottom_bar.cpp b/library/lib/views/bottom_bar.cpp
+index ba4d0048..4ed83dbf 100644
+--- a/library/lib/views/bottom_bar.cpp
++++ b/library/lib/views/bottom_bar.cpp
+@@ -118,11 +118,16 @@ void BottomBar::updateText()
+     auto in_time_t = std::chrono::system_clock::to_time_t(timeNow);
+     auto tm = *std::localtime(&in_time_t);
+ #endif
++    // "2:55 PM", as the other times of the app. There is no portable flag for an hour without a
++    // leading zero.
+     std::stringstream ss;
+-    ss << std::put_time(&tm, "%H:%M:%S");
+-    if (ss.str() != bottomText)
++    ss << std::put_time(&tm, "%I:%M %p");
++    std::string text = ss.str();
++    if (!text.empty() && text[0] == '0')
++        text.erase(0, 1);
++    if (text != bottomText)
+     {
+-        bottomText = ss.str();
++        bottomText = text;
+         if (Application::getFPSStatus())
+         {
+             time->setText(bottomText + " | FPS:" + std::to_string(Application::getFPS()));
