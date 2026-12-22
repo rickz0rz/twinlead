@@ -20,7 +20,7 @@
     "technical_info": "Technical Info",
     "track": "Track",
     "no_audio": "There are no audio tracks in this stream.",
-    "hints_live": " Pause    Back / Forward    Channel    Last    Guide    Options    Back",
+    "hints_live": " Play / Pause    Back / Forward    Channel    Last    Guide    Options    Back",
     "hints_mini_guide": " Watch    Channel    Back",
     "hints_one_channel": " Play / Pause    Back / Forward    Options    Back",
     "hints_recording": " Play / Pause    Back 10s / Forward 30s    Options    Back",

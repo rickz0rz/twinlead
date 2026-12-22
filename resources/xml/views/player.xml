@@ -43,16 +43,6 @@
             singleLine="true"
             text="" />
 
-        <brls:Label
-            id="player/hints"
-            textColor="@theme/twinlead/osd_text"
-            width="auto"
-            height="auto"
-            marginLeft="30"
-            fontSize="20"
-            singleLine="true"
-            text="" />
-
     </brls:Box>
 
     <brls:Label
@@ -68,13 +58,18 @@
         id="player/osd_bottom"
         width="auto"
         height="auto"
-        axis="row"
-        alignItems="center"
+        axis="column"
         paddingTop="24"
         paddingLeft="40"
         paddingRight="40"
-        paddingBottom="30"
+        paddingBottom="22"
         backgroundColor="#000000B8">
+
+        <brls:Box
+            width="auto"
+            height="auto"
+            axis="row"
+            alignItems="center">
 
         <RemoteImage
             id="player/image"
@@ -136,6 +131,18 @@
                 text="" />
 
         </brls:Box>
+
+        </brls:Box>
+
+        <!-- The button hints. The code adds one label for each button, with the same space
+             between them over the full width. -->
+        <brls:Box
+            id="player/hints"
+            width="auto"
+            height="auto"
+            axis="row"
+            justifyContent="spaceBetween"
+            marginTop="20" />
 
     </brls:Box>
 

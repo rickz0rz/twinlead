@@ -47,8 +47,8 @@ private:
     // A tap on the time line goes to that time, and a horizontal swipe goes back or forward, as
     // left and right do.
     void tapAt(brls::Point point);
-    // Finds the parts of the hint text, for taps. Each part starts with the icon of its button.
-    void measureHints(NVGcontext* vg);
+    // Makes one label for each part of the hint text. Each part starts with the icon of its button.
+    void showHints();
     // When normal playback goes into a commercial break, jumps over it. With commercial skip
     // off, shows a prompt instead: X then jumps over the break.
     void skipCommercials();
@@ -82,9 +82,8 @@ private:
     double lastPosition = -1;
     std::vector<std::string> technicalInfo;
     struct HintPart {
-        float left;
-        float right;
-        brls::ControllerButton button;
+        brls::Label* label;
+        brls::ControllerButton button;  // _BUTTON_MAX for a hint that takes no taps.
     };
     std::vector<HintPart> hintParts;
     brls::Rect promptRect;
@@ -107,7 +106,7 @@ private:
     BRLS_BIND(brls::Label, position, "player/position");
     BRLS_BIND(brls::Label, duration, "player/duration");
     BRLS_BIND(brls::Label, status, "player/status");
-    BRLS_BIND(brls::Label, hints, "player/hints");
+    BRLS_BIND(brls::Box, hints, "player/hints");
     BRLS_BIND(RemoteImage, image, "player/image");
     BRLS_BIND(RemoteImage, logo, "player/logo");
     BRLS_BIND(brls::Box, logoPlate, "player/logo_plate");

@@ -256,7 +256,7 @@ The touch screen of the Switch works in all screens. On a computer, the mouse do
 | Touch | Function |
 |---|---|
 | Tap | Select: a tab, a button, a list item, a setting. In the guide: open a program or a channel, as A does. A tap on the filter name opens the Filter menu. In On Now: watch the channel. In the library: focus a show, or play an episode. |
-| Tap a button hint | Do what its button does, for example B Back, Y Filter, + Options. The A hint and the arrow hints do not take taps, because you tap the item. In the player, the A hint (Pause) takes taps. |
+| Tap a button hint | Do what its button does, for example B Back, Y Filter, + Options. The A hint and the arrow hints do not take taps, because you tap the item. In the player, the hints are in a row below the program information. There, the A hint (Play / Pause) and the R hint (Last) also take taps. |
 | Press and hold (right-click) | In the library: the Options menu of the episode or the show. In On Now: the details of the program. |
 | Swipe in the guide | Up and down scroll the channels. Left and right move the time 30 minutes for each half hour of swipe, when you let go. |
 | Swipe in On Now or the library | Up and down scroll the tiles or the column. |

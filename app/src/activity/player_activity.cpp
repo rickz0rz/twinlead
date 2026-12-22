@@ -94,7 +94,7 @@ PlayerView::PlayerView(PlayQueue queue)
     this->inflateFromXMLRes("xml/views/player.xml");
     this->setFocusable(true);
     this->setHideHighlight(true);
-    keysSubscription = keys::onChange([this]() { hints->setText(keys::text(hintText)); });
+    keysSubscription = keys::onChange([this]() { showHints(); });
     this->setHideClickAnimation(true);
 
     // The number keys go to a channel. A sends the typed number at once, and B clears it.
@@ -268,7 +268,7 @@ void PlayerView::showItem()
     } else {
         hintText = "main/player/hints_recording"_i18n;
     }
-    hints->setText(keys::text(hintText));
+    showHints();
     shownAiringTime = -1;
     lastPosition = -1;
     skipPromptHideTime = 0;
@@ -407,15 +407,27 @@ void PlayerView::tapAt(brls::Point point)
         showOsd();
         return;
     }
-    // The hints are in the top panel. Use the height of the panel: the label can have no height.
-    if (osdTop->getFrame().pointInside(point) && point.x >= hints->getX()) {
+    // The hints are in the bottom panel. A tap goes to the nearest hint in its row, so the space
+    // between the hints also counts, for a finger.
+    brls::Rect hintRow = hints->getFrame();
+    constexpr float kHintMargin = 16;
+    if (point.y >= hintRow.getMinY() - kHintMargin && point.y <= hintRow.getMaxY() + kHintMargin) {
+        const HintPart* nearest = nullptr;
+        float distance = 0;
         for (const auto& part : hintParts) {
-            if (point.x >= part.left && point.x < part.right) {
-                touch::press(this, part.button);
-                return;
+            brls::Rect frame = part.label->getFrame();
+            float d = point.x < frame.getMinX() ? frame.getMinX() - point.x
+                      : point.x > frame.getMaxX() ? point.x - frame.getMaxX() : 0;
+            if (!nearest || d < distance) {
+                nearest = &part;
+                distance = d;
             }
         }
-        showOsd();
+        if (nearest && nearest->button != brls::_BUTTON_MAX) {
+            touch::press(this, nearest->button);
+        } else {
+            showOsd();
+        }
         return;
     }
     // The time line. The area is higher than the line, for a finger.
@@ -448,41 +460,41 @@ void PlayerView::tapAt(brls::Point point)
     osdHideTime = 0;
 }
 
-void PlayerView::measureHints(NVGcontext* vg)
+void PlayerView::showHints()
 {
-    const std::string& text = hints->getFullText();
+    std::string text = keys::text(hintText);
+    hints->clearViews();
     hintParts.clear();
     // The parts are separated by three spaces.
     static const std::string kSeparator = "   ";
-    nvgSave(vg);
-    nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
-    nvgFontSize(vg, hints->getFontSize());
-    nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_TOP);
-    float bounds[4];
-    float left = hints->getX();
     size_t start = 0;
     while (start < text.size()) {
         size_t end = text.find(kSeparator, start);
-        size_t next = end == std::string::npos ? text.size() : end + kSeparator.size();
-        float right = hints->getX() + nvgTextBounds(vg, 0, 0, text.c_str(), text.c_str() + next, bounds);
+        std::string part = text.substr(start, end == std::string::npos ? std::string::npos : end - start);
+        start = end == std::string::npos ? text.size() : end + kSeparator.size();
+        if (part.empty()) {
+            continue;
+        }
+        auto* label = new brls::Label();
+        label->setText(part);
+        label->setFontSize(20);
+        label->setTextColor(style::osdText());
+        label->setSingleLine(true);
+        hints->addView(label);
         // The arrows give no button: a swipe does what they do.
-        brls::ControllerButton button = keys::buttonAt(text, start);
+        brls::ControllerButton button = keys::buttonAt(part, 0);
         switch (button) {
             case brls::BUTTON_A:
             case brls::BUTTON_B:
             case brls::BUTTON_X:
             case brls::BUTTON_Y:
+            case brls::BUTTON_RB:
             case brls::BUTTON_START:
             case brls::BUTTON_BACK: break;
             default: button = brls::_BUTTON_MAX; break;
         }
-        if (button != brls::_BUTTON_MAX) {
-            hintParts.push_back(HintPart{left, right, button});
-        }
-        left = right;
-        start = next;
+        hintParts.push_back(HintPart{label, button});
     }
-    nvgRestore(vg);
 }
 
 void PlayerView::openRecovery()
@@ -787,7 +799,6 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
 
     if (osdVisible) {
         drawProgress(vg);
-        measureHints(vg);
     }
     if (showTechnicalInfo) {
         drawTechnicalInfo(vg, x + 40, y + 110);
