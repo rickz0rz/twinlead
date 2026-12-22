@@ -134,7 +134,7 @@ On a computer, type a channel number to go to it, in the guide or while live TV 
 - A number without a dot goes to the lowest subchannel of that number: "4" goes to 4.1. A channel with the number 4 comes first.
 - If no channel has the number, the app shows "No channel" and the number. If the guide filter hides the channel, the app says so, and the filter does not change.
 
-In the MC7 theme, live TV continues when you go back from the player to the guide. The video shows in the lower-left corner of the guide, and the sound stays on. The tuner stays in use.
+In the MC7 and MCXP themes, live TV continues when you go back from the player to the guide. The video shows in the lower-left corner of the guide, and the sound stays on. The tuner stays in use.
 
 - To watch the channel at full size again, push the right stick (F on a computer), push X on the channel, or tap the video. A label on the video shows the button. A pause and the place behind live stay.
 - To watch another channel, push X on that channel.

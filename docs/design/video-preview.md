@@ -6,7 +6,7 @@ Status: built. It is not tested on a Switch console yet (see [Risks](#risks)).
 
 When the user goes back from the player to the guide, live TV continues in a small preview. The preview is in the lower-left corner of the guide, next to the program details. The user can browse the guide while the channel plays. Windows Media Center has the same behavior.
 
-A theme turns the preview on. The first theme with the preview is MC7. In the other themes, the player stops when the user goes back to the guide.
+A theme turns the preview on. MC7 and MCXP have the preview. In MCXP, it takes the place of the program picture while it plays. In the other themes, the player stops when the user goes back to the guide.
 
 ## Decisions
 
