@@ -87,6 +87,14 @@ void logMessage(const mpv_event_log_message* msg)
     }
 }
 
+// The status in a log message such as "http: HTTP error 404 Not Found", or 0.
+int httpStatus(const char* text)
+{
+    static const char kPrefix[] = "HTTP error ";
+    const char* found = text ? std::strstr(text, kPrefix) : nullptr;
+    return found ? std::atoi(found + sizeof(kPrefix) - 1) : 0;
+}
+
 // The captions use a monospace font, as TV captions do. The font comes with the app, so
 // captions look the same on each platform. libass on the Switch also has no font provider.
 void setupCaptionFont(mpv_handle* mpv)
@@ -245,6 +253,9 @@ void MpvPlayer::onWakeup(void* self)
 
 void MpvPlayer::processEvents()
 {
+    // mpv gives the log messages after the other events. The log has the HTTP status of a failure,
+    // so the Failed event goes out after the last message.
+    bool failed = false;
     while (mpv) {
         mpv_event* e = mpv_wait_event(mpv, 0);
         if (e->event_id == MPV_EVENT_NONE) {
@@ -254,6 +265,9 @@ void MpvPlayer::processEvents()
         switch (e->event_id) {
         case MPV_EVENT_LOG_MESSAGE:
             logMessage(static_cast<mpv_event_log_message*>(e->data));
+            if (int status = httpStatus(static_cast<mpv_event_log_message*>(e->data)->text)) {
+                httpError_ = status;
+            }
             break;
 
         case MPV_EVENT_PROPERTY_CHANGE: {
@@ -288,6 +302,8 @@ void MpvPlayer::processEvents()
         }
 
         case MPV_EVENT_START_FILE:
+            // A new stream started, so a failure of the old stream is not important now.
+            failed = false;
             lastError_.clear();
             buffering_ = true;
             brls::Logger::info("mpv: opening, {} ms after the load", (brls::getCPUTimeUsec() - loadStartUs_) / 1000);
@@ -327,7 +343,7 @@ void MpvPlayer::processEvents()
             } else if (end->reason == MPV_END_FILE_REASON_ERROR) {
                 lastError_ = mpv_error_string(end->error);
                 brls::Logger::error("mpv: playback failed: {}", lastError_);
-                event.fire(PlayerEvent::Failed);
+                failed = true;
             }
             break;
         }
@@ -335,6 +351,9 @@ void MpvPlayer::processEvents()
         default:
             break;
         }
+    }
+    if (failed) {
+        event.fire(PlayerEvent::Failed);
     }
 }
 
@@ -413,6 +432,7 @@ void MpvPlayer::load(const std::string& url, double startSeconds, const std::vec
     duration_ = 0;
     readBufferState(nullptr);
     lastError_.clear();
+    httpError_ = 0;
     // Options for this file only. mpv sets them again to the global values at the next load.
     std::vector<std::string> fileOptions;
     if (startSeconds > 0) {

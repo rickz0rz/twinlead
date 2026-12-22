@@ -370,8 +370,11 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
     }
     if (playerEvent == PlayerEvent::Failed) {
         const std::string& error = MpvPlayer::instance().lastError();
-        bool signIn = error.find("401") != std::string::npos || error.find("403") != std::string::npos;
-        if (recover(signIn ? Failure::SignIn : Failure::Temporary, error)) {
+        int status = MpvPlayer::instance().httpError();
+        Failure kind = status == 401 || status == 403   ? Failure::SignIn
+                       : status == 404 || status == 410 ? Failure::NotFound
+                                                        : Failure::Temporary;
+        if (recover(kind, status ? fmt::format("{}, HTTP {}", error, status) : error)) {
             return;
         }
         failureText_ = "main/player/error"_i18n + "\n" + error;

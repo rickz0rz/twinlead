@@ -119,7 +119,8 @@ public:
     const std::string& openError() const { return openError_; }
 
     // The kind of the last failure. The recovery screen gives guidance for Tuner and SignIn.
-    enum class Failure { None, Temporary, Tuner, SignIn };
+    // NotFound: the server does not have the stream, so a retry gives the same answer.
+    enum class Failure { None, Temporary, Tuner, SignIn, NotFound };
     Failure failure() const { return failure_; }
     // The text for the viewer about the last failure that the session did not recover. Empty when
     // there is none.

@@ -108,6 +108,9 @@ public:
     // True when mpv stopped reading, because the buffer is full or the stream ended.
     bool bufferFull() const { return bufferFull_; }
     const std::string& lastError() const { return lastError_; }
+    // The HTTP error status of the last failure, for example 404. 0 when there is none. mpv gives
+    // it only in its log.
+    int httpError() const { return httpError_; }
     // The decoder state for diagnostics, for example "mpeg2video (hw: nvtegra-copy)".
     std::string videoInfo();
 
@@ -153,6 +156,7 @@ private:
     double bufferEnd_ = 0;
     bool bufferFull_ = false;
     std::string lastError_;
+    int httpError_ = 0;
 
     // The state of the current load, for the log.
     bool loading_ = false;
