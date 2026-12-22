@@ -24,6 +24,10 @@ private:
     // Gets the shows and the episodes on a background thread, then shows them.
     // live is true for a live update: the focus stays where it is, and an error keeps the list.
     void load(bool live = false);
+    // Gets the scheduled recordings for the "Upcoming" entry. The recordings do not change.
+    void loadJobs();
+    // Shows Continue Watching, Upcoming and the shows. The focus stays on its show and episode.
+    void showLists(bool live);
     void showMessage(const std::string& text);
     void updateHeader();
     void play(size_t show, size_t episode, bool fromStart);
@@ -48,6 +52,15 @@ private:
     // The channels by number: the names for the program details of a job, and the logos for
     // the player.
     std::unordered_map<std::string, twinlead::Channel> channelsByNumber;
+    // The entries of the last loads: Continue Watching and the shows, and Upcoming.
+    std::vector<RecordedShow> recordedShows;
+    std::vector<RecordedShow> upcomingShows;
+    bool recordingsLoaded = false;
+    // One load of each kind at a time. A change during a load gets one more load after it.
+    bool catalogLoading = false;
+    bool catalogAgain = false;
+    bool jobsLoading = false;
+    bool jobsAgain = false;
 
     BRLS_BIND(GuideHeader, header, "recordings/header");
     BRLS_BIND(RemoteImage, image, "recordings/image");

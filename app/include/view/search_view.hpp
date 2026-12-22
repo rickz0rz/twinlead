@@ -31,16 +31,23 @@ private:
     // a Plex server answers the next search only after about 10 seconds when a client stops one.
     // A newer search hides the results of an older one.
     void search(const std::string& text);
-    // Shows the results of both lists at the same time, so that the focus moves only one time.
-    void showResults(const std::string& text, const twinlead::RecordingList& recordings,
-                     const std::vector<twinlead::GuideSearchResult>& airings,
-                     const std::vector<twinlead::RecordingJob>& jobs, const std::string& error);
+    // Each list shows when its source answers. The first result gets the focus. A later list does
+    // not move the focus.
+    void showRecordings(const std::string& text, const twinlead::RecordingList& recordings);
+    void showAirings(const std::vector<twinlead::GuideSearchResult>& airings);
+    // Shows the red dots of the jobs on the airings. The list and the focus do not change.
+    void showJobs(const std::vector<twinlead::RecordingJob>& jobs);
+    // Gives the focus to the first result when no result has it and this screen is on top.
+    void focusFirstResult(brls::View* first);
+    // After the last source: the "no results" or error text.
+    void finishSearch();
     void clearResults();
     // The state of the search, and a second line with the error of the server, or nothing.
     void setStatus(const std::string& text, const std::string& detail = "");
     // Opens the program page of an airing: watch, record, record the series.
     void openAiring(const twinlead::GuideSearchResult& result, std::optional<twinlead::RecordingJob> job);
-    // Gets the jobs again after a change on the program page, for the red dots.
+    // Gets the jobs again after a change on the program page, for the red dots. The results and
+    // the focus stay.
     void reloadJobs();
 
     // Expires when the view is deleted. Callbacks that come later check it.
@@ -52,9 +59,16 @@ private:
     // The text of the search in progress, or empty.
     std::string running;
     std::string text;
-    // The recording list of the server. The view gets it at the first search and keeps it.
-    std::shared_ptr<twinlead::RecordingList> recordingList;
     std::vector<twinlead::GuideSearchResult> airings;
+    // For each airing: its job, when the jobs have come, and its red dot.
+    std::vector<std::optional<twinlead::RecordingJob>> airingJobs;
+    std::vector<brls::Label*> airingDots;
+    std::vector<twinlead::RecordingJob> jobs;
+    bool jobsKnown = false;
+    // The state of the search in progress.
+    int pendingSources = 0;
+    bool anyResult = false;
+    std::string searchError;
 
     GuideHeader* header = nullptr;
     brls::DetailCell* box = nullptr;
@@ -62,6 +76,9 @@ private:
     brls::Label* statusDetail = nullptr;
     brls::ScrollingFrame* scroll = nullptr;
     brls::Box* results = nullptr;
+    // The two lists in the results. Each list fills when its source answers.
+    brls::Box* recordingsBox = nullptr;
+    brls::Box* airingsBox = nullptr;
 };
 
 class SearchActivity : public brls::Activity {

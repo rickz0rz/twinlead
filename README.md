@@ -206,7 +206,7 @@ The next entry is "Upcoming" when the server has scheduled recordings. It lists 
 
 In the search:
 
-Press A on the text box and type the text. The search starts when the keyboard closes. "Library" shows the recorded shows that match by name, and the shows of the episodes that match by title or summary, with 40 episodes at most. "Upcoming" shows the airings of the guide that match, the soonest first, on the channels of the guide. A red dot marks an airing that the server will record.
+Press A on the text box and type the text. The search starts when the keyboard closes. Each list shows when the server answers for it. The focus goes to the first result that comes, and a list that comes later does not move it. "Library" shows the recorded shows that match by name, and the shows of the episodes that match by title or summary, with 40 episodes at most. "Upcoming" shows the airings of the guide that match, the soonest first, on the channels of the guide. A red dot marks an airing that the server will record.
 
 | Button | Function |
 |---|---|

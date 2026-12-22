@@ -7,6 +7,7 @@
 #include "activity/player_activity.hpp"
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
+#include "catalog_store.hpp"
 #include "player/playback_session.hpp"
 #include "ui/style.hpp"
 #include "view/search_view.hpp"
@@ -196,10 +197,16 @@ RecordingsView::RecordingsView(std::string targetShow, std::string targetEpisode
 
     serverChanged = twinlead::server_changed()->subscribe([this]() {
         channelsByNumber.clear();
+        recordedShows.clear();
+        upcomingShows.clear();
+        recordingsLoaded = false;
+        // A load for the old server is ignored. The load for the new server must not wait for it.
+        catalogLoading = catalogAgain = jobsLoading = jobsAgain = false;
         list->setShows({});
         this->load();
     });
-    scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->load(true); });
+    // A change of the schedule gets only the jobs. A change of the recordings gets the recordings.
+    scheduleChanged = twinlead::schedule_changed()->subscribe([this]() { this->loadJobs(); });
     recordingsChanged = twinlead::recordings_changed()->subscribe([this]() { this->load(true); });
     load();
 }
@@ -225,53 +232,62 @@ void RecordingsView::load(bool live)
         showMessage(twinlead::backend() ? "main/recordings/not_supported"_i18n : "main/guide/no_server"_i18n);
         return;
     }
+    // A change during a load gets one more load after it, so the last state shows.
+    if (catalogLoading) {
+        catalogAgain = true;
+        return;
+    }
+    catalogLoading = true;
     // Only a Channels DVR server has the channel list.
-    auto backend = twinlead::backend();
     auto client = twinlead::client();
     if (list->getShows().empty()) {
         showMessage("main/recordings/loading"_i18n);
+    }
+    if (!live) {
+        // The first load also gets the jobs. A live update of the recordings does not change them.
+        loadJobs();
     }
 
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
     int generation = twinlead::server_generation();
-    brls::async([ASYNC_TOKEN, recordings, backend, client, needNames, live, generation]() {
+    brls::async([ASYNC_TOKEN, recordings, client, needNames, live, generation]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
+        std::shared_ptr<const twinlead::RecordingList> catalog;
         std::string error;
         try {
-            auto found = recordings->list();
-            shows = makeShows(std::move(found.shows), std::move(found.episodes));
+            catalog = std::make_shared<const twinlead::RecordingList>(recordings->list());
+            shows = makeShows(catalog->shows, catalog->episodes);
             auto unfinished = makeContinueWatching(shows);
             shows.insert(shows.begin(), std::make_move_iterator(unfinished.begin()),
                          std::make_move_iterator(unfinished.end()));
         } catch (const std::exception& e) {
             error = e.what();
         }
-        // The recordings work without the jobs and the channel names.
-        if (error.empty() && backend) {
+        // The recordings work without the channel names.
+        if (error.empty() && needNames && client) {
             try {
-                auto upcoming = makeUpcoming(backend->scheduled_recordings());
-                // Upcoming comes after Continue Watching.
-                auto at = shows.begin() + (!shows.empty() && shows.front().continueWatching ? 1 : 0);
-                shows.insert(at, std::make_move_iterator(upcoming.begin()), std::make_move_iterator(upcoming.end()));
-                if (needNames && client) {
-                    for (const auto& channel : client->channels()) {
-                        names.emplace(channel.number, channel);
-                    }
+                for (const auto& channel : client->channels()) {
+                    names.emplace(channel.number, channel);
                 }
             } catch (const std::exception& e) {
-                brls::Logger::warning("Cannot get the recording jobs: {}", e.what());
+                brls::Logger::warning("Cannot get the channels: {}", e.what());
             }
         }
-        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), error, live,
+        brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), catalog, error, live,
                     generation]() mutable {
             ASYNC_RELEASE
             if (generation != twinlead::server_generation()) {
                 // The recordings of an old server. The load for the new server is on the way.
                 return;
             }
-            if (!error.empty() && live && !this->list->getShows().empty()) {
+            this->catalogLoading = false;
+            if (this->catalogAgain) {
+                this->catalogAgain = false;
+                this->load(true);
+            }
+            if (!error.empty() && live && !this->recordedShows.empty()) {
                 brls::Logger::warning("Cannot get the recordings: {}", error);
                 return;
             }
@@ -280,31 +296,94 @@ void RecordingsView::load(bool live)
                 this->showMessage("main/recordings/error"_i18n + "\n" + error);
                 return;
             }
-            if (shows.empty()) {
-                // For example after a delete of the last recording: remove the old list and
-                // the details of its recording.
-                this->list->setShows({});
-                this->image->setUrl("");
-                this->title->setText("");
-                this->subtitle->setText("");
-                this->chips->clearViews();
-                style::setOptionalText(this->summary, "");
-                this->showMessage("main/recordings/empty"_i18n);
-                return;
-            }
+            // The search uses the same list.
+            twinlead::set_recording_catalog(catalog);
             brls::Logger::info("Recordings: {} shows", shows.size());
             if (!names.empty()) {
                 this->channelsByNumber = std::move(names);
             }
-            this->status->setVisibility(brls::Visibility::GONE);
-            this->list->setShows(std::move(shows));
+            this->recordedShows = std::move(shows);
+            this->recordingsLoaded = true;
+            this->showLists(live);
+        });
+    });
+}
 
-            auto stack = brls::Application::getActivitiesStack();
-            if (!live && !stack.empty() && stack.back() == this->getParentActivity()) {
-                brls::Application::giveFocus(this->list);
+void RecordingsView::loadJobs()
+{
+    auto backend = twinlead::backend();
+    if (!backend) {
+        return;
+    }
+    if (jobsLoading) {
+        jobsAgain = true;
+        return;
+    }
+    jobsLoading = true;
+    ASYNC_RETAIN
+    int generation = twinlead::server_generation();
+    brls::async([ASYNC_TOKEN, backend, generation]() {
+        std::vector<RecordedShow> upcoming;
+        bool ok = true;
+        try {
+            upcoming = makeUpcoming(backend->scheduled_recordings());
+        } catch (const std::exception& e) {
+            // The recordings work without the jobs.
+            brls::Logger::warning("Cannot get the recording jobs: {}", e.what());
+            ok = false;
+        }
+        brls::sync([ASYNC_TOKEN, upcoming = std::move(upcoming), ok, generation]() mutable {
+            ASYNC_RELEASE
+            if (generation != twinlead::server_generation()) {
+                return;
+            }
+            this->jobsLoading = false;
+            if (this->jobsAgain) {
+                this->jobsAgain = false;
+                this->loadJobs();
+            }
+            if (!ok) {
+                return;
+            }
+            this->upcomingShows = std::move(upcoming);
+            // Before the recordings come, the list waits for them.
+            if (this->recordingsLoaded) {
+                this->showLists(true);
             }
         });
     });
+}
+
+void RecordingsView::showLists(bool live)
+{
+    // Continue Watching, then Upcoming, then the shows.
+    std::vector<RecordedShow> shows;
+    size_t rest = 0;
+    if (!recordedShows.empty() && recordedShows.front().continueWatching) {
+        shows.push_back(recordedShows.front());
+        rest = 1;
+    }
+    shows.insert(shows.end(), upcomingShows.begin(), upcomingShows.end());
+    shows.insert(shows.end(), recordedShows.begin() + rest, recordedShows.end());
+    if (shows.empty()) {
+        // For example after a delete of the last recording: remove the old list and the details
+        // of its recording.
+        this->list->setShows({});
+        this->image->setUrl("");
+        this->title->setText("");
+        this->subtitle->setText("");
+        this->chips->clearViews();
+        style::setOptionalText(this->summary, "");
+        this->showMessage("main/recordings/empty"_i18n);
+        return;
+    }
+    this->status->setVisibility(brls::Visibility::GONE);
+    this->list->setShows(std::move(shows));
+
+    auto stack = brls::Application::getActivitiesStack();
+    if (!live && !stack.empty() && stack.back() == this->getParentActivity()) {
+        brls::Application::giveFocus(this->list);
+    }
 }
 
 void RecordingsView::updateHeader()

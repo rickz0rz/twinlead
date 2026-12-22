@@ -6,6 +6,8 @@
 #include "activity/player_activity.hpp"
 #include "activity/program_activity.hpp"
 #include "app_config.hpp"
+#include "background.hpp"
+#include "catalog_store.hpp"
 #include "twinlead/search.hpp"
 #include "ui/style.hpp"
 #include "ui/test_text.hpp"
@@ -171,12 +173,11 @@ SearchView::SearchView()
     serverChanged = twinlead::server_changed()->subscribe([this]() {
         version++;
         running.clear();
-        recordingList.reset();
         clearResults();
         setStatus("");
     });
-    // The next search gets the recordings again. The results on the screen stay.
-    recordingsChanged = twinlead::recordings_changed()->subscribe([this]() { recordingList.reset(); });
+    // The catalog store gets the recordings again for the next search. The results on the screen stay.
+    recordingsChanged = twinlead::recordings_changed()->subscribe([]() {});
 }
 
 SearchView::~SearchView()
@@ -206,11 +207,24 @@ void SearchView::setStatus(const std::string& value, const std::string& detail)
 void SearchView::clearResults()
 {
     // Move the focus out of the results before they are deleted.
-    if (brls::Application::getCurrentFocus() && brls::Application::getCurrentFocus()->getParent() == results) {
-        brls::Application::giveFocus(box);
+    for (brls::View* view = brls::Application::getCurrentFocus(); view; view = view->getParent()) {
+        if (view == results) {
+            brls::Application::giveFocus(box);
+            break;
+        }
     }
     results->clearViews();
+    recordingsBox = new brls::Box(brls::Axis::COLUMN);
+    airingsBox = new brls::Box(brls::Axis::COLUMN);
+    results->addView(recordingsBox);
+    results->addView(airingsBox);
     airings.clear();
+    airingJobs.clear();
+    airingDots.clear();
+    jobs.clear();
+    jobsKnown = false;
+    anyResult = false;
+    searchError.clear();
 }
 
 void SearchView::search(const std::string& value)
@@ -237,66 +251,79 @@ void SearchView::search(const std::string& value)
     }
     running = query;
     int number = ++version;
+    clearResults();
     setStatus("main/program/wait"_i18n);
     auto recordings = twinlead::recordings();
-    auto cached = recordingList;
+    auto catalog = twinlead::recording_catalog();
+    // The guide search and the jobs, and the recording list when the app does not have it.
+    pendingSources = 2 + (catalog || !recordings ? 0 : 1);
     auto viewAlive = alive;
     int generation = twinlead::server_generation();
-    brls::async([this, backend, recordings, cached, query, number, viewAlive, generation]() {
-        std::shared_ptr<twinlead::RecordingList> list = cached;
-        std::vector<twinlead::GuideSearchResult> found;
-        std::vector<twinlead::RecordingJob> jobs;
-        std::string error;
-        // The library works without the guide, and the guide without the library.
-        if (!list && recordings) {
+    // A result is for this view only when the view exists, the server is the same, and no newer
+    // search started.
+    auto current = [this, viewAlive, generation, number]() {
+        return *viewAlive && generation == twinlead::server_generation() && number == version;
+    };
+    // Each source runs on its own thread, so the sources answer in parallel. A slow source does not
+    // hold the worker, and each result goes to the screen when it comes.
+    if (!catalog && recordings) {
+        twinlead::run_detached([this, recordings, query, current]() {
+            std::shared_ptr<const twinlead::RecordingList> found;
             try {
-                list = std::make_shared<twinlead::RecordingList>(recordings->list());
+                found = std::make_shared<const twinlead::RecordingList>(recordings->list());
             } catch (const std::exception& e) {
                 brls::Logger::warning("Search: cannot get the recordings: {}", e.what());
             }
-        }
+            // The library works without the guide, and the guide without the library.
+            twinlead::RecordingList matched = found ? twinlead::match_recordings(*found, query) : twinlead::RecordingList{};
+            brls::sync([this, found, matched = std::move(matched), query, current]() {
+                if (!current()) return;
+                if (found) twinlead::set_recording_catalog(found);
+                showRecordings(query, matched);
+            });
+        });
+    }
+    twinlead::run_detached([this, backend, query, current]() {
+        std::vector<twinlead::GuideSearchResult> found;
+        std::string error;
         try {
             found = backend->search_guide(query);
         } catch (const std::exception& e) {
             brls::Logger::error("Search: cannot search the guide: {}", e.what());
             error = e.what();
         }
+        brls::sync([this, found = std::move(found), error, current]() {
+            if (!current()) return;
+            searchError = error;
+            showAirings(found);
+        });
+    });
+    twinlead::run_detached([this, backend, current]() {
+        std::vector<twinlead::RecordingJob> found;
         try {
-            jobs = backend->scheduled_recordings();
+            found = backend->scheduled_recordings();
         } catch (const std::exception& e) {
             brls::Logger::warning("Search: cannot get the recording jobs: {}", e.what());
         }
-        twinlead::RecordingList matched = list ? twinlead::match_recordings(*list, query) : twinlead::RecordingList{};
-        brls::sync([this, list, matched = std::move(matched), found = std::move(found), jobs = std::move(jobs), error,
-                    query, number, viewAlive, generation]() {
-            // Results of an old server must not fill the cache of the new server.
-            if (!*viewAlive || generation != twinlead::server_generation()) {
-                return;
-            }
-            if (number != version) {
-                // A newer search started. Its results show instead.
-                return;
-            }
-            if (list) {
-                recordingList = list;
-            }
-            running.clear();
-            brls::Logger::info("Search: {} recordings, {} airings", matched.episodes.size(), found.size());
-            showResults(query, matched, found, jobs, error);
+        brls::sync([this, found = std::move(found), current]() {
+            if (!current()) return;
+            showJobs(found);
+            finishSearch();
         });
     });
+    if (catalog) {
+        // The library has the list. Its results show at once.
+        pendingSources++;
+        showRecordings(query, twinlead::match_recordings(*catalog, query));
+    }
 }
 
-void SearchView::showResults(const std::string& query, const twinlead::RecordingList& recordings,
-                             const std::vector<twinlead::GuideSearchResult>& found,
-                             const std::vector<twinlead::RecordingJob>& jobs, const std::string& error)
+void SearchView::showRecordings(const std::string& query, const twinlead::RecordingList& recordings)
 {
-    clearResults();
-    airings = found;
+    brls::Logger::info("Search: {} recordings", recordings.episodes.size());
     brls::View* first = nullptr;
-
     if (!recordings.shows.empty()) {
-        addLabel(results, "main/recordings/title"_i18n, 24, style::text(), 6)->setMarginBottom(10);
+        addLabel(recordingsBox, "main/recordings/title"_i18n, 24, style::text(), 6)->setMarginBottom(10);
         for (const auto& show : recordings.shows) {
             std::vector<const twinlead::Episode*> episodes;
             for (const auto& episode : recordings.episodes) {
@@ -319,58 +346,104 @@ void SearchView::showResults(const std::string& query, const twinlead::Recording
             }
             std::string showId = show.id;
             std::string episodeId = byName ? "" : episodes.front()->id;
-            auto* cell = addCell(results, show.name, detail, [showId, episodeId]() {
+            auto* cell = addCell(recordingsBox, show.name, detail, [showId, episodeId]() {
+                brls::Logger::info("Search: open the show {}", showId);
                 style::pushScreen(new RecordingsActivity(showId, episodeId));
             });
             if (!first) first = cell;
         }
     }
+    focusFirstResult(first);
+    finishSearch();
+}
 
+void SearchView::showAirings(const std::vector<twinlead::GuideSearchResult>& found)
+{
+    brls::Logger::info("Search: {} airings", found.size());
+    airings = found;
+    airingJobs.assign(found.size(), std::nullopt);
+    airingDots.assign(found.size(), nullptr);
+    brls::View* first = nullptr;
     if (!found.empty()) {
-        addLabel(results, "main/recordings/upcoming"_i18n, 24, style::text(), 20)->setMarginBottom(10);
+        addLabel(airingsBox, "main/recordings/upcoming"_i18n, 24, style::text(), 20)->setMarginBottom(10);
         for (size_t i = 0; i < found.size(); i++) {
-            std::optional<twinlead::RecordingJob> job;
-            for (const auto& candidate : jobs) {
-                if (candidate.records(found[i].airing)) {
-                    job = candidate;
-                    break;
-                }
-            }
-            auto* cell = addCell(results, airingTitle(found[i].airing), airingDetail(found[i]),
-                                 [this, i, job]() { openAiring(airings[i], job); });
-            if (job && !job->skipped) {
-                // The red dot of a recording, as in the guide.
-                auto* dot = new brls::Label();
-                dot->setText("\u25cf");
-                dot->setFontSize(20);
-                dot->setTextColor(style::recording());
-                dot->setMarginRight(10);
-                cell->addView(dot, 0);
-            }
+            // The job comes with the jobs, before or after the airings.
+            auto* cell = addCell(airingsBox, airingTitle(found[i].airing), airingDetail(found[i]),
+                                 [this, i]() { openAiring(airings[i], airingJobs[i]); });
+            // The red dot of a recording, as in the guide. It shows when the jobs come.
+            auto* dot = new brls::Label();
+            dot->setText("\u25cf");
+            dot->setFontSize(20);
+            dot->setTextColor(style::recording());
+            dot->setMarginRight(10);
+            dot->setVisibility(brls::Visibility::GONE);
+            cell->addView(dot, 0);
+            airingDots[i] = dot;
             if (!first) first = cell;
         }
     }
+    if (jobsKnown) {
+        showJobs(jobs);
+    }
+    focusFirstResult(first);
+    finishSearch();
+}
 
-    if (!first) {
-        setStatus(error.empty() ? brls::getStr("main/search/none", query) : "main/search/error"_i18n, error);
+void SearchView::showJobs(const std::vector<twinlead::RecordingJob>& found)
+{
+    jobs = found;
+    jobsKnown = true;
+    for (size_t i = 0; i < airings.size(); i++) {
+        std::optional<twinlead::RecordingJob> job;
+        for (const auto& candidate : jobs) {
+            if (candidate.records(airings[i].airing)) {
+                job = candidate;
+                break;
+            }
+        }
+        airingJobs[i] = job;
+        if (airingDots[i]) {
+            airingDots[i]->setVisibility(job && !job->skipped ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        }
+    }
+}
+
+void SearchView::focusFirstResult(brls::View* first)
+{
+    if (!first || anyResult) {
         return;
     }
-    setStatus(error.empty() ? "" : "main/search/error"_i18n, error);
-    scroll->setContentOffsetY(0, false);
-    // Enter moves the focus to the first result, when this screen is on top.
+    anyResult = true;
     auto stack = brls::Application::getActivitiesStack();
-    if (!stack.empty() && stack.back() == this->getParentActivity()) {
-        brls::Application::giveFocus(first);
-        // The focus scrolls the list to the first result. Show the title of the list too.
-        auto viewAlive = alive;
-        brls::sync([this, viewAlive]() {
-            if (*viewAlive) scroll->setContentOffsetY(0, false);
-        });
+    if (stack.empty() || stack.back() != this->getParentActivity()) {
+        return;
     }
+    // Enter moves the focus to the first result. A list that comes later does not move it.
+    brls::Application::giveFocus(first);
+    // The focus scrolls the list to the result. Show the title of the list too.
+    auto viewAlive = alive;
+    brls::sync([this, viewAlive]() {
+        if (*viewAlive) scroll->setContentOffsetY(0, false);
+    });
+}
+
+void SearchView::finishSearch()
+{
+    if (--pendingSources > 0) {
+        return;
+    }
+    running.clear();
+    if (!anyResult) {
+        setStatus(searchError.empty() ? brls::getStr("main/search/none", text) : "main/search/error"_i18n,
+                  searchError);
+        return;
+    }
+    setStatus(searchError.empty() ? "" : "main/search/error"_i18n, searchError);
 }
 
 void SearchView::openAiring(const twinlead::GuideSearchResult& result, std::optional<twinlead::RecordingJob> job)
 {
+    brls::Logger::info("Search: open the airing \"{}\" on {}", result.airing.title, result.channel.number);
     auto channel = result.channel;
     auto onWatch = [channel]() { watchChannel(channel); };
     auto viewAlive = std::weak_ptr<bool>(alive);
@@ -384,10 +457,26 @@ void SearchView::openAiring(const twinlead::GuideSearchResult& result, std::opti
 
 void SearchView::reloadJobs()
 {
-    // Search again with the same text, so that the red dots show the new jobs.
-    std::string again = text;
-    running.clear();
-    search(again);
+    auto backend = twinlead::backend();
+    if (!backend || airings.empty()) {
+        return;
+    }
+    auto viewAlive = alive;
+    int generation = twinlead::server_generation();
+    int number = version;
+    brls::async([this, backend, viewAlive, generation, number]() {
+        std::vector<twinlead::RecordingJob> found;
+        try {
+            found = backend->scheduled_recordings();
+        } catch (const std::exception& e) {
+            brls::Logger::warning("Search: cannot get the recording jobs: {}", e.what());
+            return;
+        }
+        brls::sync([this, found = std::move(found), viewAlive, generation, number]() {
+            if (!*viewAlive || generation != twinlead::server_generation() || number != version) return;
+            showJobs(found);
+        });
+    });
 }
 
 brls::View* SearchActivity::createContentView()
