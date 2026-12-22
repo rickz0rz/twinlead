@@ -244,7 +244,10 @@ In the player:
 | X | Skip the commercial break, while the prompt shows. When live TV is behind, go to live. |
 | Up, down | Go to the next or the previous channel. For a recording, show the time bar. |
 | R | Go back to the last channel. Press R again to return. A channel that did not show video does not count. A server change clears the history. |
+| Y | Open the mini-guide over the video. See below. |
 | Left, right | Go back 10 seconds or forward 30 seconds. Live TV stops at live. |
+
+The mini-guide shows five channels with the program on now and the next program. The bar on the left marks the channel that plays. Up and down move the selection, and A watches the selected channel. B or Y closes the mini-guide. The video continues behind it, and the pause and the place behind live do not change. The mini-guide closes after 15 seconds without a button. It shows only for live TV with more than one channel.
 
 ### Touch
 
@@ -257,7 +260,7 @@ The touch screen of the Switch works in all screens. On a computer, the mouse do
 | Press and hold (right-click) | In the library: the Options menu of the episode or the show. In On Now: the details of the program. |
 | Swipe in the guide | Up and down scroll the channels. Left and right move the time 30 minutes for each half hour of swipe, when you let go. |
 | Swipe in On Now or the library | Up and down scroll the tiles or the column. |
-| Player | Tap the picture: show or hide the information. Swipe right or left to go forward 30 seconds or back 10 seconds, or tap the time bar to go to that time. Tap "Go to Live" to return to live TV. |
+| Player | Tap the picture: show or hide the information. Swipe right or left to go forward 30 seconds or back 10 seconds, or tap the time bar to go to that time. Tap "Go to Live" to return to live TV. In the mini-guide, tap a channel to select it, and tap it again to watch it. A tap outside the mini-guide closes it. |
 
 When live TV is paused or moved back, the time below the progress bar shows how far it is behind live. Press X to go to live. The app keeps the last part of the channel in memory, from the time when you opened the channel. The length depends on the channel. For broadcast HD, it is approximately 10 minutes on a computer and 5 minutes on a Switch. In applet mode on a Switch, it is less than one minute. A change of channel clears it. If a pause is longer than the app or the server can keep, the app opens the channel again at live.
 

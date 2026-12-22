@@ -12,6 +12,7 @@
 #include "twinlead/models.hpp"
 #include "ui/channel_number.hpp"
 #include "ui/image_cache.hpp"
+#include "view/mini_guide.hpp"
 
 namespace twinlead {
 
@@ -32,6 +33,10 @@ private:
     void goToChannel(const std::string& typed);
     // Goes to the channel of PlaybackSession::lastChannel().
     void goToLastChannel();
+    void openMiniGuide();
+    void closeMiniGuide();
+    // Closes the guide and plays the item, when it is not the item that plays.
+    void tuneMiniGuide(size_t index);
     void showOsd();
     void close();
     void updateInfo();
@@ -94,6 +99,7 @@ private:
     std::string hintText;
     std::function<void()> keysSubscription;
     std::unique_ptr<ChannelNumberInput> channelNumber;
+    MiniGuide miniGuide;
 
     BRLS_BIND(brls::Box, osdTop, "player/osd_top");
     BRLS_BIND(brls::Box, osdBottom, "player/osd_bottom");

@@ -103,6 +103,10 @@ PlayerView::PlayerView(PlayQueue queue)
         if (channelNumber->cancel()) {
             return true;
         }
+        if (miniGuide.isOpen()) {
+            closeMiniGuide();
+            return true;
+        }
         // Above the guide, live TV continues in the preview.
         this->keepPlaying = session().canPreview() && brls::Application::getActivitiesStack().size() == 2;
         this->close();
@@ -112,6 +116,10 @@ PlayerView::PlayerView(PlayQueue queue)
         if (channelNumber->submit()) {
             return true;
         }
+        if (miniGuide.isOpen()) {
+            tuneMiniGuide(miniGuide.selected());
+            return true;
+        }
         MpvPlayer::instance().togglePause();
         this->showOsd();
         return true;
@@ -119,6 +127,9 @@ PlayerView::PlayerView(PlayQueue queue)
     // The first + shows the OSD, which has a hint for +. A + while the OSD shows opens the
     // options, as + does on the other screens. The OSD stays behind the menu.
     this->registerAction("main/player/options"_i18n, brls::BUTTON_START, [this](brls::View*) {
+        if (miniGuide.isOpen()) {
+            return true;
+        }
         bool osdShown = this->osdShown;
         this->showOsd();
         if (osdShown) {
@@ -129,6 +140,9 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/skip_commercial"_i18n, brls::BUTTON_X,
         [this](brls::View*) {
+            if (miniGuide.isOpen()) {
+                return true;
+            }
             if (session().behindLive()) {
                 session().goToLive();
                 this->showOsd();
@@ -146,14 +160,15 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/back"_i18n, brls::BUTTON_NAV_LEFT,
         [this](brls::View*) {
-            this->jog(-kSeekBackSeconds);
+            // The guide keeps the place behind live.
+            if (!miniGuide.isOpen()) this->jog(-kSeekBackSeconds);
             return true;
         },
         true, true);
     this->registerAction(
         "main/player/forward"_i18n, brls::BUTTON_NAV_RIGHT,
         [this](brls::View*) {
-            this->jog(kSeekForwardSeconds);
+            if (!miniGuide.isOpen()) this->jog(kSeekForwardSeconds);
             return true;
         },
         true, true);
@@ -162,6 +177,11 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/next"_i18n, brls::BUTTON_NAV_UP,
         [this](brls::View*) {
+            // In the guide, up moves up the list, to a lower number.
+            if (miniGuide.isOpen()) {
+                miniGuide.move(-1, session().queue().items.size());
+                return true;
+            }
             this->changeItem(1);
             return true;
         },
@@ -169,6 +189,10 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/previous"_i18n, brls::BUTTON_NAV_DOWN,
         [this](brls::View*) {
+            if (miniGuide.isOpen()) {
+                miniGuide.move(1, session().queue().items.size());
+                return true;
+            }
             this->changeItem(-1);
             return true;
         },
@@ -178,7 +202,20 @@ PlayerView::PlayerView(PlayQueue queue)
     this->registerAction(
         "main/player/last_channel"_i18n, brls::BUTTON_RB,
         [this](brls::View*) {
-            this->goToLastChannel();
+            if (!miniGuide.isOpen()) this->goToLastChannel();
+            return true;
+        },
+        true);
+
+    // Y opens the guide over the video, and closes it again.
+    this->registerAction(
+        "main/guide/title"_i18n, brls::BUTTON_Y,
+        [this](brls::View*) {
+            if (miniGuide.isOpen()) {
+                closeMiniGuide();
+            } else {
+                openMiniGuide();
+            }
             return true;
         },
         true);
@@ -301,6 +338,34 @@ void PlayerView::goToLastChannel()
     session().insertAndPlay(std::move(*item));
 }
 
+void PlayerView::openMiniGuide()
+{
+    // Only live TV with more than one channel has a guide.
+    if (!session().item().live || session().queue().items.size() < 2) {
+        showOsd();
+        return;
+    }
+    brls::Logger::info("Mini-guide: open");
+    miniGuide.open(session().queue().index);
+}
+
+void PlayerView::closeMiniGuide()
+{
+    miniGuide.close();
+    // The OSD stays away, so that the video shows at once.
+    osdHideTime = 0;
+}
+
+void PlayerView::tuneMiniGuide(size_t index)
+{
+    closeMiniGuide();
+    if (index == session().queue().index || index >= session().queue().items.size()) {
+        return;
+    }
+    brls::Logger::info("Mini-guide: tune to {}", session().queue().items[index].channel.number);
+    session().play(index);
+}
+
 void PlayerView::jog(double seconds)
 {
     if (session().item().live) {
@@ -320,6 +385,20 @@ void PlayerView::showOsd() { osdHideTime = brls::getCPUTimeUsec() + kOsdShowTime
 
 void PlayerView::tapAt(brls::Point point)
 {
+    // In the guide, a tap on a row selects the channel, and a second tap plays it. A tap on the
+    // video closes the guide.
+    if (miniGuide.isOpen()) {
+        if (auto index = miniGuide.itemAt(point)) {
+            if (*index == miniGuide.selected()) {
+                tuneMiniGuide(*index);
+            } else {
+                miniGuide.move((int)*index - (int)miniGuide.selected(), session().queue().items.size());
+            }
+        } else if (!miniGuide.contains(point)) {
+            closeMiniGuide();
+        }
+        return;
+    }
     if (promptShown && promptRect.pointInside(point)) {
         touch::press(this, brls::BUTTON_X);
         return;
@@ -632,7 +711,7 @@ void PlayerView::openAudioTracks(brls::Dropdown* options)
             }
         },
         selectedIndex,
-        [this, options, tracks](int selected) {
+        [options, tracks](int selected) {
             // mpv changes the track a moment later. The row shows the selected track at once.
             if (selected >= 0 && selected < (int)tracks.size()) {
                 options->setValue(2, "main/player/audio"_i18n + ": " + trackName(tracks[selected]));
@@ -682,9 +761,15 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     if (!stack.empty() && stack.back() != this->getParentActivity()) {
         showOsd();
     }
-    bool osdVisible = brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty() ||
-                      !session().failureText().empty() ||
-                      !session().openError().empty();
+    // A menu over the player closes the guide.
+    if (miniGuide.isOpen() && !stack.empty() && stack.back() != this->getParentActivity()) {
+        closeMiniGuide();
+    }
+    miniGuide.closeWhenIdle();
+    // The guide takes the place of the OSD.
+    bool osdVisible = !miniGuide.isOpen() &&
+                      (brls::getCPUTimeUsec() < osdHideTime || player.paused() || !player.lastError().empty() ||
+                       !session().failureText().empty() || !session().openError().empty());
     osdShown = osdVisible;
     auto osdVisibility = osdVisible ? brls::Visibility::VISIBLE : brls::Visibility::INVISIBLE;
     osdTop->setVisibility(osdVisibility);
@@ -712,6 +797,10 @@ void PlayerView::draw(NVGcontext* vg, float x, float y, float width, float heigh
     float promptBottom = osdVisible ? osdBottom->getY() : y + height;
     bool skipPrompt = brls::getCPUTimeUsec() < skipPromptHideTime;
     bool livePrompt = osdVisible && session().behindLive();
+    if (miniGuide.isOpen()) {
+        skipPrompt = false;
+        miniGuide.draw(vg, x, y, width, height, session().queue(), session().queue().index, now());
+    }
     promptShown = skipPrompt || livePrompt;
     if (livePrompt) {
         drawPrompt(vg, "main/player/go_to_live"_i18n, x + width, promptBottom, 0);
