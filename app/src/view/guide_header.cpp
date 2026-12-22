@@ -34,6 +34,22 @@ GuideHeader::GuideHeader()
     touch::add(this)->onTap = [this](brls::Point point) { tapAt(point); };
 }
 
+void GuideHeader::willAppear(bool resetState)
+{
+    brls::View::willAppear(resetState);
+    if (getVisibility() != brls::Visibility::VISIBLE) {
+        return;
+    }
+    brls::View* root = this;
+    while (root->getParent()) {
+        root = root->getParent();
+    }
+    // The battery and the network icons stay.
+    if (brls::View* time = root->getView("brls/hints/time")) {
+        time->setVisibility(brls::Visibility::GONE);
+    }
+}
+
 brls::View* GuideHeader::hitTest(brls::Point point)
 {
     // The header does not take the focus, but it takes taps.

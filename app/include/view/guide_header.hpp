@@ -25,6 +25,8 @@ public:
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
+    // Hides the clock in the bottom bar of the screen, because the header has a clock.
+    void willAppear(bool resetState) override;
     brls::View* hitTest(brls::Point point) override;
     void onFocusGained() override;
     void onFocusLost() override;
