@@ -469,8 +469,6 @@ static std::string formatLocal(int64_t unixSeconds, const char* format)
 
 std::string clockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I:%M %p"); }
 
-std::string shortClockTime(int64_t unixSeconds) { return formatLocal(unixSeconds, "%I:%M"); }
-
 std::string shortDate(int64_t unixSeconds)
 {
     std::time_t t = (std::time_t)unixSeconds;

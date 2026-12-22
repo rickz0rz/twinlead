@@ -169,7 +169,7 @@ struct Layout {
     // the description and the time line.
     DetailsStyle details_style = DetailsStyle::Standard;
     bool progress_bars = true;  // A line at the bottom of an airing that is on now, for the time that passed.
-    // Tabs: a header with the logo, the names of the screens and a clock, above the guide.
+    // Tabs: a header with the logo and the names of the screens, above the guide.
     HeaderStyle header = HeaderStyle::None;
     // Corner: the filter name above the channels. Side: the filter name in a vertical tab on the
     // left of the grid, and the date above the channels.

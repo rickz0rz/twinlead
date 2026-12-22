@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <cstdlib>
-#include <ctime>
 #include <iterator>
 
 #include "app_config.hpp"
@@ -32,22 +31,6 @@ GuideHeader::GuideHeader()
 {
     this->setFocusable(false);
     touch::add(this)->onTap = [this](brls::Point point) { tapAt(point); };
-}
-
-void GuideHeader::willAppear(bool resetState)
-{
-    brls::View::willAppear(resetState);
-    if (getVisibility() != brls::Visibility::VISIBLE) {
-        return;
-    }
-    brls::View* root = this;
-    while (root->getParent()) {
-        root = root->getParent();
-    }
-    // The battery and the network icons stay.
-    if (brls::View* time = root->getView("brls/hints/time")) {
-        time->setVisibility(brls::Visibility::GONE);
-    }
 }
 
 brls::View* GuideHeader::hitTest(brls::Point point)
@@ -171,18 +154,8 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         logoRight = x + w;
     }
 
-    // The clock on the right.
-    nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
-    nvgFontSize(vg, 30);
-    nvgTextAlign(vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
-    std::string clock = style::shortClockTime((int64_t)std::time(nullptr));
-    style::TextLook clockLook{style::text()};
-    clockLook.shadow = true;
-    style::drawText(vg, x + width, middle, width, clock, clockLook);
-    float clockBounds[4];
-    float clockLeft = x + width - nvgTextBounds(vg, 0, 0, clock.c_str(), nullptr, clockBounds);
-
     // The names of the screens, after the logo. The current screen is larger.
+    nvgFontFaceId(vg, brls::Application::getFont(brls::FONT_REGULAR));
     struct Tab {
         std::string text;
         bool current;
@@ -221,8 +194,8 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
     }
     total += gap * (std::size(tabs) - 1);
 
-    // The tabs are centered between the logo and the clock.
-    float tabX = std::max(logoRight + 40, logoRight + (clockLeft - logoRight - total) / 2);
+    // The tabs are centered between the logo and the right edge.
+    float tabX = std::max(logoRight + 40, logoRight + (x + width - logoRight - total) / 2);
     float baseline = middle + 12;
     nvgTextAlign(vg, NVG_ALIGN_LEFT | (tabStyle == th::TabStyle::Standard ? NVG_ALIGN_MIDDLE : NVG_ALIGN_BASELINE));
     for (size_t i = 0; i < std::size(tabs); i++) {

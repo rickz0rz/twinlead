@@ -1,4 +1,5 @@
-// The header of the tab screens in a theme with "header": "tabs": the logo, the tabs and a clock.
+// The header of the tab screens in a theme with "header": "tabs": the logo and the tabs.
+// The bottom bar has the clock, as in the other themes.
 // The tabs are On Now, the guide, the library, the search and the settings. The current screen is the selected tab.
 // The L and R buttons (and the - button on the guide) change the screen. A tap on a tab goes to its
 // screen, with the same L and R presses.
@@ -25,8 +26,6 @@ public:
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style,
               brls::FrameContext* ctx) override;
-    // Hides the clock in the bottom bar of the screen, because the header has a clock.
-    void willAppear(bool resetState) override;
     brls::View* hitTest(brls::Point point) override;
     void onFocusGained() override;
     void onFocusLost() override;

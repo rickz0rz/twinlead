@@ -110,8 +110,6 @@ std::string applyTheme(const std::string& id);
 
 // "8:30 PM". Local time.
 std::string clockTime(int64_t unixSeconds);
-// "8:30". Local time, without AM or PM.
-std::string shortClockTime(int64_t unixSeconds);
 // "Mon, December 14". Local time.
 std::string shortDate(int64_t unixSeconds);
 // "Season 5, Episode 1", "Episode 4" or "".

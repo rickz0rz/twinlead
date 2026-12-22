@@ -66,7 +66,7 @@ The keys below are effects. Each effect is off when its color is clear, and clea
 | `focus_rim` | A 2.67-unit edge on the focused cell, in place of the cell edge. The corners use `focus_radius`. |
 | `focus_inner_edge` | A 4-unit edge inside the focus rim. The app draws it only with a `focus_rim`. |
 | `edge_point_tint` | The area next to the point of a cell, with `"edge_marks": "points"`. |
-| `text_shadow` | A soft shadow under the light text of the guide: the titles, the channel numbers and names, the tabs and the clock. Text is light when its red, green and blue add up to 540 or more. Dark text gets no shadow. |
+| `text_shadow` | A soft shadow under the light text of the guide: the titles, the channel numbers and names, and the tabs. Text is light when its red, green and blue add up to 540 or more. Dark text gets no shadow. |
 | `hd_badge`, `hd_badge_text` | The plate and the text of the HD badge, with `"hd_badges": true`. These two have default values: a light blue plate with dark blue text. |
 | `details_frame` | A 5-unit frame on the picture, with `"details_style": "classic"`. |
 
@@ -134,7 +134,7 @@ Dialogs and menus use the `background` color, because Borealis draws them.
 | `tab_style` | `"standard"` | The names of the screens in the `"tabs"` header. `"standard"`: small bold names. `"thin"`: large lowercase names. `"caps"`: capital letters, and the current screen larger. |
 | `details_style` | `"standard"` | `"classic"`, with the details image: a 4:3 picture with the `details_frame` and the channel number. The picture starts 27 units into the margin of the screen. The text starts above the program cells: the title, then the description, then the time line. |
 | `progress_bars` | `true` | A line at the bottom of each airing that is on now. The line shows how much of the airing has passed. |
-| `header` | `"none"` | `"tabs"`: a header above On Now, the guide, the library and the settings with the logo, the tabs and a clock. The tabs are On Now, the guide, the library and the settings, and the current screen is the selected tab. L and R change the tab. The tabs do not take the focus. The bottom bar of these screens then shows no clock. |
+| `header` | `"none"` | `"tabs"`: a header above On Now, the guide, the library and the settings with the logo and the tabs. The tabs are On Now, the guide, the library and the settings, and the current screen is the selected tab. L and R change the tab. The tabs do not take the focus. |
 | `filter` | `"corner"` | `"corner"`: the filter name above the channels. `"side"`: the filter name in a vertical tab on the left of the grid, and the date above the channels. |
 | `preview` | `"none"` | `"corner"`: live TV continues on the left of the program details when the player closes. It replaces the program image and has its size. Without `details_image`, it is 284 x 160 units, and the text moves to the right of it. `"none"`: live TV stops when the player closes. See [video-preview.md](video-preview.md). |
 
