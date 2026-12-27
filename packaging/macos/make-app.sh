@@ -4,7 +4,7 @@
 # Run it on a Mac, after scripts/build-desktop-deps.sh:
 #   packaging/macos/make-app.sh
 #
-# Output: build_macos/twinlead.app and build_macos/twinlead-macos-<arch>.zip
+# Output: build_macos/twinlead.app and build_macos/twinlead-macos-<arch>.dmg
 #
 # The app contains the libraries of build-deps/macos-<arch> (FFmpeg with the patches of the app,
 # libplacebo and libmpv) and the Homebrew libraries that they need. It does not contain the fonts
@@ -16,8 +16,8 @@
 #                           computers until the user allows it.
 #   TWINLEAD_NOTARY_KEY, TWINLEAD_NOTARY_KEY_ID, TWINLEAD_NOTARY_ISSUER
 #                           An App Store Connect API key (the .p8 file, its key ID and the issuer
-#                           ID). With these, the script sends the app to Apple for notarization
-#                           and staples the ticket to the app.
+#                           ID). With these, the script sends the app and the disk image to Apple
+#                           for notarization, and staples a ticket to each.
 
 set -euo pipefail
 
@@ -26,7 +26,7 @@ ARCH=$(uname -m)
 DEPS="$ROOT/build-deps/macos-$ARCH"
 BUILD="$ROOT/build_macos"
 APP="$BUILD/twinlead.app"
-ZIP="$BUILD/twinlead-macos-$ARCH.zip"
+DMG="$BUILD/twinlead-macos-$ARCH.dmg"
 
 if [ ! -f "$DEPS/lib/libmpv.dylib" ]; then
     echo "There is no libmpv in $DEPS. Run scripts/build-desktop-deps.sh first." >&2
@@ -111,16 +111,38 @@ done
 codesign "${SIGN_OPTIONS[@]}" --sign "$IDENTITY" "$APP"
 codesign --verify --deep --strict "$APP"
 
-rm -f "$ZIP"
-ditto -c -k --keepParent "$APP" "$ZIP"
-
+NOTARIZE=0
 if [ "$IDENTITY" != "-" ] && [ -n "${TWINLEAD_NOTARY_KEY:-}" ]; then
-    xcrun notarytool submit "$ZIP" --key "$TWINLEAD_NOTARY_KEY" --key-id "$TWINLEAD_NOTARY_KEY_ID" \
+    NOTARIZE=1
+fi
+
+# Sends a file to Apple and waits for the result.
+notarize() {
+    xcrun notarytool submit "$1" --key "$TWINLEAD_NOTARY_KEY" --key-id "$TWINLEAD_NOTARY_KEY_ID" \
         --issuer "$TWINLEAD_NOTARY_ISSUER" --wait
+}
+
+# Staple the app before it goes into the disk image. The copy that the user installs then has its
+# own ticket, and it opens without a network connection. Apple accepts an app only in an archive,
+# so this step uses a temporary zip.
+if [ "$NOTARIZE" = 1 ]; then
+    UPLOAD="$BUILD/notarize-upload.zip"
+    rm -f "$UPLOAD"
+    ditto -c -k --keepParent "$APP" "$UPLOAD"
+    notarize "$UPLOAD"
+    rm -f "$UPLOAD"
     xcrun stapler staple "$APP"
-    rm -f "$ZIP"
-    ditto -c -k --keepParent "$APP" "$ZIP"
+fi
+
+# ULMO is the LZMA format. It needs macOS 10.15 or later.
+hdiutil create -volname "twinlead" -srcfolder "$APP" -ov -format ULMO "$DMG"
+if [ "$IDENTITY" != "-" ]; then
+    codesign --force --timestamp --sign "$IDENTITY" "$DMG"
+fi
+if [ "$NOTARIZE" = 1 ]; then
+    notarize "$DMG"
+    xcrun stapler staple "$DMG"
 fi
 
 echo "App: $APP (macOS $MINIMUM or later)"
-echo "Zip: $ZIP"
+echo "Disk image: $DMG"

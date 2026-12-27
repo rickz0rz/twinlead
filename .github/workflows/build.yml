@@ -219,12 +219,15 @@ jobs:
           TWINLEAD_CHECK_MINIMUM: "1"
         run: packaging/macos/make-app.sh
 
-      # A tag must give an app that macOS opens without a warning.
+      # A tag must give a disk image and an app that macOS opens without a warning.
       - name: Check the notarization
         if: steps.sign.outputs.signed == 'true' && (startsWith(github.ref, 'refs/tags/v') || inputs.notarize)
         run: |
           xcrun stapler validate build_macos/twinlead.app
           spctl --assess --type execute --verbose build_macos/twinlead.app
+          xcrun stapler validate build_macos/twinlead-macos-arm64.dmg
+          spctl --assess --type open --context context:primary-signature --verbose \
+            build_macos/twinlead-macos-arm64.dmg
 
       # The app must not use X11. FFmpeg finds the X11 libraries of Homebrew when it can.
       - name: Check the libraries of the app
@@ -237,7 +240,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: twinlead-macos
-          path: build_macos/twinlead-macos-arm64.zip
+          path: build_macos/twinlead-macos-arm64.dmg
           if-no-files-found: error
 
   release:
@@ -284,8 +287,8 @@ jobs:
           prerelease=()
           case "$GITHUB_REF_NAME" in *-*) prerelease=(--prerelease) ;; esac
           files=(dist/twinlead.nro dist/twinlead.zip dist/twinlead-x86_64.AppImage)
-          if [ -f dist/twinlead-macos-arm64.zip ]; then
-            files+=(dist/twinlead-macos-arm64.zip)
+          if [ -f dist/twinlead-macos-arm64.dmg ]; then
+            files+=(dist/twinlead-macos-arm64.dmg)
           fi
           gh release create "$GITHUB_REF_NAME" "${files[@]}" \
             --title "$GITHUB_REF_NAME" --generate-notes "${prerelease[@]}"

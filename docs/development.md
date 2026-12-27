@@ -110,9 +110,9 @@ The icon of the Switch menu is `resources/icon.jpg`, a 256x256 JPEG made from `b
 
 GitHub Actions builds the app with `.github/workflows/build.yml`:
 
-- Each push and pull request runs the tests of the client library, builds the Switch NRO, builds the Linux AppImage and builds the macOS app. The NRO, the zip, the AppImage and the macOS zip are artifacts of the run.
+- Each push and pull request runs the tests of the client library, builds the Switch NRO, builds the Linux AppImage and builds the macOS app. The NRO, the zip, the AppImage and the macOS disk image are artifacts of the run.
 - The macOS job fails when a file of the app links to X11, or needs a macOS version after 26.0.
-- On a push, CI signs the macOS app with the Developer ID certificate, if the repository has the secrets. On a tag, CI also sends the app to Apple for notarization. The release then includes `twinlead-macos-arm64.zip`. Without the secrets, the app is signed ad hoc, and the release does not include it.
+- On a push, CI signs the macOS app and its disk image with the Developer ID certificate, if the repository has the secrets. On a tag, CI also sends the app and the disk image to Apple for notarization. The release then includes `twinlead-macos-arm64.dmg`. Without the secrets, the app is signed ad hoc, and the release does not include it.
 
 The repository secrets for the macOS app:
 
