@@ -134,8 +134,17 @@ if [ "$NOTARIZE" = 1 ]; then
     xcrun stapler staple "$APP"
 fi
 
+# The disk image shows the app and a link to the Applications folder. The user drags the app to the
+# link to install it.
+STAGE="$BUILD/dmg"
+rm -rf "$STAGE"
+mkdir -p "$STAGE"
+ditto "$APP" "$STAGE/twinlead.app"
+ln -s /Applications "$STAGE/Applications"
+
 # ULMO is the LZMA format. It needs macOS 10.15 or later.
-hdiutil create -volname "twinlead" -srcfolder "$APP" -ov -format ULMO "$DMG"
+hdiutil create -volname "twinlead" -srcfolder "$STAGE" -ov -format ULMO "$DMG"
+rm -rf "$STAGE"
 if [ "$IDENTITY" != "-" ]; then
     codesign --force --timestamp --sign "$IDENTITY" "$DMG"
 fi
