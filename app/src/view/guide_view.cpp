@@ -685,6 +685,9 @@ void GuideView::load()
             this->collections = std::move(collections);
             // The focus goes to the grid only when this screen is on top. The player can be open.
             this->applyFilter(false);
+            // The new schedule starts now. The time line can be on a later day, which has no
+            // programs in the new schedule.
+            this->grid->jumpTo((int64_t)std::time(nullptr));
             this->focusPlayedChannel();
         });
     });

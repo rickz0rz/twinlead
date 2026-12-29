@@ -310,10 +310,12 @@ void GuideGrid::setRows(std::vector<GuideRow> newRows, bool resetFocus)
     if (resetFocus || newRows.empty()) {
         jumpPending = false;
         cancel_pending_guide_range();
+        // Move the time line back to now. It can be on a later day after a jump of 24 hours.
+        cursorTime = now();
+        windowStart = floorToStep(cursorTime);
     }
     if (resetFocus) {
         focusRow = topRow = 0;
-        cursorTime = now();
     }
     rows = std::move(newRows);
     guideStart = twinlead::schedule().start();
