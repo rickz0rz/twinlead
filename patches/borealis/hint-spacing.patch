@@ -1,0 +1,18 @@
+--- a/library/lib/views/hint.cpp
++++ b/library/lib/views/hint.cpp
+@@ -248,6 +248,15 @@
+     for (auto action : actions)
+     {
+         Hint* hint = new Hint(action, allowAButtonTouch);
++        // With many hints, the bar is too narrow on a device that shows the battery. Each label
++        // then loses its last letters. Use less space between the hints. The ends stay in place.
++        if (actions.size() > 6)
++        {
++            if (action != actions.front())
++                hint->setPaddingLeft(10);
++            if (action != actions.back())
++                hint->setPaddingRight(10);
++        }
+         addView(hint);
+     }
+ }
