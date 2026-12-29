@@ -806,6 +806,8 @@ std::vector<RecordingJob> Client::scheduled_recordings() const
             if (vcn.empty() || number(other, "beginsAt") != job.airing->time) {
                 continue;
             }
+            auto id = text(other, "channelIdentifier");
+            if (!id.empty()) job.channel_ids.push_back(id);
             if (std::find(job.channels.begin(), job.channels.end(), vcn) == job.channels.end()) {
                 job.channels.push_back(vcn);
             }

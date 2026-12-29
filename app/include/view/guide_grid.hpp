@@ -113,7 +113,8 @@ private:
     void drawSideTab(NVGcontext* vg, float x, float y, float height);
     void drawRow(NVGcontext* vg, size_t index, float x, float y, float width);
     // Draws one program cell and its title. grow makes the focused cell larger on each side.
-    void drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float left, float y, float cellWidth,
+    void drawAiring(NVGcontext* vg, const std::string& channelId, const twinlead::Airing& airing,
+                    float left, float y, float cellWidth,
                     float programX, float scale, bool focused, float grow);
     // Draws the glossy focus that drawRow left for the end, so that it is on top of the other cells.
     void drawPendingFocus(NVGcontext* vg);
@@ -146,8 +147,10 @@ private:
     int64_t focusAiringTime = -1;
     // True after jumpTo() to a time that the guide did not have.
     bool jumpPending = false;
-    // The key is "<channel>@<start time>". The value is true for a skipped job.
-    std::unordered_map<std::string, bool> marks;
+    // Look up the recording by channel and start time. True means the job is skipped.
+    using Marks = std::unordered_map<std::string, std::unordered_map<int64_t, bool>>;
+    Marks marksById;
+    Marks marksByNumber;
 
     // The places of the last draw, for touch.
     struct Layout {

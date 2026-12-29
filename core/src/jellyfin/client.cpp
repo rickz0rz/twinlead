@@ -607,6 +607,7 @@ std::vector<RecordingJob> Client::timers(const std::map<std::string, std::string
         job.duration = (int)(airing.duration + pre + post);
         job.channels.push_back(airing.channel);
         job.channel_id = channel_id;
+        if (!channel_id.empty()) job.channel_ids.push_back(channel_id);
         job.channel_name = text(item, "ChannelName");
         job.rule_id = text(item, "SeriesTimerId");
         job.skipped = status == "Cancelled";

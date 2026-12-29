@@ -56,8 +56,7 @@ public:
 };
 
 // A transport that uses libcurl. It asks for gzip, because the guide is approximately
-// 7 times smaller with gzip. Each call to get() uses its own curl handle, so more than one
-// thread can send requests at the same time.
+// 7 times smaller with gzip. Each thread reuses its own curl handle.
 class CurlTransport : public HttpTransport {
 public:
     CurlTransport();
@@ -70,6 +69,8 @@ public:
     long timeout_seconds = 60;
     // When this flag becomes true, a request that runs stops soon with TransportError.
     const std::atomic<bool>* cancel = nullptr;
+    // A worker can stop its own transfers on exit, also for a transport that other threads use.
+    static thread_local const std::atomic<bool>* thread_cancel;
     // The User-Agent header. Some image servers, for example Wikimedia, refuse a request without
     // one. A new transport gets the value of default_user_agent.
     std::string user_agent;

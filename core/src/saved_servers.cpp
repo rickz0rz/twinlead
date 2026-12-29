@@ -60,6 +60,20 @@ std::vector<SavedServer> read_saved_servers(const nlohmann::json& config, const 
         server.user = text(item, "user");
         server.id = text(item, "id");
         server.token = text(item, "token");
+        auto formats = item.find("channel_formats");
+        if (formats != item.end() && formats->is_array()) {
+            for (const auto& format : *formats) {
+                if (!format.is_object()) continue;
+                GuideChannelInfo channel;
+                channel.device_id = text(format, "device");
+                channel.id = text(format, "id");
+                channel.number = text(format, "number");
+                auto mode = text(format, "format");
+                if ((!channel.id.empty() || !channel.number.empty()) && (mode == "hls" || mode == "original")) {
+                    server.transcode_channel[channel_key(channel)] = mode == "hls";
+                }
+            }
+        }
         if (server.url.empty()) {
             continue;
         }
@@ -80,6 +94,11 @@ nlohmann::json saved_servers_json(const std::vector<SavedServer>& servers)
         if (!server.user.empty()) item["user"] = server.user;
         if (!server.id.empty()) item["id"] = server.id;
         if (!server.token.empty()) item["token"] = server.token;
+        for (const auto& [key, transcode] : server.transcode_channel) {
+            const auto& [device, id, number] = key;
+            item["channel_formats"].push_back({{"device", device}, {"id", id}, {"number", number},
+                                               {"format", transcode ? "hls" : "original"}});
+        }
         list.push_back(std::move(item));
     }
     return list;
@@ -87,6 +106,12 @@ nlohmann::json saved_servers_json(const std::vector<SavedServer>& servers)
 
 void put_first(std::vector<SavedServer>& servers, SavedServer server)
 {
+    for (const auto& old : servers) {
+        if (same_server(old, server) && old.user == server.user) {
+            server.transcode_channel = old.transcode_channel;
+            break;
+        }
+    }
     forget_server(servers, server);
     servers.insert(servers.begin(), std::move(server));
 }

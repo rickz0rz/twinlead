@@ -251,7 +251,8 @@ void RecordingsView::load(bool live)
     ASYNC_RETAIN
     bool needNames = channelsByNumber.empty();
     int generation = twinlead::server_generation();
-    brls::async([ASYNC_TOKEN, recordings, client, needNames, live, generation]() {
+    unsigned revision = catalog_revision();
+    brls::async([ASYNC_TOKEN, recordings, client, needNames, live, generation, revision]() {
         std::vector<RecordedShow> shows;
         std::unordered_map<std::string, twinlead::Channel> names;
         std::shared_ptr<const twinlead::RecordingList> catalog;
@@ -276,7 +277,7 @@ void RecordingsView::load(bool live)
             }
         }
         brls::sync([ASYNC_TOKEN, shows = std::move(shows), names = std::move(names), catalog, error, live,
-                    generation]() mutable {
+                    generation, revision]() mutable {
             ASYNC_RELEASE
             if (generation != twinlead::server_generation()) {
                 // The recordings of an old server. The load for the new server is on the way.
@@ -286,6 +287,7 @@ void RecordingsView::load(bool live)
             if (this->catalogAgain) {
                 this->catalogAgain = false;
                 this->load(true);
+                return;
             }
             if (!error.empty() && live && !this->recordedShows.empty()) {
                 brls::Logger::warning("Cannot get the recordings: {}", error);
@@ -297,7 +299,7 @@ void RecordingsView::load(bool live)
                 return;
             }
             // The search uses the same list.
-            twinlead::set_recording_catalog(catalog);
+            if (revision == catalog_revision()) twinlead::set_recording_catalog(catalog);
             brls::Logger::info("Recordings: {} shows", shows.size());
             if (!names.empty()) {
                 this->channelsByNumber = std::move(names);
@@ -636,6 +638,7 @@ void RecordingsView::deleteRecordings(std::vector<std::string> fileIds)
                 // The words and the list belong to another server now.
                 return;
             }
+            if (deleted) invalidate_recording_catalog();
             if (!error.empty()) {
                 brls::Application::notify("main/recordings/change_error"_i18n);
             } else {
@@ -674,6 +677,7 @@ void RecordingsView::setWatched(const std::string& fileId, bool watched)
                 brls::Application::notify("main/recordings/change_error"_i18n);
                 return;
             }
+            invalidate_recording_catalog();
             brls::Logger::info("Recording {}: {}", fileId, watched ? "watched" : "not watched");
             this->load();
         });

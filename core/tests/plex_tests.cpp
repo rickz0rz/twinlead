@@ -881,6 +881,9 @@ TEST_CASE("the Plex backend lists the scheduled recordings with the channel numb
     guide_airing.channel = "009";
     guide_airing.time = 1767232800;
     CHECK(episode.records(guide_airing));
+    CHECK(episode.records(guide_airing, "lineup1-chanC"));
+    CHECK_FALSE(episode.records(guide_airing, "other-lineup"));
+    CHECK(episode.records(guide_airing, "lineup1-chanD"));
     // The other channel of the station also shows the recording. A rerun at another time does not.
     guide_airing.channel = "9.1";
     CHECK(episode.records(guide_airing));

@@ -132,6 +132,11 @@ TEST_CASE("match_recordings gives 40 episodes at most")
     auto found = match_recordings(list, "daily");
     REQUIRE(found.episodes.size() == kMaxSearchEpisodes);
     CHECK(found.episodes[0].id == "e49");
+    for (auto& episode : list.episodes) episode.created_at_ms = 0;
+    auto equal = match_recordings(list, "daily");
+    REQUIRE(equal.episodes.size() == kMaxSearchEpisodes);
+    CHECK(equal.episodes.front().id == "e0");
+    CHECK(equal.episodes.back().id == "e39");
 }
 
 TEST_CASE("finish_guide_search drops ended airings and repeats, and sorts by start time")

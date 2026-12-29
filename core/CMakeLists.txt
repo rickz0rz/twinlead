@@ -58,7 +58,7 @@ if (TWINLEAD_BUILD_TESTS)
         tests/jellyfin_tests.cpp tests/parse_tests.cpp tests/plex_tests.cpp tests/psip_tests.cpp
         tests/live_updates_tests.cpp tests/saved_servers_tests.cpp tests/search_tests.cpp tests/text_format_tests.cpp tests/theme_tests.cpp
         tests/channel_entry_tests.cpp tests/schedule_tests.cpp
-        tests/live_timeline_tests.cpp)
+        tests/live_timeline_tests.cpp tests/watch_progress_tests.cpp tests/playback_retry_tests.cpp)
     target_link_libraries(twinlead_tests PRIVATE twinlead_core doctest::doctest_with_main)
     target_include_directories(twinlead_tests PRIVATE ${TWINLEAD_JSON_INCLUDE})
     # The theme tests read the built-in theme files.

@@ -1,6 +1,7 @@
 #include "schedule_store.hpp"
 
 #include <ctime>
+#include <optional>
 
 #include "app_config.hpp"
 
@@ -15,6 +16,24 @@ brls::VoidEvent g_updated;
 int g_openGeneration = -1;
 int64_t g_lastCheck = 0;
 
+struct GuideRequest {
+    int generation;
+    int64_t from;
+    int seconds;
+    int64_t needed;
+};
+std::optional<GuideRequest> g_pending;
+
+void start_pending()
+{
+    if (!g_pending || schedule_request_open()) return;
+    auto request = *g_pending;
+    g_pending.reset();
+    if (request.generation == server_generation() && !g_schedule.is_loaded(request.needed)) {
+        request_schedule(request.from, request.seconds);
+    }
+}
+
 // Airings that ended this long ago stay, for the live buffer of the player and for a guide that
 // shows the start of the current program.
 constexpr int64_t kKeepSeconds = 60 * 60;
@@ -26,6 +45,14 @@ Schedule& schedule() { return g_schedule; }
 brls::VoidEvent* schedule_updated() { return &g_updated; }
 
 bool schedule_request_open() { return g_openGeneration == server_generation(); }
+
+void request_guide_range(int64_t from, int seconds, int64_t needed)
+{
+    g_pending = GuideRequest{server_generation(), from, seconds, needed};
+    start_pending();
+}
+
+void cancel_pending_guide_range() { g_pending.reset(); }
 
 bool request_schedule(int64_t from, int seconds, std::function<void(bool ok)> done)
 {
@@ -54,12 +81,14 @@ bool request_schedule(int64_t from, int seconds, std::function<void(bool ok)> do
             if (!error.empty()) {
                 brls::Logger::warning("Cannot get the guide from {}: {}", from, error);
                 if (done) done(false);
+                start_pending();
                 return;
             }
             size_t added = g_schedule.add(guide, from, from + seconds);
             brls::Logger::info("Schedule: {} new airings for {} min", added, seconds / 60);
             g_updated.fire();
             if (done) done(true);
+            start_pending();
         });
     });
     return true;

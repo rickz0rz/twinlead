@@ -31,6 +31,7 @@ private:
     // a Plex server answers the next search only after about 10 seconds when a client stops one.
     // A newer search hides the results of an older one.
     void search(const std::string& text);
+    void searchRecordings(const std::string& query, bool retry);
     // Each list shows when its source answers. The first result gets the focus. A later list does
     // not move the focus.
     void showRecordings(const std::string& text, const twinlead::RecordingList& recordings);
@@ -41,6 +42,7 @@ private:
     void focusFirstResult(brls::View* first);
     // After the last source: the "no results" or error text.
     void finishSearch();
+    void showProgress();
     void clearResults();
     // The state of the search, and a second line with the error of the server, or nothing.
     void setStatus(const std::string& text, const std::string& detail = "");
@@ -53,7 +55,7 @@ private:
     // Expires when the view is deleted. Callbacks that come later check it.
     std::shared_ptr<bool> alive = std::make_shared<bool>(true);
     brls::VoidEvent::Subscription serverChanged;
-    brls::VoidEvent::Subscription recordingsChanged;
+    std::shared_ptr<int> activeQuery;
     // The number of the newest search. The results of an older search are not shown.
     int version = 0;
     // The text of the search in progress, or empty.
@@ -67,6 +69,8 @@ private:
     bool jobsKnown = false;
     // The state of the search in progress.
     int pendingSources = 0;
+    bool libraryPending = false;
+    bool guidePending = false;
     bool anyResult = false;
     std::string searchError;
 

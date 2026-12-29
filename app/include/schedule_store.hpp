@@ -24,6 +24,10 @@ brls::VoidEvent* schedule_updated();
 bool request_schedule(int64_t from, int seconds, std::function<void(bool ok)> done = nullptr);
 bool schedule_request_open();
 
+// The latest guide destination takes priority over earlier jumps. Wait for an active request.
+void request_guide_range(int64_t from, int seconds, int64_t needed);
+void cancel_pending_guide_range();
+
 // Removes the airings that ended more than one hour ago, at most once each minute. The main loop
 // calls it.
 void update_schedule();

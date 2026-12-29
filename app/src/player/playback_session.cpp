@@ -8,6 +8,7 @@
 #include <unordered_map>
 
 #include "app_config.hpp"
+#include "catalog_store.hpp"
 #include "schedule_store.hpp"
 #include "twinlead/http.hpp"
 #include "twinlead/jellyfin/client.hpp"
@@ -65,21 +66,16 @@ void stopStreamLater(std::shared_ptr<twinlead::LiveStream> stream)
 constexpr long kRetryDelayMs = 2000;
 // A recording that ends earlier than this before its length from the list was interrupted.
 constexpr double kEarlyEndSeconds = 60;
-// The automatic retry is available again after this time of normal playback.
-constexpr brls::Time kNormalPlaybackUs = 30 * 1000 * 1000;
 
 // The player gets more guide data when the airings of the live item end within this time.
 constexpr int64_t kGuideMarginSeconds = 30 * 60;
 // The time range of that request. It has all channels, so it is short.
 constexpr int kGuideExtendSeconds = 60 * 60;
-// The wait after a failed request, and after a request that gave no new airing.
+// The wait after a failed request.
 constexpr brls::Time kGuideRetryUs = 5LL * 60 * 1000 * 1000;
-constexpr brls::Time kGuideEmptyRetryUs = 15LL * 60 * 1000 * 1000;
 
 // The interval between two saves of the watch position of a recording.
 constexpr brls::Time kSaveIntervalUs = 10 * 1000 * 1000;
-// A recording counts as watched when less than this time remains.
-constexpr double kWatchedRemainingSeconds = 120;
 // The interval between two reports of a live stream to the server.
 constexpr brls::Time kReportIntervalUs = 10 * 1000 * 1000;
 
@@ -176,7 +172,7 @@ bool PlaybackSession::playsChannelOf(const PlayQueue& queue) const
     const PlayItem& next = queue.items[queue.index];
     const PlayItem& current = item();
     return next.live && next.url.empty() && !next.channel.number.empty() &&
-           next.channel.number == current.channel.number && next.channel.device_id == current.channel.device_id;
+           channel_key(next.channel) == channel_key(current.channel);
 }
 
 void PlaybackSession::start(PlayQueue queue)
@@ -190,7 +186,7 @@ void PlaybackSession::start(PlayQueue queue)
         brls::Logger::info("Show the preview at full size");
         queue_ = std::move(queue);
         preview_ = false;
-        twinlead::channel_played(item().channel.number);
+        twinlead::channel_played(item().channel);
         changed()->fire();
         return;
     }
@@ -218,22 +214,24 @@ void PlaybackSession::play(size_t index, std::optional<twinlead::StreamFormat> f
     queue_.index = index;
     itemRecordings_ = twinlead::recordings();
     itemGeneration_ = twinlead::server_generation();
+    if (item().live) {
+        schedule().resolve(queue_.items[index].channel);
+        if (!format) format = twinlead::channel_format(item().channel);
+    }
     attemptFormat_ = format.value_or(twinlead::saved_stream_format());
+    tuneMs_ = -1;
     failure_ = Failure::None;
     failureText_.clear();
-    normalSince_ = 0;
     if (!recoveryPlay_) {
         // The viewer selected the item. Its first interruption gets a retry again.
-        retryUsed_ = false;
+        retryPolicy_ = {};
+        retryCount_ = 0;
         recovering_ = false;
         lastPosition_ = queue_.items[index].startSeconds;
-        // The wait after an empty guide result was for the previous item.
+        // The wait after a failed guide request was for the previous item.
         nextGuideRequest_ = 0;
     }
     const auto& item = this->item();
-    if (item.live) {
-        twinlead::channel_played(item.channel.number);
-    }
     timeline_.reset();
     playCount++;
     *playToken = playCount;
@@ -258,10 +256,9 @@ void PlaybackSession::play(size_t index, std::optional<twinlead::StreamFormat> f
         MpvPlayer::instance().load(item.url, item.startSeconds, item.headers, 0, item.live);
     }
     loadCommercials(index);
-    savedPosition = item.startSeconds;
+    watchProgress_ = WatchProgress(item.startSeconds);
     ended = false;
     nextSaveTime = brls::getCPUTimeUsec() + kSaveIntervalUs;
-    watchedSent = false;
     itemChangedEvent.fire();
 }
 
@@ -321,12 +318,13 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
             int generation = twinlead::server_generation();
             if (generation != tunedGeneration_) {
                 tunedGeneration_ = generation;
-                tunedChannel_.clear();
-                previousTunedChannel_.clear();
+                tunedChannel_ = {};
+                previousTunedChannel_ = {};
             }
-            if (!number.empty() && number != tunedChannel_) {
+            twinlead::channel_played(item().channel);
+            if (!number.empty() && channel_key(item().channel) != channel_key(tunedChannel_)) {
                 previousTunedChannel_ = tunedChannel_;
-                tunedChannel_ = number;
+                tunedChannel_ = item().channel;
             }
         }
         // A stream that the backend did not open yet has no first frame. The event is late.
@@ -338,7 +336,7 @@ void PlaybackSession::onPlayerEvent(PlayerEvent playerEvent)
     if (playerEvent == PlayerEvent::Failed && tuneTiming_) {
         endTuneTiming("failed");
     }
-    if (playerEvent == PlayerEvent::Ended && behindLive()) {
+    if (playerEvent == PlayerEvent::Ended && behindLive() && !timeline_.live_in_buffer()) {
         // The server closed the stream during a long pause. The buffer has no more video. This is
         // not an interruption, so it does not use the retry.
         brls::Logger::info("The stream ended {:.0f} s behind live. Open the channel again.", timeline_.behind());
@@ -401,12 +399,10 @@ bool PlaybackSession::recover(Failure failure, const std::string& reason)
 {
     failure_ = failure;
     recovering_ = false;
-    normalSince_ = 0;
-    if (failure != Failure::Temporary || retryUsed_) {
+    if (!retryPolicy_.interrupt(failure == Failure::Temporary)) {
         brls::Logger::warning("Playback stopped: {}. No automatic retry.", reason);
         return false;
     }
-    retryUsed_ = true;
     recovering_ = true;
     brls::Logger::warning("Playback interrupted: {}. Open the stream again in {} ms.", reason, kRetryDelayMs);
     int count = playCount;
@@ -427,6 +423,7 @@ void PlaybackSession::reopen(std::optional<twinlead::StreamFormat> format)
         item.startSeconds = lastPosition_;
         brls::Logger::info("Continue the recording at {:.0f} s", lastPosition_);
     }
+    ++retryCount_;
     recoveryPlay_ = true;
     play(queue_.index, format ? format : std::optional<twinlead::StreamFormat>(attemptFormat_));
     recoveryPlay_ = false;
@@ -445,7 +442,7 @@ void PlaybackSession::retry(std::optional<twinlead::StreamFormat> format)
         return;
     }
     brls::Logger::info("Retry {}", format == twinlead::StreamFormat::Transcoded ? "with transcoding" : "the stream");
-    retryUsed_ = true;
+    retryPolicy_.manual_retry();
     recovering_ = true;
     reopen(format);
 }
@@ -475,19 +472,11 @@ void PlaybackSession::update()
     bool normal = !recovering_ && !opening_ && openError_.empty() && failureText_.empty() &&
                   player.lastError().empty() && !player.idle() && !player.loading() && !player.buffering() &&
                   !player.paused();
-    if (normal) {
-        brls::Time now = brls::getCPUTimeUsec();
-        if (normalSince_ == 0) {
-            normalSince_ = now;
-        } else if (retryUsed_ && now - normalSince_ >= kNormalPlaybackUs) {
-            brls::Logger::info("Playback is normal again. The next interruption gets a retry.");
-            retryUsed_ = false;
-        }
-        if (!item().live && player.position() > 0) {
-            lastPosition_ = player.position();
-        }
-    } else {
-        normalSince_ = 0;
+    if (retryPolicy_.update(brls::getCPUTimeUsec(), normal)) {
+        brls::Logger::info("Playback is normal again. The next interruption gets a retry.");
+    }
+    if (normal && !item().live && player.position() > 0) {
+        lastPosition_ = player.position();
     }
     ImageCache::instance().setPaused(player.loading());
     updateLive();
@@ -496,14 +485,13 @@ void PlaybackSession::update()
     extendAirings();
 }
 
-std::string PlaybackSession::lastChannel() const
+const GuideChannelInfo* PlaybackSession::lastChannel() const
 {
     if (tunedGeneration_ != twinlead::server_generation() || !active_ || !item().live) {
-        return "";
+        return nullptr;
     }
-    // After a failed tune, the current channel is not in the history. Then go back to the last
-    // channel that showed video.
-    return item().channel.number == tunedChannel_ ? previousTunedChannel_ : tunedChannel_;
+    const auto& last = channel_key(item().channel) == channel_key(tunedChannel_) ? previousTunedChannel_ : tunedChannel_;
+    return last.number.empty() ? nullptr : &last;
 }
 
 void PlaybackSession::extendAirings()
@@ -512,43 +500,26 @@ void PlaybackSession::extendAirings()
     if (!item.live || item.channel.number.empty() || brls::getCPUTimeUsec() < nextGuideRequest_) {
         return;
     }
-    // The player shares the airings of the schedule. After a new load of the guide, and for a
-    // channel from the search or the library, take the list of the schedule.
-    if (auto shared = twinlead::schedule().find(item.channel.number); shared && shared != item.airings) {
+    // The schedule has second resolution. Do not search the indexes on each video frame.
+    nextGuideRequest_ = brls::getCPUTimeUsec() + 1000 * 1000;
+    auto& schedule = twinlead::schedule();
+    if (auto shared = schedule.find(item.channel); shared && shared != item.airings) {
         item.airings = shared;
     }
+    // A jump to tomorrow can leave a gap after today's listings.
     int64_t now = (int64_t)std::time(nullptr);
-    int64_t end = item.airings ? twinlead::airings_end(*item.airings) : 0;
-    if (end - now > kGuideMarginSeconds || twinlead::schedule_request_open()) {
+    int64_t from = schedule.first_unloaded(now, now + kGuideMarginSeconds);
+    if (from < 0 || twinlead::schedule_request_open()) {
         return;
     }
-    // After a long sleep, the airings can end long ago. Then start at the current half hour.
-    int64_t from = std::max(end, now - now % 1800);
-    std::string number = item.channel.number;
-    size_t before = item.airings ? item.airings->size() : 0;
-    bool started = twinlead::request_schedule(from, kGuideExtendSeconds, [this, number, before](bool ok) {
-        if (!active_) {
-            return;
-        }
-        if (!ok) {
-            brls::Logger::warning("Player: cannot get the guide. Try again in 5 min.");
+    if (from == now) {
+        from -= from % 1800;
+    }
+    twinlead::request_schedule(from, kGuideExtendSeconds, [this, count = playCount](bool ok) {
+        if (count == playCount && !ok) {
             nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideRetryUs;
-            return;
-        }
-        auto shared = twinlead::schedule().find(number);
-        size_t after = shared ? shared->size() : 0;
-        if (after > before) {
-            brls::Logger::info("Player: {} new airings for the current channel", after - before);
-            nextGuideRequest_ = 0;
-        } else {
-            brls::Logger::info("Player: no new airings for the current channel. Try again in 15 min.");
-            nextGuideRequest_ = brls::getCPUTimeUsec() + kGuideEmptyRetryUs;
         }
     });
-    if (started) {
-        brls::Logger::info("Player: the airings of {} end in {} min. Get the guide for the next hour.", number,
-                           (std::max<int64_t>(end, now) - now) / 60);
-    }
 }
 
 void PlaybackSession::openChannel(size_t index, std::shared_ptr<twinlead::LiveStream> previous)
@@ -655,6 +626,7 @@ void PlaybackSession::endTuneTiming(const char* result)
     int64_t workerStart = timing->workerStartUs;
     int64_t streamOpen = timing->streamOpenUs;
     bool frame = std::string(result) == "ok";
+    if (frame) tuneMs_ = (now - timing->selectedUs) / 1000;
     // An interval that did not occur shows as "-".
     auto ms = [](int64_t from, int64_t to) {
         return from != 0 && to != 0 ? std::to_string((to - from) / 1000) : std::string("-");
@@ -755,7 +727,7 @@ void PlaybackSession::goToLive()
         MpvPlayer::instance().setPaused(false);
     } else {
         brls::Logger::info("The buffer ends before live. Open the channel again.");
-        play(queue_.index);
+        play(queue_.index, attemptFormat_);
     }
 }
 
@@ -798,16 +770,11 @@ void PlaybackSession::saveProgress(bool force, std::function<void()> then)
     }
     nextSaveTime = now + kSaveIntervalUs;
 
-    // Near the end, the recording counts as watched, as in the other Channels apps.
-    bool watched = ended || (length > 0 && length - position <= kWatchedRemainingSeconds);
-    bool sendWatched = watched && !watchedSent;
-    bool sendPosition = !watched && std::fabs(position - savedPosition) >= 1;
-    if (!sendWatched && !sendPosition) {
+    auto action = watchProgress_.update(position, length, ended);
+    if (action == WatchProgress::Action::None) {
         finish();
         return;
     }
-    watchedSent = watchedSent || sendWatched;
-    savedPosition = position;
 
     // The newest action replaces an action that the server did not confirm yet.
     auto& update = watchUpdates_[item.fileId];
@@ -817,7 +784,7 @@ void PlaybackSession::saveProgress(bool force, std::function<void()> then)
     }
     update->recordings = recordings;
     update->generation = itemGeneration_;
-    update->watched = sendWatched;
+    update->watched = action == WatchProgress::Action::Watched;
     update->seconds = (int)position;
     update->duration = (int)length;
     update->sequence++;
@@ -859,6 +826,7 @@ void PlaybackSession::sendWatchUpdate(const std::shared_ptr<WatchUpdate>& update
 
 void PlaybackSession::onWatchUpdateDone(const std::shared_ptr<WatchUpdate>& update, int sequence, bool ok)
 {
+    if (ok && update->generation == server_generation()) invalidate_recording_catalog();
     update->sending = false;
     std::vector<std::function<void()>> ready;
     auto& waiters = update->waiters;

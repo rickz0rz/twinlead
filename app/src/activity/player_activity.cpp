@@ -305,7 +305,7 @@ void PlayerView::goToChannel(const std::string& typed)
         }
         return;
     }
-    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(typed) : std::nullopt;
+    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(typed, nullptr) : std::nullopt;
     if (!item) {
         brls::Application::notify(brls::getStr("main/guide/channel_not_found", typed));
         return;
@@ -315,26 +315,26 @@ void PlayerView::goToChannel(const std::string& typed)
 
 void PlayerView::goToLastChannel()
 {
-    std::string number = session().lastChannel();
-    if (number.empty()) {
+    const auto* channel = session().lastChannel();
+    if (!channel) {
         showOsd();
         return;
     }
     const auto& queue = session().queue();
     for (size_t i = 0; i < queue.items.size(); i++) {
-        if (queue.items[i].live && queue.items[i].channel.number == number) {
-            brls::Logger::info("Go to the last channel {}", number);
+        if (queue.items[i].live && channel_key(queue.items[i].channel) == channel_key(*channel)) {
+            brls::Logger::info("Go to the last channel {}", channel->number);
             session().play(i);
             return;
         }
     }
     // The channel is not in the list of this player, for example after a filter change.
-    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(number) : std::nullopt;
+    std::optional<PlayItem> item = queue.findChannel ? queue.findChannel(channel->number, channel) : std::nullopt;
     if (!item) {
-        brls::Application::notify(brls::getStr("main/guide/channel_not_found", number));
+        brls::Application::notify(brls::getStr("main/guide/channel_not_found", channel->number));
         return;
     }
-    brls::Logger::info("Go to the last channel {}", number);
+    brls::Logger::info("Go to the last channel {}", channel->number);
     session().insertAndPlay(std::move(*item));
 }
 
@@ -630,7 +630,14 @@ void PlayerView::updateTechnicalInfo()
             " > " + value("audio-out-params/hr-channels"),
         "main/player/info/bitrate"_i18n + ": " + value("video-bitrate") + " / " + value("audio-bitrate"),
         "main/player/info/cache"_i18n + ": " + value("demuxer-cache-duration") + " s",
+        "main/settings/stream_format"_i18n + ": " +
+            (session().attemptFormat() == StreamFormat::Transcoded ? "main/settings/stream_transcoded"_i18n
+                                                                  : "main/settings/stream_original"_i18n),
+        "main/player/info/retries"_i18n + ": " + std::to_string(session().retryCount()),
     };
+    if (session().tuneMs() >= 0) {
+        technicalInfo.push_back("main/player/info/tune"_i18n + ": " + std::to_string(session().tuneMs()) + " ms");
+    }
 }
 
 std::vector<std::string> PlayerView::optionItems()
@@ -649,7 +656,13 @@ std::vector<std::string> PlayerView::optionItems()
         audio,
         "main/player/technical_info"_i18n + ": " + (showTechnicalInfo ? "main/player/on"_i18n : "main/player/off"_i18n),
     };
-    if (!session().item().commercials.empty()) {
+    if (session().item().live && can_save_channel_format() && !session().item().channel.number.empty()) {
+        auto format = channel_format(session().item().channel);
+        auto name = !format ? "main/player/use_settings"_i18n
+                    : *format == StreamFormat::Transcoded ? "main/settings/stream_transcoded"_i18n
+                                                          : "main/settings/stream_original"_i18n;
+        items.push_back("main/player/channel_format"_i18n + ": " + name);
+    } else if (!session().item().commercials.empty()) {
         items.push_back("main/player/skip_commercials"_i18n + ": " +
                         (commercialSkip ? "main/player/on"_i18n : "main/player/off"_i18n));
     }
@@ -678,7 +691,19 @@ void PlayerView::openOptions()
             technicalInfoTime = 0;
             break;
         case 4:
-            commercialSkip = !commercialSkip;
+            if (session().item().live) {
+                // The preference applies to the next tune. Do not interrupt playback.
+                const auto& channel = session().item().channel;
+                auto format = channel_format(channel);
+                if (!format) format = StreamFormat::Transcoded;
+                else if (*format == StreamFormat::Transcoded) format = StreamFormat::Original;
+                else format.reset();
+                if (!save_channel_format(channel, format)) {
+                    brls::Application::notify(brls::getStr("main/server/save_error", config().config_path));
+                }
+            } else {
+                commercialSkip = !commercialSkip;
+            }
             break;
         default:
             break;

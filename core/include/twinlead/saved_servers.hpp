@@ -8,6 +8,7 @@
 #pragma once
 
 #include <nlohmann/json.hpp>
+#include "twinlead/models.hpp"
 #include <string>
 #include <vector>
 
@@ -20,6 +21,8 @@ struct SavedServer {
     std::string user;
     std::string id;
     std::string token;
+    // A missing entry uses the format in Settings.
+    std::map<ChannelKey, bool> transcode_channel;
 };
 
 // True when the two entries are the same server: the same type and the same id when both have an

@@ -127,6 +127,8 @@ In the guide:
 | B | In the MC7 and MCXP themes: go to the tabs at the top. Up from the first row also goes there. Left and right select a tab, A opens it, and down goes back to the guide. In the other themes: open a menu with On Now, Library, Search, Settings and Exit. |
 | B on the tabs | Exit the app. The app asks first. |
 
+If you select "+24 Hours" again while the guide loads, the guide goes to the last day you selected. If the guide cannot load that day, press Right to try again.
+
 On a computer, type a channel number to go to it, in the guide or while live TV plays. Use the number keys or the keypad, and "." for the dot. After the first digit, "-" also gives the dot. A box at the top right shows the number. The app goes to the channel 1.5 seconds after the last key, or at once when you push Enter. Escape clears the number.
 
 - The guide moves the focus to the channel, at the same time.
@@ -208,6 +210,8 @@ In the search:
 
 Press A on the text box and type the text. The search starts when the keyboard closes. Each list shows when the server answers for it. The focus goes to the first result that comes, and a list that comes later does not move it. "Library" shows the recorded shows that match by name, and the shows of the episodes that match by title or summary, with 40 episodes at most. "Upcoming" shows the airings of the guide that match, the soonest first, on the channels of the guide. A red dot marks an airing that the server will record.
 
+You can open a result while the guide search or the check for scheduled recordings continues. Wait for the check to finish before you use the red dots to see which programs will record.
+
 | Button | Function |
 |---|---|
 | A | On the text box: type the text. On a show: open it in the library. On an airing: show the details of the program. |
@@ -246,6 +250,10 @@ In the player:
 | R | Go back to the last channel. Press R again to return. A channel that did not show video does not count. A server change clears the history. |
 | Y | Open the mini-guide over the video. See below. |
 | Left, right | Go back 10 seconds or forward 30 seconds. Live TV stops at live. |
+
+For live TV on a saved server, open the player options and select "Next tune of this channel". Press A to select "Transcoded", "Original" or "Use Settings". The change applies the next time you open this channel. It does not stop the video or change the format for recordings. Select "Use Settings" to use the Stream Format setting again.
+
+Turn on Technical Info to see the current stream format, the number of playback retries and the estimated time to start the video.
 
 The mini-guide shows five channels with the program on now and the next program. The bar on the left marks the channel that plays. Up and down move the selection, and A watches the selected channel. B or Y closes the mini-guide. The video continues behind it, and the pause and the place behind live do not change. The mini-guide closes after 15 seconds without a button. It shows only for live TV with more than one channel.
 

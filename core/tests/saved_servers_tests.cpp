@@ -75,3 +75,29 @@ TEST_CASE("put_first moves a server to the start, and forget_server removes it")
     REQUIRE(servers.size() == 1);
     CHECK(servers[0].type == "plex");
 }
+
+TEST_CASE("A stream preference belongs to one channel of one saved server")
+{
+    auto a = server("plex", "http://192.0.2.10:32400", "machine-a");
+    auto b = server("plex", "http://192.0.2.11:32400", "machine-b");
+    GuideChannelInfo channel;
+    channel.number = "7";
+    channel.id = "station";
+    channel.device_id = "first";
+    auto first = channel_key(channel);
+    channel.device_id = "second";
+    auto second = channel_key(channel);
+    a.transcode_channel[first] = true;
+    a.transcode_channel[second] = false;
+    auto json = saved_servers_json({a, b});
+    auto saved = read_saved_servers({{"servers", json}}, {});
+    REQUIRE(saved.size() == 2);
+    CHECK(saved[0].transcode_channel.at(first));
+    CHECK_FALSE(saved[0].transcode_channel.at(second));
+    CHECK(saved[1].transcode_channel.empty());
+    put_first(saved, server("plex", "http://192.0.2.12:32400", "machine-a"));
+    CHECK(saved[0].transcode_channel.at(first));
+    forget_server(saved, a);
+    REQUIRE(saved.size() == 1);
+    CHECK(saved[0].transcode_channel.empty());
+}

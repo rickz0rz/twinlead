@@ -32,7 +32,9 @@
       "dropped": "Dropped Frames (decoder / output)",
       "audio": "Audio",
       "bitrate": "Bitrate (video / audio)",
-      "cache": "Cache"
+      "cache": "Cache",
+      "retries": "Playback retries",
+      "tune": "Tune time (estimated)"
     },
     "skip_commercials": "Commercial Skip",
     "skipped": "Skipped Commercial",
@@ -45,6 +47,8 @@
     "reconnecting": "Reconnecting...",
     "stream_ended": "The channel stopped sending video.",
     "retry": "Retry",
+    "channel_format": "Next tune of this channel",
+    "use_settings": "Use Settings",
     "try_transcoding": "Try Transcoding",
     "return_to_guide": "Return to Guide",
     "return_to_library": "Return to Library",
@@ -63,6 +67,7 @@
   "guide": {
     "title": "Guide",
     "loading": "Loading guide...",
+    "jump_failed": "Guide unavailable. Press Right to retry.",
     "empty": "There are no channels on your server.",
     "channel_not_found": "No channel {}",
     "channel_not_in_filter": "Channel {} is not in {}",
@@ -275,6 +280,8 @@
   "search": {
     "title": "Search",
     "hint": "Search the guide and the recordings",
+    "guide_pending": "Searching the guide...",
+    "jobs_pending": "Checking scheduled recordings...",
     "none": "Nothing found for \"{}\"",
     "error": "There was a problem searching your server."
   },

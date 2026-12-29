@@ -18,12 +18,10 @@ size_t write_body(char* data, size_t size, size_t count, void* user)
 int check_cancel(void* user, curl_off_t, curl_off_t, curl_off_t, curl_off_t)
 {
     const auto* cancel = static_cast<const std::atomic<bool>*>(user);
-    return cancel->load() ? 1 : 0;
+    return (cancel && cancel->load()) || (CurlTransport::thread_cancel && *CurlTransport::thread_cancel);
 }
 
-// The connections, the TLS sessions and the DNS results that all transports share. A request can
-// then use an open connection again, without a new TCP connection and a new TLS handshake. Only
-// these items are shared. Each request sets its own URL, headers and body.
+// Workers can share DNS and TLS data with locks. Each worker must keep its own connections.
 class SharedCache {
 public:
     SharedCache()
@@ -35,7 +33,6 @@ public:
         curl_share_setopt(share_, CURLSHOPT_LOCKFUNC, lock);
         curl_share_setopt(share_, CURLSHOPT_UNLOCKFUNC, unlock);
         curl_share_setopt(share_, CURLSHOPT_USERDATA, this);
-        curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_CONNECT);
         curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_SSL_SESSION);
         curl_share_setopt(share_, CURLSHOPT_SHARE, CURL_LOCK_DATA_DNS);
     }
@@ -67,6 +64,7 @@ struct CurlHandle {
 
 }  // namespace
 
+thread_local const std::atomic<bool>* CurlTransport::thread_cancel = nullptr;
 std::string CurlTransport::default_user_agent = "twinlead";
 
 CurlTransport::CurlTransport() : user_agent(default_user_agent)
@@ -86,7 +84,8 @@ HttpResponse CurlTransport::send(const std::string& method, const std::string& u
 HttpResponse CurlTransport::send_with_headers(const std::string& method, const std::string& url,
                                               const std::vector<std::string>& extra_headers, const std::string& body)
 {
-    CurlHandle curl;
+    // Each worker reuses its connections. Reset the options before the request data expires.
+    thread_local CurlHandle curl;
     if (!curl.handle) {
         throw TransportError("curl_easy_init failed");
     }
@@ -126,19 +125,22 @@ HttpResponse CurlTransport::send_with_headers(const std::string& method, const s
     if (!user_agent.empty()) {
         curl_easy_setopt(curl.handle, CURLOPT_USERAGENT, user_agent.c_str());
     }
-    if (cancel) {
+    if (cancel || thread_cancel) {
         curl_easy_setopt(curl.handle, CURLOPT_NOPROGRESS, 0L);
         curl_easy_setopt(curl.handle, CURLOPT_XFERINFOFUNCTION, check_cancel);
         curl_easy_setopt(curl.handle, CURLOPT_XFERINFODATA, cancel);
     }
 
     CURLcode code = curl_easy_perform(curl.handle);
+    if (code == CURLE_OK) {
+        curl_easy_getinfo(curl.handle, CURLINFO_RESPONSE_CODE, &response.status);
+    }
+    curl_easy_reset(curl.handle);
     curl_slist_free_all(headers);
     if (code != CURLE_OK) {
         throw TransportError(method + " " + url + " failed: " + (error[0] ? error : curl_easy_strerror(code)));
     }
 
-    curl_easy_getinfo(curl.handle, CURLINFO_RESPONSE_CODE, &response.status);
     return response;
 }
 

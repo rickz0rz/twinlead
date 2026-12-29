@@ -8,33 +8,56 @@ namespace twinlead {
 void Schedule::clear()
 {
     channels_.clear();
+    by_id_.clear();
+    by_number_.clear();
     loaded_.clear();
     start_ = 0;
 }
 
-SharedAirings Schedule::airings(const std::string& number)
+SharedAirings Schedule::airings(const GuideChannelInfo& channel)
 {
-    auto& list = channels_[number];
+    auto key = channel_key(channel);
+    auto& list = channels_[key];
     if (!list) {
         list = std::make_shared<std::vector<Airing>>();
+        if (!channel.id.empty()) by_id_.try_emplace(channel.id, key);
+        if (!channel.number.empty()) by_number_.try_emplace(channel.number, key);
     }
     return list;
 }
 
-SharedAirings Schedule::find(const std::string& number) const
+SharedAirings Schedule::find(const GuideChannelInfo& channel) const
 {
-    auto found = channels_.find(number);
+    auto found = channels_.find(resolve_key(channel));
     return found == channels_.end() ? nullptr : found->second;
+}
+
+ChannelKey Schedule::resolve_key(const GuideChannelInfo& channel) const
+{
+    if (channel.device_id.empty()) {
+        const auto& index = channel.id.empty() ? by_number_ : by_id_;
+        auto found = index.find(channel.id.empty() ? channel.number : channel.id);
+        if (found != index.end()) return found->second;
+    }
+    return channel_key(channel);
+}
+
+void Schedule::resolve(GuideChannelInfo& channel) const
+{
+    if (!channel.device_id.empty()) return;
+    auto key = resolve_key(channel);
+    channel.device_id = std::get<0>(key);
+    channel.id = std::get<1>(key);
 }
 
 size_t Schedule::add(const std::vector<GuideChannel>& guide, int64_t from, int64_t until)
 {
     size_t added = 0;
     for (const auto& entry : guide) {
-        if (entry.channel.number.empty()) {
+        if (entry.channel.number.empty() && entry.channel.id.empty()) {
             continue;
         }
-        added += merge_airings(*airings(entry.channel.number), entry.airings);
+        added += merge_airings(*airings(entry.channel), entry.airings);
     }
     if (loaded_.empty() || from < start_) {
         start_ = from;
@@ -109,7 +132,7 @@ size_t Schedule::remove_before(int64_t time)
         return 0;
     }
     size_t removed = 0;
-    for (auto& [number, list] : channels_) {
+    for (auto& [key, list] : channels_) {
         auto keep = std::find_if(list->begin(), list->end(), [time](const Airing& a) { return a.ends_at() > time; });
         removed += (size_t)(keep - list->begin());
         list->erase(list->begin(), keep);

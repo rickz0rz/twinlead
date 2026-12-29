@@ -1,4 +1,5 @@
 #include "app_config.hpp"
+#include "catalog_store.hpp"
 
 #include <borealis/core/logger.hpp>
 #include <borealis/core/thread.hpp>
@@ -116,7 +117,9 @@ void read_config_file(AppConfig& result)
         result.plex_channel_zeros = json.value("plex_channel_zeros", false);
         result.always_show_logos = json.value("always_show_logos", false);
         result.skip_commercials = json.value("skip_commercials", true);
-        result.last_channel = json.value("last_channel", std::string());
+        result.last_channel.number = json.value("last_channel", std::string());
+        result.last_channel.id = json.value("last_channel_id", std::string());
+        result.last_channel.device_id = json.value("last_channel_device", std::string());
         result.stream_format = json.value("stream_format", "");
         result.captions = json.value("captions", false);
         result.audio_language = json.value("audio_language", "");
@@ -266,7 +269,10 @@ void start_live_updates()
             brls::Logger::info("Live update: {}{}", changes & twinlead::kScheduleChange ? "schedule " : "",
                                changes & twinlead::kRecordingsChange ? "recordings" : "");
             if (changes & twinlead::kScheduleChange) g_schedule_changed.fire();
-            if (changes & twinlead::kRecordingsChange) g_recordings_changed.fire();
+            if (changes & twinlead::kRecordingsChange) {
+                invalidate_recording_catalog();
+                g_recordings_changed.fire();
+            }
         });
     };
     // The messages have no token and no URL.
@@ -285,6 +291,7 @@ void start_live_updates()
 
 void set_backend(std::shared_ptr<twinlead::Backend> backend)
 {
+    invalidate_recording_catalog();
     g_backend = std::move(backend);
     ++g_server_generation;
     start_live_updates();
@@ -577,31 +584,32 @@ bool save_always_show_logos(bool show)
 
 namespace {
 // The channel for the guide to focus. Empty after the guide took it.
-std::string g_played_channel;
+GuideChannelInfo g_played_channel;
 bool g_played_channel_set = false;
 }  // namespace
 
-void channel_played(const std::string& number)
+void channel_played(const GuideChannelInfo& channel)
 {
-    if (number.empty()) {
-        return;
-    }
-    g_played_channel = number;
+    if (channel.number.empty()) return;
+    g_played_channel = channel;
     g_played_channel_set = true;
-    if (g_config.last_channel == number) {
+    if (g_config.last_channel.number == channel.number && channel_key(g_config.last_channel) == channel_key(channel)) {
         return;
     }
-    g_config.last_channel = number;
-    save_values(g_config.config_path, [&](nlohmann::json& json) { json["last_channel"] = number; });
+    g_config.last_channel = channel;
+    save_values(g_config.config_path, [&](nlohmann::json& json) {
+        json["last_channel"] = channel.number;
+        json["last_channel_id"] = channel.id;
+        json["last_channel_device"] = channel.device_id;
+    });
 }
 
-std::string take_played_channel()
+GuideChannelInfo take_played_channel()
 {
-    // At the start of the app, the channel that played last.
-    std::string number = g_played_channel_set ? g_played_channel : g_config.last_channel;
-    g_played_channel.clear();
+    auto channel = g_played_channel_set ? g_played_channel : g_config.last_channel;
+    g_played_channel = {};
     g_played_channel_set = true;
-    return number;
+    return channel;
 }
 
 bool server_lost() { return g_server_lost; }
@@ -627,6 +635,53 @@ bool save_skip_commercials(bool skip)
 twinlead::StreamFormat saved_stream_format()
 {
     return g_config.stream_format == "hls" ? twinlead::StreamFormat::Transcoded : twinlead::StreamFormat::Original;
+}
+
+namespace {
+
+SavedServer* saved_current_server()
+{
+    auto current = current_server();
+    for (auto& server : g_config.servers) {
+        if (same_server(server, current) && server.user == current.user) return &server;
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+bool can_save_channel_format()
+{
+    return g_backend && g_backend->can_transcode() && saved_current_server();
+}
+
+std::optional<StreamFormat> channel_format(const GuideChannelInfo& channel)
+{
+    if (auto* server = saved_current_server()) {
+        auto it = server->transcode_channel.find(channel_key(channel));
+        if (it != server->transcode_channel.end()) {
+            return it->second ? StreamFormat::Transcoded : StreamFormat::Original;
+        }
+    }
+    return std::nullopt;
+}
+
+bool save_channel_format(const GuideChannelInfo& channel, std::optional<StreamFormat> format)
+{
+    auto* server = saved_current_server();
+    if (!server) return false;
+    auto key = channel_key(channel);
+    auto before = server->transcode_channel;
+    if (format) {
+        server->transcode_channel[key] = *format == StreamFormat::Transcoded;
+    } else {
+        server->transcode_channel.erase(key);
+    }
+    bool ok = save_values(g_config.config_path, [](nlohmann::json& json) {
+        json["servers"] = saved_servers_json(g_config.servers);
+    });
+    if (!ok) server->transcode_channel = std::move(before);
+    return ok;
 }
 
 bool save_stream_format(const std::string& format)

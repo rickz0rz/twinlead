@@ -10,7 +10,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <unordered_map>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -38,9 +38,11 @@ public:
 
     // The airings of the channel. The schedule makes an empty list for a new channel. The list
     // stays the list of the channel until clear().
-    SharedAirings airings(const std::string& number);
+    SharedAirings airings(const GuideChannelInfo& channel);
     // The airings of the channel, or null when the schedule does not have the channel.
-    SharedAirings find(const std::string& number) const;
+    SharedAirings find(const GuideChannelInfo& channel) const;
+    // Jobs can give only a channel ID or a number. Use the first matching source of the lineup.
+    void resolve(GuideChannelInfo& channel) const;
 
     // Adds the airings of a guide request for from..until, and marks the range as loaded. A
     // range with no airings is loaded too. Returns the number of added airings.
@@ -63,7 +65,10 @@ public:
     size_t remove_before(int64_t time);
 
 private:
-    std::unordered_map<std::string, SharedAirings> channels_;
+    ChannelKey resolve_key(const GuideChannelInfo& channel) const;
+    std::map<ChannelKey, SharedAirings> channels_;
+    std::map<std::string, ChannelKey> by_id_;
+    std::map<std::string, ChannelKey> by_number_;
     std::vector<TimeRange> loaded_;
     int64_t start_ = 0;
 };

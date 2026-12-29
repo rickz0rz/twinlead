@@ -237,7 +237,7 @@ void ProgramView::changePass(std::shared_ptr<twinlead::Backend> backend,
     updateRecordState();
     twinlead::Airing value = airing;
     ASYNC_RETAIN
-    brls::async([ASYNC_TOKEN, backend, change, doneText, value]() {
+    brls::async([ASYNC_TOKEN, backend, change, doneText, value, channelId = channel.id]() {
         std::optional<twinlead::RecordingRule> result;
         std::optional<twinlead::RecordingJob> newJob;
         std::string error;
@@ -245,7 +245,7 @@ void ProgramView::changePass(std::shared_ptr<twinlead::Backend> backend,
             result = change();
             // Use the backend of the change. The UI thread can replace the global backend now.
             for (auto& item : backend->scheduled_recordings()) {
-                if (item.records(value)) {
+                if (item.records(value, channelId)) {
                     newJob = std::move(item);
                     break;
                 }

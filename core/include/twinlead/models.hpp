@@ -11,6 +11,7 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <tuple>
 #include <vector>
 
 namespace twinlead {
@@ -150,6 +151,14 @@ struct GuideChannelInfo {
     bool favorite = false;
 };
 
+// Display numbers can be the same on two DVRs. Use the number only for a channel without an ID.
+using ChannelKey = std::tuple<std::string, std::string, std::string>;
+
+inline ChannelKey channel_key(const GuideChannelInfo& channel)
+{
+    return {channel.device_id, channel.id, channel.id.empty() ? channel.number : std::string{}};
+}
+
 // Adds the airings of more that do not overlap an airing in the list, and keeps the list in time
 // order. airings must be in time order. A request that starts inside an airing gives that airing
 // again, so the function skips it. The new airings can also fill a gap in the list. Returns the
@@ -192,12 +201,20 @@ struct RecordingJob {
     std::string channel_name;
     // For Plex: the subscription of the job. Empty for the other server types.
     std::string subscription_id;
+    // IDs of the channels that can record the airing at this time, when the server gives them.
+    std::vector<std::string> channel_ids;
 
     // True when this job records the airing: the same start time, on one of the job channels.
     // The web UI of the server uses the same test.
-    bool records(const Airing& other) const
+    bool records(const Airing& other, const std::string& id = {}) const
     {
         if (!airing || airing->time != other.time) {
+            return false;
+        }
+        if (!id.empty() && !channel_ids.empty()) {
+            for (const auto& channel : channel_ids) {
+                if (channel == id) return true;
+            }
             return false;
         }
         for (const auto& number : channels) {

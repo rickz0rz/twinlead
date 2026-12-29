@@ -8,9 +8,17 @@ namespace {
 
 std::shared_ptr<const RecordingList> g_catalog;
 int g_generation = -1;
-bool g_subscribed = false;
+unsigned g_revision = 0;
 
 }  // namespace
+
+unsigned catalog_revision() { return g_revision; }
+
+void invalidate_recording_catalog()
+{
+    ++g_revision;
+    g_catalog.reset();
+}
 
 std::shared_ptr<const RecordingList> recording_catalog()
 {
@@ -19,11 +27,7 @@ std::shared_ptr<const RecordingList> recording_catalog()
 
 void set_recording_catalog(std::shared_ptr<const RecordingList> list)
 {
-    if (!g_subscribed) {
-        g_subscribed = true;
-        // A recording that starts, ends or is deleted changes the list. The next user gets it again.
-        recordings_changed()->subscribe([]() { g_catalog.reset(); });
-    }
+    ++g_revision;
     g_catalog = std::move(list);
     g_generation = server_generation();
 }

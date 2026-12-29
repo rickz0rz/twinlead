@@ -49,34 +49,37 @@ RecordingList match_recordings(const RecordingList& list, const std::string& tex
     if (needle.size() < kMinSearchLength) {
         return result;
     }
+    needle = lower(needle);
+    auto matches = [&needle](const std::string& value) { return lower(value).find(needle) != std::string::npos; };
     std::set<std::string> matched_shows;
     for (const auto& show : list.shows) {
-        if (contains_text(show.name, needle)) {
+        if (matches(show.name)) {
             matched_shows.insert(show.id);
         }
     }
-    std::vector<Episode> episodes;
+    std::vector<const Episode*> episodes;
     for (const auto& episode : list.episodes) {
-        if (matched_shows.count(episode.show_id) || contains_text(episode.title, needle) ||
-            contains_text(episode.episode_title, needle) || contains_text(episode.summary, needle)) {
-            episodes.push_back(episode);
+        if (matched_shows.count(episode.show_id) || matches(episode.title) ||
+            matches(episode.episode_title) || matches(episode.summary)) {
+            episodes.push_back(&episode);
         }
     }
-    std::stable_sort(episodes.begin(), episodes.end(),
-                     [](const Episode& a, const Episode& b) { return a.created_at_ms > b.created_at_ms; });
-    if (episodes.size() > kMaxSearchEpisodes) {
-        episodes.resize(kMaxSearchEpisodes);
-    }
+    // Keep the order of the source vector for equal times. Copy only the episodes on screen.
+    auto count = std::min<size_t>(episodes.size(), kMaxSearchEpisodes);
+    std::partial_sort(episodes.begin(), episodes.begin() + count, episodes.end(), [](auto* a, auto* b) {
+        return a->created_at_ms == b->created_at_ms ? a < b : a->created_at_ms > b->created_at_ms;
+    });
     std::set<std::string> shows;
-    for (const auto& episode : episodes) {
-        shows.insert(episode.show_id);
+    result.episodes.reserve(count);
+    for (size_t i = 0; i < count; i++) {
+        shows.insert(episodes[i]->show_id);
+        result.episodes.push_back(*episodes[i]);
     }
     for (const auto& show : list.shows) {
         if (shows.count(show.id)) {
             result.shows.push_back(show);
         }
     }
-    result.episodes = std::move(episodes);
     return result;
 }
 

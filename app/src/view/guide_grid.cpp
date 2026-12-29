@@ -307,6 +307,10 @@ GuideGrid::GuideGrid()
 void GuideGrid::setRows(std::vector<GuideRow> newRows, bool resetFocus)
 {
     bool firstLoad = rows.empty() || resetFocus;
+    if (resetFocus || newRows.empty()) {
+        jumpPending = false;
+        cancel_pending_guide_range();
+    }
     if (resetFocus) {
         focusRow = topRow = 0;
         cursorTime = now();
@@ -341,6 +345,8 @@ void GuideGrid::focusRowAt(size_t row)
     if (row >= rows.size()) {
         return;
     }
+    jumpPending = false;
+    cancel_pending_guide_range();
     focusRow = row;
     cursorTime = now();
     windowStart = std::max(guideStart, floorToStep(cursorTime));
@@ -395,6 +401,7 @@ void GuideGrid::scheduleChanged()
 
 void GuideGrid::jumpTo(int64_t time)
 {
+    cancel_pending_guide_range();
     cursorTime = std::max(time, guideStart);
     windowStart = std::max(guideStart, floorToStep(cursorTime));
     jumpPending = !isLoaded(cursorTime);
@@ -523,7 +530,11 @@ void GuideGrid::moveColumn(int delta)
     }
     const auto& airings = rows[focusRow].airings();
 
-    jumpPending = false;
+    if (jumpPending) {
+        // Keep the requested time. The last airing in memory can be on another day.
+        if (!schedule_request_open()) checkNeedMore(windowStart, windowStart + visibleSeconds);
+        return;
+    }
     if (delta > 0) {
         if (focusColumn < 0) {
             focusColumn = airingIndexAt(rows[focusRow], std::max(windowStart, now()));
@@ -695,6 +706,12 @@ void GuideGrid::dragTime(const touch::Drag& drag, bool ended)
         return;
     }
     windowStart = start;
+    cancel_pending_guide_range();
+    jumpPending = !isLoaded(start);
+    if (jumpPending) {
+        cursorTime = start;
+        focusColumn = -1;
+    }
     // A focused airing that is not on the screen now gives the focus to the airing at the left edge.
     if (focusColumn >= 0) {
         const auto* airing = focusedAiring();
@@ -718,14 +735,15 @@ void GuideGrid::focusChanged()
 
 void GuideGrid::setJobs(const std::vector<twinlead::RecordingJob>& jobs)
 {
-    marks.clear();
+    marksById.clear();
+    marksByNumber.clear();
     for (const auto& job : jobs) {
         if (!job.airing) {
             continue;
         }
-        for (const auto& channel : job.channels) {
-            marks[channel + "@" + std::to_string(job.airing->time)] = job.skipped;
-        }
+        const auto& keys = job.channel_ids.empty() ? job.channels : job.channel_ids;
+        auto& marks = job.channel_ids.empty() ? marksByNumber : marksById;
+        for (const auto& key : keys) marks[key][job.airing->time] = job.skipped;
     }
 }
 
@@ -789,6 +807,13 @@ void GuideGrid::draw(NVGcontext* vg, float x, float y, float width, float height
         layout.rowCount++;
     }
     drawPendingFocus(vg);
+    if (jumpPending && !rows.empty()) {
+        auto message = schedule_request_open() ? "main/guide/loading"_i18n : "main/guide/jump_failed"_i18n;
+        nvgFontSize(vg, 22);
+        nvgFillColor(vg, style::text());
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgText(vg, (layout.programX + x + width) / 2, y + height / 2, message.c_str(), nullptr);
+    }
     if (sideTab && rowY > y + kRulerHeight) {
         drawSideTab(vg, x, y + kRulerHeight, rowY - sizes.row_gap - (y + kRulerHeight));
     }
@@ -860,7 +885,8 @@ void GuideGrid::drawSideTab(NVGcontext* vg, float x, float y, float height)
     nvgRestore(vg);
 }
 
-void GuideGrid::drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float left, float y, float cellWidth,
+void GuideGrid::drawAiring(NVGcontext* vg, const std::string& channelId, const twinlead::Airing& airing,
+                    float left, float y, float cellWidth,
                            float programX, float scale, bool focused, float grow)
 {
     const auto& sizes = style::guideSizes();
@@ -945,11 +971,19 @@ void GuideGrid::drawAiring(NVGcontext* vg, const twinlead::Airing& airing, float
         }
     }
     float textX = inner + 12;
-    auto mark = marks.find(airing.channel + "@" + std::to_string(airing.time));
-    if (mark != marks.end() && cellWidth > 40) {
+    auto lookup = [&](const Marks& marks, const std::string& key) -> std::optional<bool> {
+        auto row = marks.find(key);
+        if (row == marks.end()) return std::nullopt;
+        auto job = row->second.find(airing.time);
+        if (job == row->second.end()) return std::nullopt;
+        return job->second;
+    };
+    auto skipped = lookup(marksById, channelId);
+    if (!skipped) skipped = lookup(marksByNumber, airing.channel);
+    if (skipped && cellWidth > 40) {
         nvgBeginPath(vg);
         nvgCircle(vg, inner + 18, y + rowHeight / 2, 6);
-        if (mark->second) {
+        if (*skipped) {
             nvgStrokeColor(vg, style::recording());
             nvgStrokeWidth(vg, 2);
             nvgStroke(vg);
@@ -1016,7 +1050,7 @@ void GuideGrid::drawPendingFocus(NVGcontext* vg)
     nvgSave(vg);
     nvgIntersectScissor(vg, focus.programX - kGrow, focus.y - kGrow, focus.programWidth + kGrow * 2,
                         style::guideSizes().row_height + kGrow * 2);
-    drawAiring(vg, rows[focus.row].airings()[focus.airing], focus.left, focus.y, focus.cellWidth, focus.programX,
+    drawAiring(vg, rows[focus.row].channel.id, rows[focus.row].airings()[focus.airing], focus.left, focus.y, focus.cellWidth, focus.programX,
                focus.scale, true, kGrow);
     nvgRestore(vg);
 }
@@ -1143,7 +1177,7 @@ void GuideGrid::drawRow(NVGcontext* vg, size_t index, float x, float y, float wi
             pendingFocus = PendingFocus{index, i, left, y, cellWidth, programX, programWidth, scale};
             continue;
         }
-        drawAiring(vg, airing, left, y, cellWidth, programX, scale, focused, 0);
+        drawAiring(vg, row.channel.id, airing, left, y, cellWidth, programX, scale, focused, 0);
     }
 
     nvgRestore(vg);

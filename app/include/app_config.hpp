@@ -5,6 +5,7 @@
 #include <borealis/core/event.hpp>
 #include <borealis/core/view.hpp>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -72,9 +73,9 @@ struct AppConfig {
     // The start value of the automatic commercial skip of the player. From the "skip_commercials"
     // value.
     bool skip_commercials = true;
-    // The number of the live channel that played last. The guide focuses it. From the
-    // "last_channel" key. Empty before the first channel.
-    std::string last_channel;
+    // The live channel that played last. The guide focuses it. From the "last_channel",
+    // "last_channel_id" and "last_channel_device" keys. Empty before the first channel.
+    GuideChannelInfo last_channel;
     // The stream of a Channels DVR server: empty (the default, the original MPEG-TS) or "hls" (HLS
     // that the server transcodes). From the "stream_format" value.
     std::string stream_format;
@@ -170,12 +171,12 @@ bool save_plex_channel_zeros(bool keep);
 // Write these values to the configuration file. They return false when the app cannot write the file.
 bool save_always_show_logos(bool show);
 bool save_skip_commercials(bool skip);
-// The player calls it when a live channel starts. It saves last_channel, and the guide focuses
+// The player calls it when a live channel shows video. It saves last_channel, and the guide focuses
 // the channel when it shows next.
-void channel_played(const std::string& number);
+void channel_played(const GuideChannelInfo& channel);
 // The channel that played since the last call, once. At the start of the app, last_channel.
 // Empty when there is none.
-std::string take_played_channel();
+GuideChannelInfo take_played_channel();
 // Fired when the player closes.
 brls::VoidEvent* player_closed();
 bool save_stream_format(const std::string& format);
@@ -183,9 +184,11 @@ bool save_stream_format(const std::string& format);
 bool save_captions(bool on);
 // Writes the language of the selected audio track to the configuration file.
 bool save_audio_language(const std::string& language);
-// The format of the "Stream Format" setting. The player uses it unless the viewer selects another
-// format for one attempt.
+// A temporary format takes priority over a channel preference, then the default in Settings.
 twinlead::StreamFormat saved_stream_format();
+bool can_save_channel_format();
+std::optional<StreamFormat> channel_format(const GuideChannelInfo& channel);
+bool save_channel_format(const GuideChannelInfo& channel, std::optional<StreamFormat> format);
 
 const AppConfig& config();
 void set_config(AppConfig config);

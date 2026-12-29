@@ -67,7 +67,7 @@ private:
     // Gets the recording jobs on a background thread, then shows their marks.
     void loadJobs();
     // The job that records the airing, or null.
-    const twinlead::RecordingJob* jobFor(const twinlead::Airing& airing) const;
+    const twinlead::RecordingJob* jobFor(const twinlead::Airing& airing, const std::string& channelId) const;
     void showMessage(const std::string& text);
     void updateHeader();
     // Moves the details and hides the image, as the theme tells.

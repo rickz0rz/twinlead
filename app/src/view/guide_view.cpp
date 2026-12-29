@@ -49,7 +49,7 @@ std::vector<GuideRow> makeRows(const std::vector<twinlead::GuideChannel>& guide)
         if (entry.channel.hidden) {
             continue;
         }
-        rows.push_back({entry.channel, twinlead::schedule().airings(entry.channel.number)});
+        rows.push_back({entry.channel, twinlead::schedule().airings(entry.channel)});
     }
     std::stable_sort(rows.begin(), rows.end(), [](const GuideRow& a, const GuideRow& b) {
         return channelNumberLess(a.channel.number, b.channel.number);
@@ -220,7 +220,7 @@ void GuideView::watchPreview()
     const auto channel = PlaybackSession::instance().item().channel;
     const auto& rows = grid->getRows();
     for (size_t i = 0; i < rows.size(); i++) {
-        if (rows[i].channel.number == channel.number && rows[i].channel.device_id == channel.device_id) {
+        if (channel_key(rows[i].channel) == channel_key(channel)) {
             watch(i);
             return;
         }
@@ -527,15 +527,15 @@ void GuideView::applyFilter(bool resetFocus)
     grid->setEmptyText(message);
     status->setVisibility(brls::Visibility::GONE);
     // The focus stays on its channel when the channel is still in the list.
-    std::string focusedChannel;
+    std::optional<ChannelKey> focusedChannel;
     if (!resetFocus && !grid->getRows().empty()) {
-        focusedChannel = grid->getRows()[grid->focusedRowIndex()].channel.number;
+        focusedChannel = channel_key(grid->getRows()[grid->focusedRowIndex()].channel);
     }
     grid->setRows(std::move(rows), resetFocus);
-    if (!focusedChannel.empty()) {
+    if (focusedChannel) {
         const auto& shown = grid->getRows();
         for (size_t i = 0; i < shown.size(); i++) {
-            if (shown[i].channel.number == focusedChannel) {
+            if (channel_key(shown[i].channel) == *focusedChannel) {
                 grid->moveToRow(i);
                 break;
             }
@@ -557,13 +557,15 @@ void GuideView::focusPlayedChannel()
     if (allRows.empty()) {
         return;
     }
-    std::string number = twinlead::take_played_channel();
-    if (number.empty()) {
+    auto channel = twinlead::take_played_channel();
+    if (channel.number.empty()) {
         return;
     }
     const auto& rows = grid->getRows();
     for (size_t i = 0; i < rows.size(); i++) {
-        if (rows[i].channel.number == number) {
+        // Old settings have only the display number.
+        if (channel_key(rows[i].channel) == channel_key(channel) ||
+            (channel.id.empty() && channel.device_id.empty() && rows[i].channel.number == channel.number)) {
             grid->focusRowAt(i);
             return;
         }
@@ -579,17 +581,17 @@ void GuideView::showChannel(size_t row)
     // The guide is the first screen, so it exists while the channel screen is open.
     ChannelCallbacks callbacks;
     // A change of the favorites or the collections can change the rows. Find the row again.
-    callbacks.onWatch = [this, number = rows[row].channel.number, device = rows[row].channel.device_id]() {
+    callbacks.onWatch = [this, key = channel_key(rows[row].channel)]() {
         const auto& current = this->grid->getRows();
         for (size_t i = 0; i < current.size(); i++) {
-            if (current[i].channel.number == number && current[i].channel.device_id == device) {
+            if (channel_key(current[i].channel) == key) {
                 this->watch(i);
                 return;
             }
         }
         // The filter does not show the channel now. Play it alone.
         for (size_t i = 0; i < this->allRows.size(); i++) {
-            if (this->allRows[i].channel.number == number && this->allRows[i].channel.device_id == device) {
+            if (channel_key(this->allRows[i].channel) == key) {
                 brls::Application::pushActivity(new PlayerActivity(makeLiveQueue({this->allRows[i]}, 0)),
                                                 brls::TransitionAnimation::NONE);
                 return;
@@ -598,7 +600,7 @@ void GuideView::showChannel(size_t row)
     };
     callbacks.onFavoriteChanged = [this](const twinlead::GuideChannelInfo& channel, bool favorite) {
         for (auto& item : this->allRows) {
-            if (item.channel.device_id == channel.device_id && item.channel.number == channel.number) {
+            if (channel_key(item.channel) == channel_key(channel)) {
                 item.channel.favorite = favorite;
             }
         }
@@ -698,7 +700,7 @@ void GuideView::loadMore(int64_t gapStart, int64_t needed, int64_t gapEnd)
     }
     from -= from % kStepSeconds;
     // The schedule_updated() event tells the grid about the new airings.
-    twinlead::request_schedule(from, kChunkSeconds);
+    twinlead::request_guide_range(from, kChunkSeconds, needed);
 }
 
 void GuideView::refreshCategory()
@@ -710,7 +712,7 @@ void GuideView::refreshCategory()
         return;
     }
     int64_t t = (int64_t)std::time(nullptr);
-    std::vector<std::string> numbers;
+    std::vector<ChannelKey> keys;
     for (const auto& row : allRows) {
         const twinlead::Airing* onNow = nullptr;
         for (const auto& airing : row.airings()) {
@@ -719,12 +721,12 @@ void GuideView::refreshCategory()
                 break;
             }
         }
-        if (twinlead::filter_shows(*filter, row.channel, onNow)) numbers.push_back(row.channel.number);
+        if (twinlead::filter_shows(*filter, row.channel, onNow)) keys.push_back(channel_key(row.channel));
     }
     const auto& shown = grid->getRows();
-    bool same = numbers.size() == shown.size();
-    for (size_t i = 0; same && i < numbers.size(); i++) {
-        same = numbers[i] == shown[i].channel.number;
+    bool same = keys.size() == shown.size();
+    for (size_t i = 0; same && i < keys.size(); i++) {
+        same = keys[i] == channel_key(shown[i].channel);
     }
     if (!same) {
         applyFilter(false);
@@ -768,10 +770,10 @@ void GuideView::loadJobs()
     });
 }
 
-const twinlead::RecordingJob* GuideView::jobFor(const twinlead::Airing& airing) const
+const twinlead::RecordingJob* GuideView::jobFor(const twinlead::Airing& airing, const std::string& channelId) const
 {
     for (const auto& job : jobs) {
-        if (job.records(airing)) {
+        if (job.records(airing, channelId)) {
             return &job;
         }
     }
@@ -827,7 +829,7 @@ void GuideView::updateHeader()
                        channel.number + " " + channel.name;
     subtitle->setText(line.empty() ? when : line + "      " + when);
 
-    if (const auto* job = jobFor(*airing)) {
+    if (const auto* job = jobFor(*airing, channel.id)) {
         style::addChip(chips, job->skipped ? "main/program/chip_skipped"_i18n : "main/program/chip_record"_i18n,
                        style::recording(), style::textOnAccent());
     }
@@ -850,7 +852,13 @@ void GuideView::watch(size_t row)
     PlayQueue queue = makeLiveQueue(rows, row);
     // A typed number that the shown channels do not have can come from all channels. The guide
     // is the first screen, so it exists while the player is open.
-    queue.findChannel = [this](const std::string& typed) -> std::optional<PlayItem> {
+    queue.findChannel = [this](const std::string& typed, const GuideChannelInfo* exact) -> std::optional<PlayItem> {
+        if (exact) {
+            for (const auto& row : allRows) {
+                if (channel_key(row.channel) == channel_key(*exact)) return makeLiveQueue({row}, 0).items.front();
+            }
+            return std::nullopt;
+        }
         const GuideRow* found = findChannel(typed);
         if (!found) {
             return std::nullopt;
@@ -867,7 +875,7 @@ void GuideView::showDetails(size_t row, const twinlead::Airing& airing)
         return;
     }
     auto onWatch = [this, row]() { this->watch(row); };
-    const twinlead::RecordingJob* job = jobFor(airing);
+    const twinlead::RecordingJob* job = jobFor(airing, rows[row].channel.id);
     std::optional<twinlead::RecordingJob> current = job ? std::optional<twinlead::RecordingJob>(*job) : std::nullopt;
     auto onJobsChanged = [this]() { this->loadJobs(); };
     style::pushScreen(new ProgramActivity(rows[row].channel, airing, current, onWatch, onJobsChanged));

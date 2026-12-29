@@ -171,20 +171,18 @@ SearchView::SearchView()
 
     // Results of the old server are not valid.
     serverChanged = twinlead::server_changed()->subscribe([this]() {
+        activeQuery.reset();
         version++;
         running.clear();
         clearResults();
         setStatus("");
     });
-    // The catalog store gets the recordings again for the next search. The results on the screen stay.
-    recordingsChanged = twinlead::recordings_changed()->subscribe([]() {});
 }
 
 SearchView::~SearchView()
 {
     *alive = false;
     twinlead::server_changed()->unsubscribe(serverChanged);
-    twinlead::recordings_changed()->unsubscribe(recordingsChanged);
 }
 
 void SearchView::askText()
@@ -234,6 +232,7 @@ void SearchView::search(const std::string& value)
     box->setText(query.empty() ? "main/search/hint"_i18n : query);
     box->title->setTextColor(query.empty() ? style::secondaryText() : style::text());
     if (query.size() < twinlead::kMinSearchLength) {
+        activeQuery.reset();
         version++;
         running.clear();
         clearResults();
@@ -251,71 +250,83 @@ void SearchView::search(const std::string& value)
     }
     running = query;
     int number = ++version;
+    activeQuery = std::make_shared<int>(number);
     clearResults();
-    setStatus("main/program/wait"_i18n);
-    auto recordings = twinlead::recordings();
-    auto catalog = twinlead::recording_catalog();
-    // The guide search and the jobs, and the recording list when the app does not have it.
-    pendingSources = 2 + (catalog || !recordings ? 0 : 1);
-    auto viewAlive = alive;
-    int generation = twinlead::server_generation();
-    // A result is for this view only when the view exists, the server is the same, and no newer
-    // search started.
-    auto current = [this, viewAlive, generation, number]() {
-        return *viewAlive && generation == twinlead::server_generation() && number == version;
-    };
-    // Each source runs on its own thread, so the sources answer in parallel. A slow source does not
-    // hold the worker, and each result goes to the screen when it comes.
-    if (!catalog && recordings) {
-        twinlead::run_detached([this, recordings, query, current]() {
-            std::shared_ptr<const twinlead::RecordingList> found;
-            try {
-                found = std::make_shared<const twinlead::RecordingList>(recordings->list());
-            } catch (const std::exception& e) {
-                brls::Logger::warning("Search: cannot get the recordings: {}", e.what());
-            }
-            // The library works without the guide, and the guide without the library.
-            twinlead::RecordingList matched = found ? twinlead::match_recordings(*found, query) : twinlead::RecordingList{};
-            brls::sync([this, found, matched = std::move(matched), query, current]() {
-                if (!current()) return;
-                if (found) twinlead::set_recording_catalog(found);
-                showRecordings(query, matched);
-            });
-        });
-    }
-    twinlead::run_detached([this, backend, query, current]() {
+    libraryPending = bool(twinlead::recordings());
+    guidePending = true;
+    pendingSources = libraryPending ? 3 : 2;
+    showProgress();
+    if (libraryPending) searchRecordings(query, true);
+    std::weak_ptr<int> token = activeQuery;
+    twinlead::run_search(activeQuery, [this, backend, query, token]() {
         std::vector<twinlead::GuideSearchResult> found;
         std::string error;
         try {
             found = backend->search_guide(query);
         } catch (const std::exception& e) {
+            if (token.expired() || search_stopping()) return;
             brls::Logger::error("Search: cannot search the guide: {}", e.what());
             error = e.what();
         }
-        brls::sync([this, found = std::move(found), error, current]() {
-            if (!current()) return;
-            searchError = error;
+        brls::sync([this, found = std::move(found), error, token]() {
+            if (token.expired()) return;
+            if (!error.empty()) searchError = error;
+            guidePending = false;
             showAirings(found);
         });
     });
-    twinlead::run_detached([this, backend, current]() {
+    twinlead::run_search(activeQuery, [this, backend, token]() {
         std::vector<twinlead::RecordingJob> found;
         try {
             found = backend->scheduled_recordings();
         } catch (const std::exception& e) {
+            if (token.expired() || search_stopping()) return;
             brls::Logger::warning("Search: cannot get the recording jobs: {}", e.what());
         }
-        brls::sync([this, found = std::move(found), current]() {
-            if (!current()) return;
+        brls::sync([this, found = std::move(found), token]() {
+            if (token.expired()) return;
             showJobs(found);
             finishSearch();
         });
     });
-    if (catalog) {
-        // The library has the list. Its results show at once.
-        pendingSources++;
-        showRecordings(query, twinlead::match_recordings(*catalog, query));
-    }
+}
+
+// Match even a cached list on a worker. A large library can delay the next frame.
+void SearchView::searchRecordings(const std::string& query, bool retry)
+{
+    auto recordings = twinlead::recordings();
+    auto catalog = twinlead::recording_catalog();
+    unsigned revision = catalog_revision();
+    std::weak_ptr<int> token = activeQuery;
+    twinlead::run_search(token, [this, token, recordings, query, catalog, revision, retry]() {
+        auto found = catalog;
+        try {
+            if (!found && recordings) found = std::make_shared<const RecordingList>(recordings->list());
+        } catch (const std::exception& e) {
+            if (token.expired() || search_stopping()) return;
+            brls::Logger::warning("Search: cannot get the recordings: {}", e.what());
+        }
+        if (token.expired()) return;
+        auto matched = found ? match_recordings(*found, query) : RecordingList{};
+        brls::sync([this, token, found, matched = std::move(matched), query, revision, retry, cached = bool(catalog)]() {
+            if (token.expired()) return;
+            if (revision != catalog_revision()) {
+                // A delete or a library refresh can finish before the old request.
+                if (retry) {
+                    searchRecordings(query, false);
+                    return;
+                }
+                libraryPending = false;
+                searchError = "main/recordings/error"_i18n;
+                finishSearch();
+                return;
+            }
+            libraryPending = false;
+            if (!found) searchError = "main/recordings/error"_i18n;
+            if (found && !cached) set_recording_catalog(found);
+            showRecordings(query, matched);
+        });
+    });
 }
 
 void SearchView::showRecordings(const std::string& query, const twinlead::RecordingList& recordings)
@@ -396,7 +407,7 @@ void SearchView::showJobs(const std::vector<twinlead::RecordingJob>& found)
     for (size_t i = 0; i < airings.size(); i++) {
         std::optional<twinlead::RecordingJob> job;
         for (const auto& candidate : jobs) {
-            if (candidate.records(airings[i].airing)) {
+            if (candidate.records(airings[i].airing, airings[i].channel.id)) {
                 job = candidate;
                 break;
             }
@@ -427,9 +438,18 @@ void SearchView::focusFirstResult(brls::View* first)
     });
 }
 
+void SearchView::showProgress()
+{
+    if (libraryPending && guidePending) setStatus("main/program/wait"_i18n);
+    else if (libraryPending) setStatus("main/recordings/loading"_i18n);
+    else if (guidePending) setStatus("main/search/guide_pending"_i18n);
+    else setStatus("main/search/jobs_pending"_i18n);
+}
+
 void SearchView::finishSearch()
 {
     if (--pendingSources > 0) {
+        showProgress();
         return;
     }
     running.clear();

@@ -22,6 +22,8 @@
 #include "twinlead/schedule.hpp"
 #include "twinlead/live_timeline.hpp"
 #include "twinlead/models.hpp"
+#include "twinlead/watch_progress.hpp"
+#include "twinlead/playback_retry.hpp"
 
 namespace twinlead {
 
@@ -72,7 +74,7 @@ struct PlayQueue {
     std::function<void()> onClose;
     // For live TV: finds a typed channel number that the items do not have, for example a channel
     // that the filter of the guide hides.
-    std::function<std::optional<PlayItem>(const std::string& typed)> findChannel;
+    std::function<std::optional<PlayItem>(const std::string& typed, const GuideChannelInfo* exact)> findChannel;
 };
 
 class PlaybackSession {
@@ -130,10 +132,12 @@ public:
     // True when the recovery screen can offer "Try Transcoding": the stream is in the original
     // format and the server can convert it.
     bool canTryTranscoding() const;
-    // The channel number for the Last Channel action: the last live channel that showed video, or
+    int64_t tuneMs() const { return tuneMs_; }
+    int retryCount() const { return retryCount_; }
+    // The channel for the Last Channel action: the last live channel that showed video, or
     // the channel before it when the current channel showed video. Empty when there is none.
     // A failed tune does not change it. A server change clears it.
-    std::string lastChannel() const;
+    const GuideChannelInfo* lastChannel() const;
     // Opens the current item again after a failure. A recording continues at the position where it
     // stopped. With a format, only this attempt uses it. The viewer selects it on the recovery
     // screen. A failure of this attempt shows the recovery screen again, with no automatic retry.
@@ -205,18 +209,14 @@ private:
     // 30 seconds of normal playback, and when the viewer plays another item.
     Failure failure_ = Failure::None;
     std::string failureText_;
-    bool retryUsed_ = false;
+    PlaybackRetry retryPolicy_;
     bool recovering_ = false;
     bool recoveryPlay_ = false;  // play() runs for a recovery, not for a selection of the viewer.
-    brls::Time normalSince_ = 0;
     double lastPosition_ = 0;  // The last position of a recording, for the recovery.
-    // The guide request of extendAirings(). Only one is open. After a failure or an empty result,
-    // the next request waits.
     // The last two live channels that showed video, and the server of them.
-    std::string tunedChannel_;
-    std::string previousTunedChannel_;
+    GuideChannelInfo tunedChannel_;
+    GuideChannelInfo previousTunedChannel_;
     int tunedGeneration_ = 0;
-    bool guideRequestOpen_ = false;
     brls::Time nextGuideRequest_ = 0;
     twinlead::LiveTimeline timeline_;
     // The live stream of the backend that plays now. Null for a recording and for a URL.
@@ -227,10 +227,8 @@ private:
     // The value of playCount for the worker threads.
     std::shared_ptr<std::atomic<int>> playToken = std::make_shared<std::atomic<int>>(0);
     brls::Time nextReportTime = 0;
-    // The last position and the watched flag that the session gave to watchUpdates_ for the item.
-    double savedPosition = -1;
+    WatchProgress watchProgress_;
     brls::Time nextSaveTime = 0;
-    bool watchedSent = false;
     // The recordings of the server of the item, and the server generation, from the start of the
     // item. The watch state goes to this server, also after a server change.
     std::shared_ptr<twinlead::Recordings> itemRecordings_;
@@ -242,6 +240,8 @@ private:
     // The times of the channel change that has no first frame yet. Null when there is none.
     std::shared_ptr<TuneTiming> tuneTiming_;
     int tuneCount_ = 0;
+    int64_t tuneMs_ = -1;
+    int retryCount_ = 0;
 
     static PlaybackSession* created;  // Null before the first use.
     brls::VoidEvent itemChangedEvent;
