@@ -1,0 +1,13 @@
+--- a/library/lib/views/label.cpp
++++ b/library/lib/views/label.cpp
+@@ -597,7 +597,9 @@
+         // Cannot do it in the measure function because the margins are not applied yet there
+         auto vg = Application::getNVGContext();
+         nvgFontSize(vg, this->fontSize);
+-        nvgTextAlign(vg, this->getNVGHorizontalAlign() | this->getNVGVerticalAlign());
++        // Measure from the left. With another alignment the positions are negative, and a text that
++        // is too long is then not cut.
++        nvgTextAlign(vg, NVG_ALIGN_LEFT | this->getNVGVerticalAlign());
+         nvgFontFaceId(vg, this->font);
+         nvgTextLineHeight(vg, this->lineHeight);
+ 

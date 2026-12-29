@@ -170,10 +170,12 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         {"main/header/settings"_i18n, current == GuideHeader::Tab::Settings},
     };
     // Thin: large lowercase names on one baseline. Caps: capital letters on one baseline, the
-    // current one larger and bold, the others semibold, as in the Xbox and Windows app. Standard:
+    // current one larger and a little bolder. Standard:
     // small names, centered on the height.
     namespace th = twinlead::theme;
     th::TabStyle tabStyle = style::layout().tab_style;
+    // The false bold makes each letter wider. More space keeps the letters of the current tab apart.
+    auto letterSpacing = [tabStyle](bool current) { return tabStyle == th::TabStyle::Caps && current ? 1.0f : 0.0f; };
     float gap = tabStyle == th::TabStyle::Thin ? 48 : tabStyle == th::TabStyle::Caps ? 59 : 36;
     float total = 0;
     for (auto& tab : tabs) {
@@ -188,6 +190,7 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
             tab.size = 21;
         }
         nvgFontSize(vg, tab.size);
+        nvgTextLetterSpacing(vg, letterSpacing(tab.current));
         float bounds[4];
         tab.width = nvgTextBounds(vg, 0, 0, tab.text.c_str(), nullptr, bounds);
         total += tab.width;
@@ -204,18 +207,20 @@ void GuideHeader::draw(NVGcontext* vg, float x, float y, float width, float heig
         tabLeft[i] = tabX - gap / 2;
         tabRight[i] = tabX + tab.width + gap / 2;
         nvgFontSize(vg, tab.size);
+        nvgTextLetterSpacing(vg, letterSpacing(tab.current));
         style::TextLook look{tab.current ? style::text() : style::secondaryText()};
         look.shadow = true;
         if (tabStyle == th::TabStyle::Caps) {
-            // Bold for the current tab and semibold for the others. The value is in screen pixels,
-            // so it grows with the scale of the window.
+            // The value is in screen pixels, so it grows with the scale of the window. The font
+            // renderer uses whole pixels only. With 2 or more on the Switch, the letters touch.
             look.bold = true;
-            look.boldness = (tab.current ? 2.0f : 0.8f) * brls::Application::windowScale;
+            look.boldness = (tab.current ? 1.0f : 0.8f) * brls::Application::windowScale;
         } else {
             look.bold = tabStyle == th::TabStyle::Standard;
         }
         style::drawText(vg, tabX, tabStyle == th::TabStyle::Standard ? middle : baseline, tab.width + 10, tab.text,
                         look);
+        nvgTextLetterSpacing(vg, 0);
         // With the focus, a line under the selected tab shows the tab that A goes to.
         if (focused && (int)i == selected) {
             nvgBeginPath(vg);

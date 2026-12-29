@@ -315,7 +315,12 @@ void SettingsView::loadRecordingSettings()
 void SettingsView::updateRows()
 {
     const auto& config = twinlead::config();
-    server->setDetailText(serverText());
+    // An address without "http://" fits in the row. The About text shows the full address.
+    std::string serverName = serverText();
+    if (serverName.rfind("http://", 0) == 0) {
+        serverName.erase(0, 7);
+    }
+    server->setDetailText(serverName);
     theme->setDetailText(style::themeLabel(config.theme));
     // A change of the server can change the rows of the server type.
     bool plex = !config.server_url.empty() && config.server_type == "plex";
