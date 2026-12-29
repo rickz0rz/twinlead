@@ -7,7 +7,7 @@
 
 # twinlead
 
-twinlead is a TV guide and player for live TV and recordings. It works with Channels DVR, Plex Media Server and Jellyfin. It runs on the Nintendo Switch, the Steam Deck and Linux. With Plex and Jellyfin, it shows only live TV and DVR recordings, not the other media of the server. The name comes from twin-lead, the flat two-wire cable that connected the antenna to the TV.
+twinlead is a TV guide and player for live TV and recordings. It works with Channels DVR, Plex Media Server and Jellyfin. It runs on the Nintendo Switch, the Steam Deck, Linux and macOS. With Plex and Jellyfin, it shows only live TV and DVR recordings, not the other media of the server. The name comes from twin-lead, the flat two-wire cable that connected the antenna to the TV.
 
 twinlead is not made or supported by Fancy Bits, LLC (Channels DVR), Plex, Inc. or the Jellyfin project. Report problems in the [issues of this project](https://github.com/rickz0rz/twinlead/issues), not to them. Channels and Channels DVR are trademarks of Fancy Bits, LLC. Plex is a trademark of Plex, Inc.
 
@@ -73,6 +73,19 @@ Start the homebrew menu from a game (hold R while the game starts), not from the
 3. In Steam, select "Add a Non-Steam Game" and select the AppImage. Then the app is also in Game Mode.
 
 The same AppImage also runs on other Linux computers.
+
+## Install on a Mac
+
+The app needs a Mac with Apple silicon and macOS 26.0 or later.
+
+1. Download `twinlead-macos-arm64.dmg` from the latest release on the [releases page](https://github.com/rickz0rz/twinlead/releases).
+2. Open the disk image and drag `twinlead` to the Applications folder.
+3. Start the app from the Applications folder.
+4. When macOS asks for the Local Network permission, allow it. The app needs it to find and use a server on your network.
+
+The app and the disk image are signed, and Apple notarized them. You do not have to change the security settings of macOS.
+
+To update the app, close it. Then do steps 1 and 2 again and replace the old app. The app keeps your settings.
 
 ## Select the server
 
