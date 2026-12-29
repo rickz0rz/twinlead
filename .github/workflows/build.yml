@@ -150,6 +150,8 @@ jobs:
   macos:
     name: macOS app
     runs-on: macos-latest
+    # A job that stops must not use the limit of GitHub, which is 6 hours.
+    timeout-minutes: 90
     outputs:
       signed: ${{ steps.sign.outputs.signed }}
     env:

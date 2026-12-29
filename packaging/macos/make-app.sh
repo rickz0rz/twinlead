@@ -116,10 +116,22 @@ if [ "$IDENTITY" != "-" ] && [ -n "${TWINLEAD_NOTARY_KEY:-}" ]; then
     NOTARIZE=1
 fi
 
-# Sends a file to Apple and waits for the result.
+# Sends a file to Apple and waits for the result. The connection to Apple can stop without an
+# error, and the --timeout option of notarytool does not include the connection. Thus the alarm of
+# perl stops each attempt after a time limit. macOS does not always have the timeout command.
+NOTARY_ATTEMPTS=3
+NOTARY_SECONDS=600
 notarize() {
-    xcrun notarytool submit "$1" --key "$TWINLEAD_NOTARY_KEY" --key-id "$TWINLEAD_NOTARY_KEY_ID" \
-        --issuer "$TWINLEAD_NOTARY_ISSUER" --wait
+    local attempt
+    for ((attempt = 1; attempt <= NOTARY_ATTEMPTS; attempt++)); do
+        if perl -e 'alarm shift; exec @ARGV or die "exec: $!\n"' "$NOTARY_SECONDS" \
+            xcrun notarytool submit "$1" --key "$TWINLEAD_NOTARY_KEY" --key-id "$TWINLEAD_NOTARY_KEY_ID" \
+            --issuer "$TWINLEAD_NOTARY_ISSUER" --wait; then
+            return 0
+        fi
+        echo "Notarization attempt $attempt of $NOTARY_ATTEMPTS failed: $(basename "$1")" >&2
+    done
+    return 1
 }
 
 # Staple the app before it goes into the disk image. The copy that the user installs then has its
