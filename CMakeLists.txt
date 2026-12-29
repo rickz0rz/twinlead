@@ -48,6 +48,12 @@ set(PROJECT_AUTHOR "rickz0rz")
 # The icon of the Switch menu, a 256x256 JPEG made from branding/twinlead-icon-1024.png.
 set(PROJECT_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.jpg)
 
+# The Borealis toolchain removes the default flags of devkitPro. Without -mtp=soft, a thread_local
+# variable uses tpidr_el0. That register is zero on the Switch, so the app stops with a data abort.
+if (PLATFORM_SWITCH)
+    add_compile_options(-mtp=soft -ftls-model=local-exec)
+endif ()
+
 # Borealis and the core library.
 add_subdirectory(${BOREALIS_LIBRARY} borealis)
 add_subdirectory(core)

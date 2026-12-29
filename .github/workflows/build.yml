@@ -88,6 +88,11 @@ jobs:
           docker run --rm -v "$PWD":/src -w /src twinlead-switch bash -c \
             "cmake -B build_switch -DPLATFORM_SWITCH=ON && cmake --build build_switch -j$(nproc) --target twinlead.nro"
 
+      # The Switch does not set tpidr_el0. Code that reads it stops the app at the first use.
+      - name: Check the thread-local code
+        run: |
+          docker run --rm -v "$PWD":/src -w /src twinlead-switch scripts/check-switch-tls.sh build_switch/twinlead.elf
+
       - name: Package
         run: |
           # The zip has the folders of the SD card, so users can extract it at the root of the card.
